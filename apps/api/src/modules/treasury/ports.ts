@@ -1,4 +1,5 @@
 import type { Database, TenantTx } from '../../platform/database/index.js';
+import type { Files } from '../../platform/storage/index.js';
 import type { AuditIsca } from '../audit-isca/index.js';
 import type { FiscalDz } from '../fiscal-dz/index.js';
 import type { Partners } from '../partners/index.js';
@@ -17,6 +18,8 @@ export interface PurchaseReader {
 
 export interface TreasuryDeps {
   readonly db: Database;
+  /** For the receipt of an expense. */
+  readonly files: Pick<Files, 'isFrom' | 'read'>;
   readonly partners: Partners;
   readonly fiscalDz: FiscalDz;
   readonly auditIsca: AuditIsca;

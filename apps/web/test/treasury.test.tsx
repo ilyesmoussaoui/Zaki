@@ -76,3 +76,27 @@ describe('the evening count', () => {
     expect(screen.queryByLabelText('Nombre de 2000 DA')).toBeNull();
   });
 });
+
+describe('an expense', () => {
+  it('keeps its receipt within reach of whoever sees it', async () => {
+    const user = cashier();
+    const { requests } = open('/treasury/expenses');
+    await screen.findByText('Gasoil camion 2');
+    expect(screen.queryByRole('button', { name: /^Reçu, / })).toBeNull();
+    await user.keyboard('{F3}');
+    const dialog = await screen.findByRole('dialog');
+    await user.upload(
+      within(dialog).getByLabelText('Photo ou scan du reçu'),
+      new File([Uint8Array.of(0x89, 0x50)], 'recu.png', { type: 'image/png' }),
+    );
+    await within(dialog).findByText('recu.png');
+    await user.type(within(dialog).getByLabelText('Objet'), 'Timbres');
+    await user.type(within(dialog).getByLabelText(/^Montant/), '500');
+    await user.selectOptions(within(dialog).getByLabelText('Rubrique'), 'Fournitures de bureau');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await user.click(await screen.findByRole('button', { name: 'Reçu, Timbres' }));
+    await waitFor(() => {
+      expect(requests.some(({ url }) => /\/expenses\/[0-9a-f-]+\/receipt$/.test(url))).toBe(true);
+    });
+  });
+});
