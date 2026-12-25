@@ -164,9 +164,12 @@ describe('a validated invoice', () => {
     await waitFor(() => {
       expect(window.location.pathname).toMatch(/credit-notes/);
     });
-    expect(await screen.findByLabelText('Quantité, TOP-0500')).toBeTruthy();
-    expect(screen.queryByLabelText('Prix unitaire HT, TOP-0500')).toBeNull();
+    await screen.findByText(/ne se modifie pas/);
+    expect(await screen.findByText('TOP-0500')).toBeTruthy();
+    expect(screen.queryByLabelText('Quantité, TOP-0500')).toBeNull();
     expect(screen.queryByRole('combobox', { name: /Référence, désignation/ })).toBeNull();
+    await user.keyboard('{F9}');
+    expect(await screen.findByText(/^AV-\d{4}-\d+$/)).toBeTruthy();
   });
 });
 

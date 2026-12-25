@@ -2,8 +2,6 @@ import {
   Amount,
   Box,
   Button,
-  CheckField,
-  Dialog,
   EntryGrid,
   ErrorNotice,
   Figure,
@@ -12,8 +10,6 @@ import {
   Line,
   NetPanel,
   Notice,
-  SelectField,
-  TextAreaField,
   useShortcuts,
   Workspace,
   type Shortcut,
@@ -23,6 +19,7 @@ import { formatAmount } from '@zaki/i18n';
 import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
+import { useCustomFacts } from '../custom-fields/form.js';
 import { add, isPositive, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
@@ -30,15 +27,26 @@ import { ReasonDialog } from '../shared/reason-dialog.js';
 import { useNames } from '../shared/names.js';
 import { SheetHead } from '../shared/sheet.js';
 import { TotalsLines } from './aside.js';
+import { CreditNoteDialog } from './credit-note.js';
 import { hrefOf, NEXT, type SalesDocument } from './documents.js';
 import { lineFrom } from './draft.js';
-import type { Receipt } from './editor.js';
 import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
 import { DocumentStatus } from './status.js';
+import {
+  Blockers,
+  DiscardDialog,
+  RefusalApproval,
+  RefusalNotice,
+  useValidation,
+  type Receipt,
+} from './validation.js';
 
-/** A validated paper. Nothing on it changes any more; it can only lead to another one. */
+/**
+ * A paper that nobody types in: a validated one, which can only lead to another one, or an avoir
+ * or a monthly invoice made from other papers and still to be validated.
+ */
 export function DocumentView({
   document,
   receipt,
@@ -54,7 +62,8 @@ export function DocumentView({
   const { can } = useSession();
   const [, navigate] = useLocation();
   const container = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<'credit' | 'close' | null>(null);
+  const [open, setOpen] = useState<'credit' | 'close' | 'discard' | null>(null);
+  const custom = useCustomFacts('SALES_DOCUMENT', document);
   const warehouses = useApi(api.warehouses.list, {});
   const record = useApi(
     api.clients.get,
@@ -70,7 +79,7 @@ export function DocumentView({
       document.lines.map((line) => ({ ...lineFrom(line, line.id), figures: line, fresh: true })),
     [document],
   );
-  const columns = useLineColumns({ warehouses: depots, credit: document.type === 'AVOIR' });
+  const columns = useLineColumns({ warehouses: depots });
   const convert = useAction(api.salesDocuments.convert, {
     refresh: [api.salesDocuments.list, api.salesDocuments.get],
     onDone: (next) => {
@@ -78,12 +87,16 @@ export function DocumentView({
     },
   });
 
+  const validation = useValidation(() => undefined);
+  const [validating, setValidating] = useState(false);
+  const isDraft = document.status === 'DRAFT';
   const remains =
-    document.fulfilmentStatus !== 'COMPLETE' && document.fulfilmentStatus !== 'CLOSED';
+    !isDraft && document.fulfilmentStatus !== 'COMPLETE' && document.fulfilmentStatus !== 'CLOSED';
   const nexts = can(api.salesDocuments.convert) && remains ? NEXT[document.type] : [];
   const [usual, ...others] = nexts;
   const closable = document.type === 'BC' && remains && can(api.salesDocuments.close);
   const creditable =
+    !isDraft &&
     document.type === 'FACTURE' &&
     document.cancellationStatus !== 'CANCELLED' &&
     can(api.salesDocuments.creditNote);
@@ -91,7 +104,7 @@ export function DocumentView({
     subtract(document.totalTtc, document.creditedAmount),
     document.settledAmount,
   );
-  const owes = document.type === 'FACTURE' && isPositive(left);
+  const owes = !isDraft && document.type === 'FACTURE' && isPositive(left);
 
   const keys: Shortcut[] = [
     ...(creditable
@@ -139,7 +152,7 @@ export function DocumentView({
                 </Line>
               )}
             </Box>
-            {document.type === 'FACTURE' && (
+            {!isDraft && document.type === 'FACTURE' && (
               <Box title={t('settlement.title')} action={<DocumentStatus document={document} />}>
                 <Line label={t('settlement.paid')}>
                   <Amount value={document.settledAmount} />
@@ -204,7 +217,10 @@ export function DocumentView({
           title={t(`doc.${document.type}`)}
           state={
             <>
-              <Figure className="text-[17px] font-semibold text-ink">{document.number}</Figure>
+              <Figure className="text-[17px] font-semibold text-ink">
+                {document.number ?? document.draftRef}
+              </Figure>
+              {isDraft && <p className="mt-0.5">{t('view.fixedDraft')}</p>}
               {document.validatedAt && (
                 <p className="mt-0.5">
                   {t('view.validated')} <InstantText value={document.validatedAt} />
@@ -252,6 +268,10 @@ export function DocumentView({
             )}
           </Notice>
         )}
+        <RefusalNotice validation={validation} />
+        {isDraft && !validation.refusal && (
+          <Blockers blockers={document.blockers} clientId={document.clientId} />
+        )}
         {convert.error && <ErrorNotice error={convert.error} />}
         <EntryGrid
           label={t('lines.title')}
@@ -263,9 +283,25 @@ export function DocumentView({
           minWidth={900}
         />
         <div className="mt-auto space-y-1.5 px-5 py-3 text-[13px] text-ink2">
+          {custom.map((fact) => (
+            <p key={fact.label} className="text-ink">
+              <span className="text-ink2">{fact.label}</span> {fact.value}
+            </p>
+          ))}
           {document.notes && <p className="text-ink">{document.notes}</p>}
           {document.amountInWords && (
             <p className="text-ink">{name(document.amountInWords.fr, document.amountInWords.ar)}</p>
+          )}
+          {isDraft && can(api.salesDocuments.discard) && (
+            <Button
+              variant="quiet"
+              className="text-[13px]"
+              onClick={() => {
+                setOpen('discard');
+              }}
+            >
+              {t('draft.discard')}
+            </Button>
           )}
           {document.integrity && (
             <p>
@@ -286,6 +322,34 @@ export function DocumentView({
           {t(`next.${usual}`)}
         </PrimaryAction>
       )}
+      {isDraft && can(api.salesDocuments.validate) && (
+        <PrimaryAction
+          busy={validating}
+          onRun={() => {
+            setValidating(true);
+            void validation
+              .run(document.id, {
+                version: document.version,
+                expectedTotalTtc: document.totals.ttc,
+              })
+              .finally(() => {
+                setValidating(false);
+              });
+          }}
+        >
+          {t('validate.run')}
+        </PrimaryAction>
+      )}
+      <RefusalApproval validation={validation} />
+      {open === 'discard' && (
+        <DiscardDialog
+          current={() => Promise.resolve(document)}
+          onDone={onLeave}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
       {open === 'credit' && (
         <CreditNoteDialog
           document={document}
@@ -303,79 +367,6 @@ export function DocumentView({
         />
       )}
     </>
-  );
-}
-
-const REASONS = [
-  'RETURN',
-  'CANCELLATION',
-  'QUANTITY_CORRECTION',
-  'PRICE_CORRECTION',
-  'DISCOUNT',
-  'OTHER',
-] as const;
-type Reason = (typeof REASONS)[number];
-
-/** An invoice is never edited: an avoir undoes all of it or part of it. */
-function CreditNoteDialog({ document, onClose }: { document: SalesDocument; onClose: () => void }) {
-  const t = useT();
-  const [, navigate] = useLocation();
-  const [reason, setReason] = useState<Reason>('RETURN');
-  const [returnsGoods, setReturnsGoods] = useState(true);
-  const [note, setNote] = useState('');
-  const make = useAction(api.salesDocuments.creditNote, {
-    refresh: [api.salesDocuments.list, api.salesDocuments.get],
-    onDone: (avoir) => {
-      navigate(hrefOf(avoir));
-    },
-  });
-  return (
-    <Dialog
-      title={t('credit.make')}
-      onClose={onClose}
-      onSubmit={() => {
-        make.mutate({
-          params: { id: document.id },
-          body: { reason, returnsGoods, ...(note.trim() ? { note: note.trim() } : {}) },
-        });
-      }}
-      footer={
-        <>
-          <Button onClick={onClose}>{t('action.cancel')}</Button>
-          <Button type="submit" variant="primary" busy={make.isPending}>
-            {t('credit.prepare')}
-          </Button>
-        </>
-      }
-    >
-      {make.error && <ErrorNotice error={make.error} />}
-      <p>{t('credit.makeHint')}</p>
-      <SelectField
-        label={t('field.reason')}
-        value={reason}
-        options={REASONS.map((value) => ({ value, label: t(`reason.${value}`) }))}
-        onChange={(value) => {
-          setReason(value);
-          setReturnsGoods(value !== 'PRICE_CORRECTION' && value !== 'DISCOUNT');
-        }}
-      />
-      <CheckField
-        label={t('credit.returns')}
-        hint={t('credit.returnsHint')}
-        checked={returnsGoods}
-        onChange={setReturnsGoods}
-      />
-      <TextAreaField
-        label={t('details.notes')}
-        optional
-        rows={2}
-        maxLength={1000}
-        value={note}
-        onChange={(event) => {
-          setNote(event.target.value);
-        }}
-      />
-    </Dialog>
   );
 }
 

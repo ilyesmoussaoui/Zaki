@@ -135,6 +135,12 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
   section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
 ];
 
+/** The customer's own fields, on every form that has some. */
+export const CUSTOM_FIELDS: SurfaceGate = {
+  module: 'wholesale_core',
+  flag: 'enable_custom_fields',
+};
+
 /** Behind the user's own name in the header, not in the menu of the company's work. */
 export const SETTINGS_SECTION: SurfaceSection = {
   key: 'settings',
@@ -145,6 +151,13 @@ export const SETTINGS_SECTION: SurfaceSection = {
       { key: 'workstation' },
       { key: 'users', permission: ['auth.user.read'] },
       { key: 'roles', permission: ['auth.role.read'] },
+      { key: 'fields', ...CUSTOM_FIELDS, permission: ['custom_fields.field.manage'] },
+      {
+        key: 'templates',
+        module: 'wholesale_core',
+        flag: 'enable_custom_print_templates',
+        permission: ['printing.template.manage'],
+      },
     ] satisfies (SurfaceGate & { key: string })[]
   ).map((page) => ({
     ...page,

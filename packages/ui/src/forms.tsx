@@ -106,6 +106,7 @@ const FIELD_CODES = {
   'password.too_common': 'field.passwordCommon',
   'password.contains_identity': 'field.passwordIdentity',
   'pin.too_simple': 'field.pinSimple',
+  required: 'field.required',
 } as const;
 const isFieldCode = (code: string): code is keyof typeof FIELD_CODES => code in FIELD_CODES;
 
