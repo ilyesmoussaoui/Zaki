@@ -1,4 +1,4 @@
-import type { TreasuryAccount } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
 import { ZERO, toAmount, type Decimal } from '@zaki/fiscal-engine';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import { notFound } from '../failures.js';
@@ -61,7 +61,7 @@ export function presentAccount(
   row: AccountRow,
   position: AccountPosition,
   today: string,
-): TreasuryAccount {
+): api.TreasuryAccount {
   const { oldestOpenDay } = position;
   return {
     id: row.id,

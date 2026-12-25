@@ -1,8 +1,14 @@
-import type { Database } from '../../platform/database/index.js';
+import type { Database, TenantTx } from '../../platform/database/index.js';
 import type { AuditIsca } from '../audit-isca/index.js';
 import type { FiscalDz } from '../fiscal-dz/index.js';
 import type { Partners } from '../partners/index.js';
 import type { Sales } from '../sales-wholesale/index.js';
+
+/** Implemented by purchasing. */
+export interface PurchaseReader {
+  /** Validated avoirs of a supplier invoice. Their TVA was already given back. */
+  avoirsOf(tx: TenantTx, purchaseDocumentId: string): Promise<readonly string[]>;
+}
 
 export interface TreasuryDeps {
   readonly db: Database;
@@ -10,4 +16,5 @@ export interface TreasuryDeps {
   readonly fiscalDz: FiscalDz;
   readonly auditIsca: AuditIsca;
   readonly sales: Sales;
+  readonly purchases: PurchaseReader;
 }

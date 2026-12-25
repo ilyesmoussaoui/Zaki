@@ -1,5 +1,6 @@
+import type { api } from '@zaki/contracts';
 import { D, toAmount, type Decimal } from '@zaki/fiscal-engine';
-import { Prisma, type TenantTx } from '../../../platform/database/index.js';
+import { Prisma, type $Enums, type TenantTx } from '../../../platform/database/index.js';
 
 /** Prisma brings its own Decimal class. The engine only trusts its own. */
 export const dec = (value: Prisma.Decimal): Decimal => D(value.toFixed());
@@ -28,3 +29,9 @@ export function page<T>(rows: readonly T[], limit: number, cursorOf: (row: T) =>
 
 /** Exactly 4 decimals: refuses to lose digits instead of rounding them. */
 export const toDb = (value: Decimal): Prisma.Decimal => new Prisma.Decimal(toAmount(value));
+
+/** The database type is shared with invoices, which may also be on credit or mixed. */
+export function moneyMode(mode: $Enums.PaymentMode): api.PaymentMethod {
+  if (mode === 'ON_CREDIT' || mode === 'MIXED') throw new Error(`${mode} moves no money`);
+  return mode;
+}

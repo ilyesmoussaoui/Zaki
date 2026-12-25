@@ -1,5 +1,5 @@
 import { D, toAmount, ZERO, type Decimal, type LegalRuleset } from '@zaki/fiscal-engine';
-import type { EventPayload, PaymentMethod } from '@zaki/contracts';
+import type { api, EventPayload } from '@zaki/contracts';
 import type { $Enums, Prisma, TenantTx } from '../../../platform/database/index.js';
 import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
@@ -18,7 +18,7 @@ export interface Movement {
   readonly account: AccountRow;
   readonly kind: $Enums.TreasuryTransactionKind;
   readonly direction: $Enums.TreasuryDirection;
-  readonly mode: PaymentMethod;
+  readonly mode: api.PaymentMethod;
   /** Stamp duty included. */
   readonly amount: Decimal;
   readonly stampDuty?: Decimal;

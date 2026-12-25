@@ -13,7 +13,8 @@ const SETTLING = new Set([
 ]);
 
 const recorded = {
-  account: { select: { id: true, code: true } },
+  account: { select: { id: true, code: true, kind: true } },
+  chain: { select: { node: { select: { kind: true } } } },
   payment: true,
   instrument: true,
   ruleset: { select: { code: true, version: true, contentSha256: true } },
@@ -22,8 +23,12 @@ type Recorded = Prisma.TreasuryTransactionGetPayload<{ include: typeof recorded 
 
 /** `matchesOf` gives the matches of a payment. Later ones do not belong to the movement. */
 export function transactionRecord(
-  row: Omit<Recorded, 'chainId' | 'sequenceNo' | 'prevHash' | 'recordHash' | 'createdAt'>,
+  row: Omit<Recorded, 'account' | 'chain' | 'chainId' | 'sequenceNo' | 'prevHash' | 'recordHash' | 'createdAt'> & {
+    readonly account: { readonly id: string; readonly code: string };
+  },
   entries: readonly PaymentEntry[],
+  /** A check that a van put in the portfolio: the van does not know that balance. */
+  enteredOnTheRoad = false,
 ): TreasuryTransactionRecord {
   const at = row.occurredAt.getTime();
   const { payment: p, instrument: i, ruleset } = row;
@@ -36,7 +41,7 @@ export function transactionRecord(
     direction: row.direction,
     method: row.mode,
     amount: money(row.amount),
-    balanceAfter: money(row.balanceAfter),
+    balanceAfter: enteredOnTheRoad ? null : money(row.balanceAfter),
     transactionDate: isoDate(row.transactionDate),
     occurredAt: row.occurredAt.toISOString(),
     reference: row.reference,
@@ -79,7 +84,7 @@ export function transactionRecord(
     stampDuty: money(row.stampDuty),
     transferGroupId: row.transferGroupId,
     reversesId: row.reversesId,
-    ruleset,
+    ruleset: ruleset && { ...ruleset, contentSha256: ruleset.contentSha256 ?? '' },
     userId: row.createdById,
   };
 }
@@ -108,7 +113,9 @@ export async function transactionPayloads(
     const tenantId = mine[0]?.tenantId ?? '';
     const entries = paymentIds.length ? await entriesOf({ tenantId, dossierId }, paymentIds) : [];
     for (const row of mine) {
-      result.set(row.id, transactionPayload(transactionRecord(row, entries)));
+      const onTheRoad =
+        row.account.kind === 'CHECK_PORTFOLIO' && row.chain?.node.kind === 'VAN_DEVICE';
+      result.set(row.id, transactionPayload(transactionRecord(row, entries, onTheRoad)));
     }
   }
   return result;

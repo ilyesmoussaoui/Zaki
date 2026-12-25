@@ -1,4 +1,4 @@
-import type { EventPayload, PaymentMethod } from '@zaki/contracts';
+import type { api, EventPayload } from '@zaki/contracts';
 import {
   toAmount,
   ZERO,
@@ -12,7 +12,7 @@ import type { PartnerIdentity } from '../../partners/index.js';
 import type { Share } from '../domain/allocation.js';
 import type { TreasuryDeps } from '../ports.js';
 import type { AccountRow } from '../repository/accounts.js';
-import { newId, toDb, toDbDate } from '../repository/convert.js';
+import { isoDate, money, newId, toDb, toDbDate } from '../repository/convert.js';
 import {
   recordMovement,
   type InstrumentRow,
@@ -53,7 +53,7 @@ export interface NewPayment {
   readonly kind: PaymentKind;
   readonly partner: PartnerIdentity | null;
   readonly account: AccountRow;
-  readonly mode: PaymentMethod;
+  readonly mode: api.PaymentMethod;
   readonly amount: Decimal;
   readonly stamp: StampDuty | null;
   readonly stampCredit?: Decimal;
@@ -192,7 +192,7 @@ export async function createPayment(
     partner: p.partner && { id: p.partner.id, name: p.partner.legalName },
     expense: p.expense ?? null,
   });
-  if (duty.gt(0)) await recordStampDuty(deps, tx, v, { payment, partner: p.partner, sign: 1 });
+  if (duty.gt(0)) await recordStampDuty(deps, tx, v, payment, p.partner);
   return { payment, transaction, instrument };
 }
 
@@ -201,29 +201,23 @@ export async function recordStampDuty(
   deps: TreasuryDeps,
   tx: TenantTx,
   v: ValidationScope,
-  entry: {
-    readonly payment: PaymentRow;
-    readonly partner: PartnerIdentity | null;
-    /** -1 takes back the duty of a receipt that was entered by mistake. */
-    readonly sign: 1 | -1;
-  },
+  payment: PaymentRow,
+  partner: PartnerIdentity | null,
 ): Promise<void> {
-  const { payment, partner, sign } = entry;
-  const signed = (value: { toFixed(): string }) => (sign === 1 ? '' : '-') + value.toFixed();
   if (!payment.rulesetId || !payment.number) throw new Error('Only a validated receipt has duty');
   await deps.fiscalDz.recordTax(tx, v, [
     {
       kind: 'STAMP_DUTY',
       source: 'PAYMENT',
       sourceId: payment.id,
-      sourceLineKey: sign === 1 ? '-' : 'REVERSAL',
+      sourceLineKey: '-',
       rulesetId: payment.rulesetId,
       tvaCode: null,
       rate: null,
-      baseHt: toAmount(signed(payment.amount)),
-      taxAmount: toAmount(signed(payment.stampDuty)),
+      baseHt: money(payment.amount),
+      taxAmount: money(payment.stampDuty),
       taxPointDate: v.fiscalDate,
-      document: { number: payment.number, date: payment.paymentDate.toISOString().slice(0, 10) },
+      document: { number: payment.number, date: isoDate(payment.paymentDate) },
       partner: partner && taxPartner(partner),
     },
   ]);

@@ -1,4 +1,4 @@
-import type { api, PaymentMethod } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
 import {
   checkSupplierCash,
   D,
@@ -15,7 +15,7 @@ import type { z } from 'zod';
 import type { $Enums, TenantTx } from '../../../platform/database/index.js';
 import { AppError, type DossierContext } from '../../../platform/kernel/index.js';
 import type { OpenItem, PartnerIdentity } from '../../partners/index.js';
-import { settleInOrder, type Share } from '../domain/allocation.js';
+import { settleInOrder, shareBetweenParts, type Share } from '../domain/allocation.js';
 import { fiscalInput, invalidField } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';
 import { getAccount, isCashbox, portfolioAccount, type AccountRow } from '../repository/accounts.js';
@@ -28,7 +28,7 @@ export type AllocationChoice = ReceiptInput['allocate'];
 export type Quote = z.input<typeof api.payments.quoteReceipt.response>;
 
 export interface PlannedPart {
-  readonly mode: PaymentMethod;
+  readonly mode: api.PaymentMethod;
   readonly amount: Decimal;
   readonly stamp: StampDuty | null;
   readonly change: Decimal;
@@ -170,13 +170,13 @@ export const debtsOf = async (
 /** Supplier invoices above the legal limit that this money would pay in cash. */
 export function invoicesOverCashLimit(
   ruleset: LegalRuleset,
-  modes: readonly string[],
   debts: readonly OpenItem[],
-  shares: readonly Share[],
+  /** What the cash parts settle. The rest of the invoice may be paid by check. */
+  paidInCash: readonly Share[],
 ) {
   return debts.flatMap((debt) => {
-    if (!debt.purchaseDocumentId || !shares.some((s) => s.entryId === debt.entryId)) return [];
-    const check = checkSupplierCash(ruleset, { ttc: D(debt.amount), tva: '0', modes });
+    if (!debt.purchaseDocumentId || !paidInCash.some((s) => s.entryId === debt.entryId)) return [];
+    const check = checkSupplierCash(ruleset, { ttc: D(debt.amount), tva: '0', modes: ['CASH'] });
     return check.overLimit
       ? [
           {
@@ -195,7 +195,8 @@ export interface Plan {
   readonly partner: PartnerIdentity;
   readonly ruleset: LegalRuleset;
   readonly parts: readonly PlannedPart[];
-  readonly shares: readonly Share[];
+  /** What each part settles, in the order of the parts. */
+  readonly byPart: readonly (readonly Share[])[];
   readonly overLimit: ReturnType<typeof invoicesOverCashLimit>;
   readonly quote: Quote;
 }
@@ -219,13 +220,16 @@ export async function planPayment(
   const amount = sum(parts.map((p) => p.amount));
   const debts = await debtsOf(deps, tx, ctx, partner.id, side);
   const shares = planShares(amount, debts, request.allocate);
+  const byPart = shareBetweenParts(
+    parts.map((p) => p.amount),
+    shares,
+  );
   const overLimit =
     side === 'SUPPLIER'
       ? invoicesOverCashLimit(
           ruleset,
-          parts.map((p) => p.mode),
           debts,
-          shares,
+          byPart.filter((_, index) => parts[index]?.mode === 'CASH').flat(),
         )
       : [];
   const stampDuty = sum(parts.map((p) => p.stamp?.duty ?? ZERO));
@@ -233,7 +237,7 @@ export async function planPayment(
     partner,
     ruleset,
     parts,
-    shares,
+    byPart,
     overLimit,
     quote: {
       parts: parts.map((p) => {
