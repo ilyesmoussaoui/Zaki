@@ -134,7 +134,15 @@ function ClosingList() {
         isZero(row.difference) ? (
           <span className="text-ok">0,00</span>
         ) : (
-          <Amount value={row.difference} className="font-semibold text-stamp" />
+          <>
+            {row.isRounding && (
+              <span className="me-2 text-label text-ink2">{t('closing.rounding')}</span>
+            )}
+            <Amount
+              value={row.difference}
+              className={row.isRounding ? 'text-ink2' : 'font-semibold text-stamp'}
+            />
+          </>
         ),
     },
   ];
@@ -230,7 +238,7 @@ function ClosingList() {
 
 type Preview = ResponseOf<typeof api.dailyClosings.preview>;
 type Closing = Api.DailyClosing;
-type Figures = Omit<Preview, 'denominations' | 'canClose'>;
+type Figures = Omit<Preview, 'denominations' | 'rounding' | 'canClose'>;
 type Coin = Preview['denominations'][number];
 
 const HEAD = 'h-[29px] border-y border-ink px-2 text-label font-medium text-ink2';
@@ -451,17 +459,17 @@ function Notes({
   );
 }
 
-function DifferencePanel({ difference }: { difference: string }) {
+function DifferencePanel({ difference, isRounding }: { difference: string; isRounding: boolean }) {
   const t = useT();
   const even = isZero(difference);
   const size = isNegative(difference) ? negate(difference) : difference;
   return (
     <NetPanel
-      label={t('closing.differenceTitle')}
-      tone={even ? 'even' : 'gap'}
+      label={t(isRounding ? 'closing.rounding' : 'closing.differenceTitle')}
+      tone={even || isRounding ? 'even' : 'gap'}
       below={
-        even
-          ? t('closing.even')
+        even || isRounding
+          ? t(even ? 'closing.even' : 'closing.roundingHint')
           : t(isNegative(difference) ? 'closing.missing' : 'closing.extra', {
               amount: formatAmount(size),
             })
@@ -510,7 +518,11 @@ function CountSheet({ preview, onStale }: { preview: Preview; onStale: () => voi
   const why = useRef<HTMLDivElement>(null);
   const counted = sum(preview.denominations.map((coin) => multiply(coin, counts[coin] || '0')));
   const difference = subtract(counted, preview.expected);
-  const uneven = !isZero(difference);
+  const isRounding =
+    !isZero(difference) &&
+    compare(difference, negate(preview.rounding.missing)) >= 0 &&
+    compare(difference, preview.rounding.extra) <= 0;
+  const uneven = !isZero(difference) && !isRounding;
   const short = uneven && reason.trim().length < 5;
   const started = Object.values(counts).some((count) => count !== '');
   const close = useSureAction(api.dailyClosings.close, {
@@ -578,7 +590,7 @@ function CountSheet({ preview, onStale }: { preview: Preview; onStale: () => voi
                 </div>
               </Box>
             )}
-            {started && <DifferencePanel difference={difference} />}
+            {started && <DifferencePanel difference={difference} isRounding={isRounding} />}
           </>
         }
       >
@@ -696,7 +708,7 @@ function ClosingPage({ id }: { id: string }) {
               </p>
             </Box>
           )}
-          <DifferencePanel difference={closing.difference} />
+          <DifferencePanel difference={closing.difference} isRounding={closing.isRounding} />
         </>
       }
     >
