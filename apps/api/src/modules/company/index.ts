@@ -48,6 +48,7 @@ export function createCompany({ db, files }: { db: Database; files: Files }): Ap
         if (!['image/png', 'image/jpeg'].includes(logo.mimeType)) {
           throw invalid('logoFileId', 'file_type');
         }
+        if (logo.sizeBytes > api.LOGO_MAX_BYTES) throw invalid('logoFileId', 'file_too_big');
       }
       const { blAuthorizationDate, ...columns } = changes as Partial<CompanyProfile>;
       const { count } = await tx.dossier.updateMany({

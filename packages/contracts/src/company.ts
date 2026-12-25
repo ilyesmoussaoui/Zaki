@@ -6,6 +6,9 @@ import { fiscalDate, uuid, version } from './primitives.js';
 
 const text = (max: number) => z.string().trim().max(max).nullable();
 
+/** Every invoice carries the logo inside it, and the print engine refuses a heavier one. */
+export const LOGO_MAX_BYTES = 500 * 1024;
+
 /** What the company sets itself. Its legal identity is entered by the vendor: licences use it. */
 const settings = z.object({
   tradeName: text(240),

@@ -1,7 +1,13 @@
-import { PAPERS, type Paper, TEMPLATE_KINDS, type TemplateKind } from '@zaki/contracts';
+import {
+  PAPERS,
+  PAPERS_OF_KIND,
+  type Paper,
+  TEMPLATE_KINDS,
+  type TemplateKind,
+} from '@zaki/contracts';
 import type { PrintSnapshot } from './model/index.js';
 
-export { PAPERS, type Paper, TEMPLATE_KINDS, type TemplateKind };
+export { PAPERS, PAPERS_OF_KIND, type Paper, TEMPLATE_KINDS, type TemplateKind };
 
 export const isThermal = (paper: Paper): paper is 'THERMAL_80' | 'THERMAL_58' =>
   paper === 'THERMAL_80' || paper === 'THERMAL_58';
