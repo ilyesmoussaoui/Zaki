@@ -47,10 +47,12 @@ export const dossierBody = (draft: DossierDraft) => ({
 
 export function useWilayaOptions() {
   const { locale } = useLocale();
-  return Object.entries(WILAYAS).map(([value, name]) => ({
-    value,
-    label: `${value} ${name[locale === 'ar' ? 'ar' : 'fr']}`,
-  }));
+  return Object.entries(WILAYAS)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([value, name]) => ({
+      value,
+      label: `${value} ${name[locale === 'ar' ? 'ar' : 'fr']}`,
+    }));
 }
 
 const digits = (value: string) => value.replace(/\D/g, '').length;

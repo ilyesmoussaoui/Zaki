@@ -31,6 +31,8 @@ export interface DraftLine {
   readonly tvaCode?: string | undefined;
   readonly warehouseId?: string | undefined;
   readonly isFreeGoods: boolean;
+  /** On goods that a promotion gives. The server works them out again on every save. */
+  readonly promotionId?: string | undefined;
   /** The line that earned these free goods. They follow its quantity. */
   readonly bonusOf?: string | undefined;
   readonly sourceLineId?: string | undefined;
@@ -59,6 +61,12 @@ export interface DraftState extends Saved<SalesDocument> {
 let counter = 0;
 export const newKey = (): string => `l${++counter}`;
 
+/** Given by a promotion on this paper. Goods given on an earlier paper only come along. */
+const isGift = (
+  line: Pick<SalesLine, 'isFreeGoods' | 'promotionId' | 'sourceLineId'>,
+): line is SalesLine & { promotionId: string } =>
+  line.isFreeGoods && line.promotionId !== null && line.sourceLineId === null;
+
 export function lineFrom(line: SalesLine, key = newKey()): DraftLine {
   const typedPrice =
     line.productId === null ||
@@ -81,6 +89,7 @@ export function lineFrom(line: SalesLine, key = newKey()): DraftLine {
     tvaCode: line.productId === null ? line.tvaCode : undefined,
     warehouseId: line.warehouseId ?? undefined,
     isFreeGoods: line.isFreeGoods,
+    promotionId: isGift(line) ? line.promotionId : undefined,
     sourceLineId: line.sourceLineId ?? undefined,
   };
 }
@@ -89,9 +98,12 @@ function linesFrom(document: SalesDocument): DraftLine[] {
   const lines: DraftLine[] = [];
   for (const line of document.lines) {
     const draft = lineFrom(line);
-    const earnedBy = draft.isFreeGoods
-      ? lines.findLast((other) => !other.isFreeGoods && other.productId === draft.productId)
-      : undefined;
+    const earnedBy = isGift(line)
+      ? // The server puts them right under the line that earned them.
+        lines.findLast((other) => !other.isFreeGoods)
+      : draft.isFreeGoods && draft.sourceLineId
+        ? lines.findLast((other) => !other.isFreeGoods && other.productId === draft.productId)
+        : undefined;
     lines.push(earnedBy ? { ...draft, bonusOf: earnedBy.key } : draft);
   }
   return lines;
@@ -143,16 +155,25 @@ const toInput = (line: DraftLine): SaveBody['lines'][number] => ({
   warehouseId: line.warehouseId,
   sourceLineId: line.sourceLineId,
   // Left out unless true: the field does not exist for a company without the promotion module.
-  ...(line.isFreeGoods ? { isFreeGoods: true } : {}),
+  ...(line.isFreeGoods
+    ? { isFreeGoods: true, ...(line.promotionId ? { promotionId: line.promotionId } : {}) }
+    : {}),
 });
 
-const figuresOf = (lines: readonly DraftLine[], document: SalesDocument) =>
-  new Map(
-    lines.flatMap((line, index) => {
-      const figures = document.lines[index];
+/**
+ * The server's lines, by the key of ours. The promotion's gifts are counted apart: for a moment
+ * one side may know a gift that the other does not, and the lines below must not slide.
+ */
+function figuresOf(lines: readonly DraftLine[], document: SalesDocument) {
+  const typed = document.lines.filter((line) => !isGift(line));
+  const gifts = document.lines.filter(isGift);
+  return new Map(
+    lines.flatMap((line) => {
+      const figures = line.promotionId ? gifts.shift() : typed.shift();
       return figures ? [[line.key, figures] as const] : [];
     }),
   );
+}
 
 const blank = (type: DocumentType): DraftState => ({
   type,

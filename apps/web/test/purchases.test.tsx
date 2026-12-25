@@ -12,9 +12,12 @@ it('enters a supplier invoice without the mouse, and refuses it without its numb
   await user.keyboard('conserverie');
   await screen.findByRole('option', { name: /Conserverie/ });
   await user.keyboard('{Enter}');
+  // The number and the date of the supplier's paper come first. Enter passes over them.
   await waitFor(() => {
-    expect(focused()).toMatch(/Référence, désignation/);
+    expect(document.activeElement).toBe(screen.getByLabelText('N° pièce'));
   });
+  await user.keyboard('{Enter}{Enter}{Enter}');
+  expect(focused()).toMatch(/Référence, désignation/);
   await user.keyboard('tom-04{Enter}');
   await waitFor(() => {
     expect(focused()).toBe('Quantité, TOM-0400');
@@ -36,6 +39,7 @@ it('enters a supplier invoice without the mouse, and refuses it without its numb
   });
   await user.keyboard('{F9}');
   expect(await screen.findByText(/Saisissez le numéro et la date/)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByLabelText('N° pièce'));
   await user.type(screen.getByLabelText('N° pièce'), 'FA 881');
   await user.type(screen.getByLabelText('Sa date'), '20122026');
   await user.keyboard('{F9}');
@@ -51,8 +55,10 @@ it('receives two lots of one article with the crates that were counted', async (
   await screen.findByRole('option', { name: /Boissons Ighil/ });
   await user.keyboard('{Enter}');
   await waitFor(() => {
-    expect(focused()).toMatch(/Référence, désignation/);
+    expect(document.activeElement).toBe(screen.getByLabelText('N° pièce'));
   });
+  await user.keyboard('{Enter}{Enter}');
+  expect(focused()).toMatch(/Référence, désignation/);
   await user.keyboard('jus-1{Enter}');
   await waitFor(() => {
     expect(focused()).toBe('Quantité, JUS-1000');
