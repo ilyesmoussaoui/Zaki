@@ -239,6 +239,9 @@ importers:
       '@zaki/fiscal-engine':
         specifier: workspace:*
         version: link:../../packages/fiscal-engine
+      '@zaki/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@zaki/print':
         specifier: workspace:*
         version: link:../../packages/print
@@ -521,6 +524,9 @@ importers:
 
   packages/i18n:
     devDependencies:
+      '@zaki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@zaki/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

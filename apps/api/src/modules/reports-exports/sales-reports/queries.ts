@@ -1,4 +1,4 @@
-import type { ReportDimension } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
 import { Prisma, type TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext } from '../../../platform/kernel/index.js';
 import type { Range } from './period.js';
@@ -24,6 +24,7 @@ const ISSUED = Prisma.sql`d.issue_date`;
 const COSTED = Prisma.sql`d.margin_total IS NOT NULL`;
 
 export interface TotalsRow {
+  readonly ttc: string;
   readonly invoiced: string;
   readonly credited: string;
   readonly invoices: number;
@@ -37,7 +38,8 @@ export interface TotalsRow {
 }
 export async function totals(tx: TenantTx, c: Company, range: Range): Promise<TotalsRow> {
   const [row] = await tx.$queryRaw<TotalsRow[]>`
-    SELECT ${text(Prisma.sql`sum(d.total_ht) FILTER (WHERE d.type = 'FACTURE')`)} AS invoiced,
+    SELECT ${text(Prisma.sql`sum(${SIGN} * d.total_ttc)`)} AS ttc,
+           ${text(Prisma.sql`sum(d.total_ht) FILTER (WHERE d.type = 'FACTURE')`)} AS invoiced,
            ${text(Prisma.sql`sum(d.total_ht) FILTER (WHERE d.type = 'AVOIR')`)} AS credited,
            (count(*) FILTER (WHERE d.type = 'FACTURE'))::int AS invoices,
            (count(*) FILTER (WHERE d.type = 'AVOIR'))::int AS avoirs,
@@ -45,7 +47,7 @@ export async function totals(tx: TenantTx, c: Company, range: Range): Promise<To
            ${text(Prisma.sql`sum(${SIGN} * d.total_ht) FILTER (WHERE ${COSTED})`)} AS costed,
            ${text(Prisma.sql`sum(${SIGN} * d.cost_total) FILTER (WHERE ${COSTED})`)} AS cost,
            ${text(Prisma.sql`sum(${SIGN} * d.margin_total)`)} AS margin,
-           (count(*) FILTER (WHERE NOT (${COSTED})))::int AS uncosted,
+           (count(*) FILTER (WHERE d.type = 'FACTURE' AND NOT (${COSTED})))::int AS uncosted,
            ${text(Prisma.sql`sum(${SIGN} * d.total_ht) FILTER (WHERE NOT (${COSTED}))`)} AS uncosted_ht
       FROM ${billed(c)} AND ${within(ISSUED, range)}`;
   if (!row) throw new Error('An aggregate always gives one row');
@@ -77,19 +79,20 @@ export const series = (
  * before their cost is known, so theirs is read from the stock movements that carry it. An
  * avoir without a cost gives none back: the client kept the goods.
  */
-const LINE_COST = Prisma.sql`
-  round(coalesce(l.unit_cost, van.unit_cost, 0) * l.quantity, 4)`;
+const LINE_COST = Prisma.sql`round(coalesce(l.unit_cost * l.quantity, van.cost, 0), 4)`;
 const VAN_COST = Prisma.sql`
   LEFT JOIN LATERAL (
-    SELECT sum(abs(a.value)) / nullif(sum(abs(m.quantity)), 0) AS unit_cost
+    SELECT abs(sum(k.value)) AS cost
       FROM stock_movements m
-      JOIN stock_movements a ON a.tenant_id = m.tenant_id AND a.dossier_id = m.dossier_id
-       AND a.cost_of_id = m.id
-       AND NOT EXISTS (SELECT 1 FROM stock_movements r
-                        WHERE r.tenant_id = a.tenant_id AND r.dossier_id = a.dossier_id
-                          AND r.replaces_cost_id = a.id)
+      JOIN stock_movements k ON k.tenant_id = m.tenant_id AND k.dossier_id = m.dossier_id
+       AND k.cost_of_id = m.id
      WHERE m.tenant_id = l.tenant_id AND m.dossier_id = l.dossier_id AND m.sales_line_id = l.id
   ) van ON l.unit_cost IS NULL AND d.channel = 'VAN'`;
+/** Bonus goods weigh on the line that earned them, here as in the owner's alerts. */
+const PAID_LINE = Prisma.sql`
+  LEFT JOIN sales_document_lines e ON e.tenant_id = l.tenant_id AND e.dossier_id = l.dossier_id
+   AND e.id = l.free_for_line_id`;
+const EARNER = Prisma.sql`coalesce(e.product_id, l.product_id)`;
 
 interface Dimension {
   readonly key: Prisma.Sql;
@@ -100,8 +103,8 @@ interface Dimension {
 }
 const NONE = Prisma.sql`NULL::text`;
 const PRODUCT = Prisma.sql`
-  LEFT JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id`;
-const DIMENSIONS: Readonly<Record<ReportDimension, Dimension>> = {
+  LEFT JOIN products p ON p.tenant_id = l.tenant_id AND p.id = ${EARNER}`;
+const DIMENSIONS: Readonly<Record<api.ReportDimension, Dimension>> = {
   CLIENT: {
     key: Prisma.sql`d.partner_id`,
     join: Prisma.sql`LEFT JOIN partners n ON n.tenant_id = g.tenant_id AND n.id = g.id`,
@@ -110,7 +113,7 @@ const DIMENSIONS: Readonly<Record<ReportDimension, Dimension>> = {
     nameAr: Prisma.sql`n.legal_name_ar`,
   },
   PRODUCT: {
-    key: Prisma.sql`l.product_id`,
+    key: EARNER,
     join: Prisma.sql`LEFT JOIN products n ON n.tenant_id = g.tenant_id AND n.id = g.id`,
     code: Prisma.sql`n.sku`,
     name: Prisma.sql`n.name_fr`,
@@ -159,7 +162,7 @@ export function groups(
   c: Company,
   range: Range,
   previous: Range,
-  by: ReportDimension,
+  by: api.ReportDimension,
 ): Promise<GroupRow[]> {
   const { key, join, code, name, nameAr } = DIMENSIONS[by];
   return tx.$queryRaw`
@@ -167,12 +170,13 @@ export function groups(
       SELECT d.tenant_id, ${key} AS id, d.id AS document_id, d.type,
              ${within(ISSUED, range)} AS is_now, ${COSTED} AS is_costed,
              ${SIGN} * l.line_ht AS ht, ${SIGN} * ${LINE_COST} AS cost,
-             -- An avoir that only lowers a price takes no goods back.
-             CASE WHEN d.type = 'FACTURE' OR l.unit_cost IS NOT NULL
+             -- Neither a bonus nor an avoir that only lowers a price is a quantity sold.
+             CASE WHEN NOT l.is_free_goods AND (d.type = 'FACTURE' OR l.unit_cost IS NOT NULL)
                   THEN ${SIGN} * l.quantity ELSE 0 END AS quantity
         FROM sales_document_lines l
         JOIN sales_documents d ON d.tenant_id = l.tenant_id AND d.dossier_id = l.dossier_id
          AND d.id = l.document_id
+        ${PAID_LINE}
         ${by === 'FAMILY' ? PRODUCT : Prisma.empty}
         ${VAN_COST}
        WHERE d.tenant_id = ${c.tenantId}::uuid AND d.dossier_id = ${c.dossierId}::uuid
@@ -239,27 +243,38 @@ export interface LossRow {
   readonly loss: string;
   readonly approved_by: string | null;
 }
-/** Bonus goods are given on purpose: their cost is in the margin, not in this list. */
+/**
+ * Every invoiced line that earned less than it cost, its bonus goods included. Lines invoiced
+ * from a delivery note are here too, while the alerts only tell of each loss once.
+ */
 export const belowCost = (
   tx: TenantTx,
   c: Company,
   range: Range,
   limit: number,
 ): Promise<LossRow[]> => tx.$queryRaw`
+  WITH paid AS (
+    SELECT coalesce(l.free_for_line_id, l.id) AS id, sum(${LINE_COST}) - sum(l.line_ht) AS loss
+      FROM sales_documents d
+      JOIN sales_document_lines l ON l.tenant_id = d.tenant_id AND l.dossier_id = d.dossier_id
+       AND l.document_id = d.id
+      ${VAN_COST}
+     WHERE d.tenant_id = ${c.tenantId}::uuid AND d.dossier_id = ${c.dossierId}::uuid
+       AND d.status = 'VALIDATED' AND d.type = 'FACTURE' AND ${COSTED}
+       AND d.cancellation_status <> 'CANCELLED' AND l.product_id IS NOT NULL
+       AND ${within(ISSUED, range)}
+     GROUP BY 1 HAVING sum(${LINE_COST}) > sum(l.line_ht)
+  )
   SELECT d.id AS document_id, d.number, to_char(d.issue_date, 'YYYY-MM-DD') AS issue_date,
          p.name_fr AS product, p.name_ar AS product_ar,
          n.legal_name AS client, n.legal_name_ar AS client_ar,
-         ${text(Prisma.sql`${LINE_COST} - l.line_ht`)} AS loss, u.full_name AS approved_by
-    FROM sales_document_lines l
+         ${text(Prisma.sql`paid.loss`)} AS loss, u.full_name AS approved_by
+    FROM paid
+    JOIN sales_document_lines l ON l.tenant_id = ${c.tenantId}::uuid AND l.id = paid.id
     JOIN sales_documents d ON d.tenant_id = l.tenant_id AND d.dossier_id = l.dossier_id
      AND d.id = l.document_id
     JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
     JOIN partners n ON n.tenant_id = d.tenant_id AND n.id = d.partner_id
     LEFT JOIN users u ON u.tenant_id = d.tenant_id AND u.id = d.below_margin_approved_by_id
-    ${VAN_COST}
-   WHERE d.tenant_id = ${c.tenantId}::uuid AND d.dossier_id = ${c.dossierId}::uuid
-     AND d.status = 'VALIDATED' AND d.type = 'FACTURE' AND ${COSTED}
-     AND d.cancellation_status <> 'CANCELLED' AND NOT l.is_free_goods
-     AND ${within(ISSUED, range)} AND ${LINE_COST} > l.line_ht
-   ORDER BY ${LINE_COST} - l.line_ht DESC, d.issue_date DESC, l.id
+   ORDER BY paid.loss DESC, d.issue_date DESC, l.id
    LIMIT ${limit}`;

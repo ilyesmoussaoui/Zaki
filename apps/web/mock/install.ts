@@ -12,6 +12,7 @@ import { clients } from './clients.js';
 import { fiscal } from './fiscal.js';
 import { purchasing } from './purchasing.js';
 import { payroll } from './payroll.js';
+import { reports } from './reports.js';
 import { sales } from './sales.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
@@ -63,6 +64,7 @@ const AREAS: readonly MockArea[] = [
   catalog,
   clients,
   payroll,
+  reports,
   sales,
   purchasing,
   stock,

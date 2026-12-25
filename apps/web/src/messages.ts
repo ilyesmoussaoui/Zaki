@@ -126,6 +126,9 @@ const fr = {
   'roles.remove': 'Supprimer le rôle',
   'roles.removed': 'Rôle supprimé.',
 
+  'year.before': 'Année précédente',
+  'year.after': 'Année suivante',
+  'month.label': 'Mois',
   'period.label': 'Période',
   'period.any': 'Toutes les dates',
   'period.today': 'Aujourd’hui',
@@ -259,6 +262,9 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'roles.remove': 'حذف الدور',
   'roles.removed': 'حُذف الدور.',
 
+  'year.before': 'السنة السابقة',
+  'year.after': 'السنة التالية',
+  'month.label': 'الشهر',
   'period.label': 'الفترة',
   'period.any': 'كل التواريخ',
   'period.today': 'اليوم',

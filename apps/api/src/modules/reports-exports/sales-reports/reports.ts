@@ -1,4 +1,4 @@
-import type { MarginReport, ReportDimension, SalesReport } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
 import { D, sum, toAmount, type Decimal } from '@zaki/fiscal-engine';
 import type { Database } from '../../../platform/database/index.js';
 import { inDossier, type TenantContext } from '../../../platform/kernel/index.js';
@@ -13,12 +13,15 @@ import {
   type TotalsRow,
 } from './queries.js';
 
+type SalesReport = api.SalesReport;
+type MarginReport = api.MarginReport;
+
 export interface ReportDeps {
   readonly db: Database;
 }
 interface Query {
   readonly period: string;
-  readonly by: ReportDimension;
+  readonly by: api.ReportDimension;
 }
 
 /** Enough for any table a person reads. The rest is added up in one row. */
@@ -26,14 +29,16 @@ const MAX_ROWS = 300;
 const MAX_LOSSES = 20;
 
 const addUp = (values: readonly string[]): string => toAmount(sum(values.map((v) => D(v))));
+/** In percent with two decimals, half up, as on the owner's dashboard. */
 const rateOf = (margin: Decimal, turnover: Decimal): string | null =>
-  turnover.isPositive() && !turnover.isZero() ? toAmount(margin.times(100).div(turnover)) : null;
+  turnover.gt(0) ? margin.times(100).div(turnover).toFixed(2) : null;
 const figures = (turnover: string, cost: string) => {
   const margin = D(turnover).minus(cost);
   return { turnover, cost, margin: toAmount(margin), rate: rateOf(margin, D(turnover)) };
 };
 const salesFigures = (row: TotalsRow): SalesReport['now'] => ({
   turnover: toAmount(D(row.invoiced).minus(row.credited)),
+  turnoverTtc: row.ttc,
   invoiced: row.invoiced,
   credited: row.credited,
   invoices: row.invoices,

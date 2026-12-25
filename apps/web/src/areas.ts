@@ -3,6 +3,7 @@ import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
 import { purchases } from './purchases/index.js';
 import { payroll } from './payroll/index.js';
+import { reports } from './reports/index.js';
 import { sales } from './sales/index.js';
 import { stock } from './stock/index.js';
 
@@ -29,4 +30,5 @@ export const SCREENS: Partial<AreaScreens> = {
   ...stock,
   ...payroll,
   ...clients,
+  ...reports,
 };

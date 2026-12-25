@@ -35,18 +35,11 @@ import { fold } from '../messages.js';
 import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import {
-  MonthStrip,
-  PayrollDesk,
-  useChecks,
-  useDownload,
-  useFirst,
-  YearStepper,
-  useArrows,
-} from './frame.js';
+import { PayrollDesk, useChecks, useDownload, useFirst } from './frame.js';
+import { MonthStrip, YearStepper, useArrows } from '../shared/months.js';
 import { useT } from './messages.js';
 import { PayslipDesk, PrintAll, slipHref } from './payslip.js';
-import { PERIOD, shiftMonth, thisMonth, useCalendar, yearOf } from './period.js';
+import { PERIOD, shiftMonth, thisMonth, useCalendar, yearOf } from '../shared/calendar.js';
 
 const HOME = '/payroll/payslips';
 

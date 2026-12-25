@@ -123,7 +123,10 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'integrity' },
     { key: 'dgi-export' },
   ]),
-  section('reports', { module: 'wholesale_core' }, 3, [{ key: 'sales' }, { key: 'margins' }]),
+  section('reports', { module: 'wholesale_core' }, null, [
+    { key: 'sales', permission: ['reports.sales.read'] },
+    { key: 'margins', permission: ['inventory.cost.read'] },
+  ]),
   section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
 ];
 

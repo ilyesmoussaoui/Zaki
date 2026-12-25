@@ -2,7 +2,7 @@ import type { api as Api } from '@zaki/contracts';
 import { Chip, DateText } from '@zaki/ui';
 import { useNames } from '../shared/names.js';
 import { useT } from './messages.js';
-import { today } from './period.js';
+import { today } from '../shared/calendar.js';
 
 export const useEmployeeName = () => {
   const name = useNames();

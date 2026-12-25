@@ -10,7 +10,7 @@ import {
 } from '@zaki/fiscal-engine';
 import { MockProblem, route } from '@zaki/ui/testing';
 import { omit } from '@zaki/ui';
-import { lastDayOf, monthsOf, shiftMonth, weekdayOf } from '../src/payroll/period.js';
+import { lastDayOf, monthsOf, shiftMonth, weekdayOf } from '../src/shared/calendar.js';
 import { type Answer, found, matches, nothing, page, uuid, type MockArea } from './kit.js';
 import { tryFormula } from './payroll-formula.js';
 import { SAMPLE_RULESET } from './payroll-ruleset.js';

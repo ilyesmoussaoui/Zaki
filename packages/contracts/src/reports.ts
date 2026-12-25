@@ -27,6 +27,8 @@ const subject = {
  */
 const salesFigures = z.object({
   turnover: decimalString,
+  /** Taxes included, before stamp duty: the figure of the owner's dashboard. */
+  turnoverTtc: decimalString,
   invoiced: decimalString,
   credited: decimalString,
   invoices: z.int().nonnegative(),

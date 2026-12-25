@@ -14,9 +14,15 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../platform/cache/index.js';
-import type { TenantTx } from '../platform/database/index.js';
+import type { Database, TenantTx } from '../platform/database/index.js';
 import { buildServer } from '../platform/http/index.js';
-import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
+import {
+  AppError,
+  type ApiModule,
+  type SnapshotProvider,
+  type TenantIdentity,
+  type ValidationScope,
+} from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
 import { dossierContext, giveHomeNode, publishLegalRulesets, testAuditIsca } from './legal.js';
 import {
@@ -26,8 +32,7 @@ import {
 } from '../modules/catalog-colisage/index.js';
 import { fiscalDz } from '../modules/fiscal-dz/index.js';
 import { createInventory, provisionInventory } from '../modules/inventory/index.js';
-import { createPartners } from '../modules/partners/index.js';
-import { createSalesReports } from '../modules/reports-exports/index.js';
+import { createPartners, type Partners } from '../modules/partners/index.js';
 import { createTreasury } from '../modules/treasury/index.js';
 import {
   clientTerms,
@@ -67,7 +72,14 @@ export type Document = z.output<typeof api.salesDocument>;
  * The sales API as in production, on a real database with the real number series, hash chain,
  * tax entries, stock, prices and cash. Only login and entitlements are stand-ins.
  */
-export async function createWorld() {
+export async function createWorld(
+  more: (shared: {
+    readonly db: Database;
+    readonly partners: Partners;
+    readonly snapshots: SnapshotProvider;
+    readonly clock: () => Date;
+  }) => ApiModule[] = () => [],
+) {
   const t = await createTestDatabase();
   await publishLegalRulesets(t);
   const { db } = t;
@@ -135,6 +147,15 @@ export async function createWorld() {
     settlement: treasury.calls,
   };
 
+  const snapshots: SnapshotProvider = { current: async (tenantId) => snapshotOf(tenantId) };
+  const modules = [
+    products.module,
+    stock.module,
+    createSales(deps),
+    treasury.module,
+    proof.module,
+    ...more({ db, partners, snapshots, clock: () => clock.now }),
+  ];
   const server = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',
@@ -149,15 +170,8 @@ export async function createWorld() {
       readTenant: async (cookies) => people.get(cookies.as ?? '') ?? null,
       readPlatform: async () => null,
     },
-    snapshots: { current: async (tenantId) => snapshotOf(tenantId) },
-    modules: [
-      products.module,
-      stock.module,
-      createSales(deps),
-      treasury.module,
-      createSalesReports({ db }),
-      proof.module,
-    ],
+    snapshots,
+    modules,
     clock: () => clock.now,
   });
 
@@ -431,6 +445,8 @@ export async function createWorld() {
     partners,
     audit,
     deps,
+    modules,
+    rights,
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,
