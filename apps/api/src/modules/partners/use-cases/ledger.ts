@@ -237,6 +237,7 @@ export function createLedger(listeners: SettlementListeners): PartnerLedger {
           return [
             {
               counterpartEntryId: other.id,
+              counterpartDate: other.date,
               salesDocumentId: other.salesDocumentId,
               purchaseDocumentId: other.purchaseDocumentId,
               reference: other.reference,

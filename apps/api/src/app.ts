@@ -6,12 +6,21 @@ import {
 } from './modules/entitlements/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
 import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
+import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
+import { createInventory, provisionInventory } from './modules/inventory/index.js';
+import { createPartners } from './modules/partners/index.js';
+import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
 import {
   createAuditIsca,
   type AuditIsca,
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
-import { rulesetDefects } from './modules/fiscal-dz/index.js';
+import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
+import {
+  createPayrollHr,
+  payrollPreflight,
+  payrollRunSerializer,
+} from './modules/payroll-hr/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
 import { createPdfRenderer } from '@zaki/print/node';
@@ -39,7 +48,12 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     // Rights come from a licence bound to the server's own key, which registration creates.
     throw new Error('ZAKI_ROLE=local is not available yet: see SPEC.md, section 19, Phase 5');
   }
-  const entitlements = createEntitlements({ config, db, cache });
+  const entitlements = createEntitlements({
+    config,
+    db,
+    cache,
+    preflightChecks: [payrollPreflight],
+  });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
   const seat = (ctx: TenantContext): QuotaRequest => ({
     snapshot: ctx.entitlements,
@@ -64,6 +78,10 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     cache,
     entitlements: entitlements.cloud,
     auth,
+    provisionCompany: async (tx, company) => {
+      await provisionCatalog(tx, company);
+      await provisionInventory(tx, company);
+    },
   });
   const storage = createFiles({
     db,
@@ -94,6 +112,16 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       ),
     clock: () => new Date(),
   });
+  const audit = auditIsca.calls;
+  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const products = createCatalog({
+    db,
+    stock: stock.stock,
+    clients: clientTerms,
+    tva: tvaRatesFrom(fiscalDz),
+  });
+  const sales = createSales({ db, audit, partners: createPartners({}) });
+  serializers.push(...stock.serializers, payrollRunSerializer);
   return {
     modules: [
       entitlements.module,
@@ -102,6 +130,10 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       storage.module,
       createCompany({ db, files }),
       auditIsca.module,
+      products.module,
+      stock.module,
+      sales.module,
+      createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
       createCustomFields({
         db,
         company: companyPrintSource(files),

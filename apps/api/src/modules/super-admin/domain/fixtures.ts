@@ -62,6 +62,7 @@ export function rulesetFixture(overrides: Partial<RulesetContent> = {}): Ruleset
       number('irg_occasional_rate', '10'),
       text('irg_deductible_schemes', 'CNAS'),
       number('annual_leave_days_per_month', '2.5'),
+      number('social_due_days', '30'),
     ],
     g50Lines: [
       {

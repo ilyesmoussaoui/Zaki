@@ -14,26 +14,35 @@ import {
 } from '@zaki/contracts';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { createMemoryCache } from '../../../platform/cache/index.js';
-import type { TenantTx } from '../../../platform/database/index.js';
-import { buildServer } from '../../../platform/http/index.js';
+import { createMemoryCache } from '../platform/cache/index.js';
+import type { TenantTx } from '../platform/database/index.js';
+import { buildServer } from '../platform/http/index.js';
 import {
   fiscalDateOf,
   type ApiModule,
   type DossierContext,
   type TenantIdentity,
   type ValidationScope,
-} from '../../../platform/kernel/index.js';
+} from '../platform/kernel/index.js';
 import {
   createTenant,
   createTestDatabase,
   giveHomeNode,
   publishLegalRulesets,
-} from '../../../testing/index.js';
-import { createAuditIsca } from '../../audit-isca/index.js';
-import { createCatalog, provisionCatalog, tvaRatesFrom } from '../../catalog-colisage/index.js';
-import { fiscalDz } from '../../fiscal-dz/index.js';
-import { createInventory, provisionInventory, type InventoryDeps } from '../index.js';
+  testAuditIsca,
+} from './index.js';
+import { type AuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
+import {
+  createCatalog,
+  provisionCatalog,
+  tvaRatesFrom,
+} from '../modules/catalog-colisage/index.js';
+import { fiscalDz, type FiscalDz } from '../modules/fiscal-dz/index.js';
+import {
+  createInventory,
+  provisionInventory,
+  type InventoryDeps,
+} from '../modules/inventory/index.js';
 
 export interface Answer<T> {
   readonly status: number;
@@ -63,6 +72,8 @@ const NO_OPTIONS: Record<FlagKey, boolean> = Object.fromEntries(
 export async function createWorld(
   more: (parts: {
     readonly deps: InventoryDeps;
+    readonly fiscal: FiscalDz;
+    readonly audit: AuditIsca;
     readonly inventory: ReturnType<typeof createInventory>['inventory'];
     readonly catalog: ReturnType<typeof createCatalog>['catalog'];
   }) => readonly ApiModule[] = () => [],
@@ -72,11 +83,14 @@ export async function createWorld(
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
   await publishLegalRulesets(t);
-  const audit = createAuditIsca({ db, own: { kind: 'CLOUD' } }).calls;
+  const serializers: ChainSerializer[] = [];
+  const auditIsca = testAuditIsca(db, { serializers, clock: () => clock.now });
+  const audit = auditIsca.calls;
   const tiers = new Map<string, string | null>();
 
   const deps: InventoryDeps = { db, audit, fiscal: fiscalDz };
   const stock = createInventory(deps);
+  serializers.push(...stock.serializers);
   const products = createCatalog({
     db,
     stock: stock.stock,
@@ -125,8 +139,11 @@ export async function createWorld(
     modules: [
       products.module,
       stock.module,
+      auditIsca.module,
       ...more({
         deps,
+        fiscal: fiscalDz,
+        audit,
         inventory: stock.inventory,
         catalog: products.catalog,
       }),

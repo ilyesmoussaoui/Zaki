@@ -1,16 +1,8 @@
 import { treasuryTransactionPayload, type TreasuryTransactionRecord } from '@zaki/fiscal-engine';
+import { z } from 'zod';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import type { ChainRecord } from '../../audit-isca/index.js';
-import type { PaymentEntry } from '../../partners/index.js';
 import { isoDate, money } from './convert.js';
-
-/** Kinds whose matches were written together with the movement itself. */
-const SETTLING = new Set([
-  'CUSTOMER_RECEIPT',
-  'CUSTOMER_REFUND',
-  'SUPPLIER_PAYMENT',
-  'SUPPLIER_REFUND',
-]);
 
 const recorded = {
   account: { select: { id: true, code: true, kind: true } },
@@ -21,21 +13,20 @@ const recorded = {
 } satisfies Prisma.TreasuryTransactionInclude;
 type Recorded = Prisma.TreasuryTransactionGetPayload<{ include: typeof recorded }>;
 
-/** `matchesOf` gives the matches of a payment. Later ones do not belong to the movement. */
+const settles = z.array(
+  z.object({ entryId: z.string(), reference: z.string().nullable(), amount: z.string() }),
+);
+/** The row before it has a place in the chain. */
+type Movement = Omit<
+  Recorded,
+  'account' | 'chain' | 'chainId' | 'sequenceNo' | 'prevHash' | 'recordHash' | 'createdAt'
+> & { readonly account: { readonly id: string; readonly code: string } };
+
 export function transactionRecord(
-  row: Omit<
-    Recorded,
-    'account' | 'chain' | 'chainId' | 'sequenceNo' | 'prevHash' | 'recordHash' | 'createdAt'
-  > & {
-    readonly account: { readonly id: string; readonly code: string; readonly kind: string };
-  },
-  entries: readonly PaymentEntry[],
-  /**
-   * Written by a van, which knows neither the ledger entries nor the balance of the portfolio.
-   */
-  onTheRoad = false,
+  row: Movement,
+  /** False for a check that a van put in the portfolio: it cannot know that balance. */
+  knowsBalance = true,
 ): TreasuryTransactionRecord {
-  const at = row.occurredAt.getTime();
   const { payment: p, instrument: i, ruleset } = row;
   return {
     id: row.id,
@@ -46,8 +37,7 @@ export function transactionRecord(
     direction: row.direction,
     method: row.mode,
     amount: money(row.amount),
-    balanceAfter:
-      onTheRoad && row.account.kind === 'CHECK_PORTFOLIO' ? null : money(row.balanceAfter),
+    balanceAfter: knowsBalance ? money(row.balanceAfter) : null,
     transactionDate: isoDate(row.transactionDate),
     occurredAt: row.occurredAt.toISOString(),
     reference: row.reference,
@@ -69,18 +59,7 @@ export function transactionRecord(
       stampCredit: money(p.stampCredit),
       cashLimitReason: p.cashThresholdReason,
     },
-    allocations:
-      SETTLING.has(row.kind) && !onTheRoad
-        ? entries
-            .filter((e) => e.paymentId === row.paymentId)
-            .flatMap((e) => e.matches)
-            .filter((m) => m.at.getTime() === at)
-            .map((m) => ({
-              entryId: m.counterpartEntryId,
-              reference: m.reference,
-              amount: m.amount,
-            }))
-        : [],
+    allocations: settles.parse(row.settles),
     instrument: i && {
       id: i.id,
       kind: i.kind,
@@ -104,25 +83,16 @@ export const transactionPayload = (record: TreasuryTransactionRecord): Payload =
 export async function transactionPayloads(
   tx: TenantTx,
   ids: readonly string[],
-  entriesOf: (
-    company: { tenantId: string; dossierId: string },
-    paymentIds: string[],
-  ) => Promise<readonly PaymentEntry[]>,
 ): Promise<Map<string, Payload>> {
   const rows = await tx.treasuryTransaction.findMany({
     where: { id: { in: [...ids] } },
     include: recorded,
   });
-  const result = new Map<string, Payload>();
-  for (const dossierId of new Set(rows.map((r) => r.dossierId))) {
-    const mine = rows.filter((r) => r.dossierId === dossierId);
-    const paymentIds = [...new Set(mine.flatMap((r) => (r.paymentId ? [r.paymentId] : [])))];
-    const tenantId = mine[0]?.tenantId ?? '';
-    const entries = paymentIds.length ? await entriesOf({ tenantId, dossierId }, paymentIds) : [];
-    for (const row of mine) {
-      const onTheRoad = row.chain?.node.kind === 'VAN_DEVICE';
-      result.set(row.id, transactionPayload(transactionRecord(row, entries, onTheRoad)));
-    }
-  }
-  return result;
+  return new Map(
+    rows.map((row) => {
+      const byVan = row.chain?.node.kind === 'VAN_DEVICE';
+      const knowsBalance = !byVan || row.account.kind !== 'CHECK_PORTFOLIO';
+      return [row.id, transactionPayload(transactionRecord(row, knowsBalance))];
+    }),
+  );
 }

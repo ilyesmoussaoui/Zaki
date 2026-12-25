@@ -3,7 +3,7 @@ import type { Deps } from './ports.js';
 import { superAdminRoutes } from './routes.js';
 import { sweepBilling } from './use-cases/sweep-billing.js';
 
-export type { Deps } from './ports.js';
+export type { Deps, ProvisionCompany } from './ports.js';
 export { impersonationPort } from './use-cases/impersonation.js';
 export { RULESETS_CHANNEL } from './use-cases/rulesets.js';
 

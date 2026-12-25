@@ -18,7 +18,13 @@ export interface AuditIscaModule {
 }
 
 export function createAuditIsca(given: Deps): AuditIscaModule {
-  const deps: Deps = { ...given, serializers: [chainEvents, ...given.serializers] };
+  const deps: Deps = {
+    ...given,
+    // Read when used: modules that need this one add their serializers after it exists.
+    get serializers() {
+      return [chainEvents, ...given.serializers];
+    },
+  };
   const chain = chainCalls(deps.own);
   return {
     calls: { ...chain, recordEvent: eventRecorder(chain.append), takeOver: takeOver(chain) },

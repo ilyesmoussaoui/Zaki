@@ -3,8 +3,8 @@ import { priceLine } from '@zaki/fiscal-engine';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { D } from './index.js';
-import { goods, partner, purchaseDocument, warehouse } from '../inventory/testing/fixtures.js';
-import { createWorld, ok, type Customer, type World } from '../inventory/testing/world.js';
+import { goods, partner, purchaseDocument, warehouse } from '../../testing/goods.js';
+import { createWorld, ok, type Customer, type World } from '../../testing/world.js';
 
 let w: World;
 beforeAll(async () => {

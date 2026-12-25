@@ -17,8 +17,7 @@ export function useProblemText() {
   const t = useCommonT();
   return (error: unknown): string => {
     const { code, params } = problemOf(error);
-    // The compiler cannot know which of the messages has places to fill.
-    return (t as (key: string, params?: Problem['params']) => string)(`errors.${code}`, params);
+    return t.fromServer(`errors.${code}`, params);
   };
 }
 

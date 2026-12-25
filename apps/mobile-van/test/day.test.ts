@@ -93,7 +93,12 @@ it('works a whole day in airplane mode and reconciles to zero', async () => {
   const olives = await visitOf(p, 'C-0104');
   await arrive(engine, {
     visitId: olives,
-    gps: { latitude: '36.721400', longitude: '3.185200', accuracy: '12', at: '2027-01-04T07:10:00.000Z' },
+    gps: {
+      latitude: '36.721400',
+      longitude: '3.185200',
+      accuracy: '12',
+      at: '2027-01-04T07:10:00.000Z',
+    },
   });
   const first = await sell(engine, {
     id: '01950000-0000-7000-8000-000000000001',
@@ -170,9 +175,9 @@ it('works a whole day in airplane mode and reconciles to zero', async () => {
   for (const row of await db.journal.toArray()) {
     if (row.print === null) continue;
     const snapshot = printSnapshot.parse(row.print);
-    expect(renderDocument(snapshot, { locale: 'fr', paper: 'THERMAL_80', fontCss: '' }).html).toContain(
-      '<',
-    );
+    expect(
+      renderDocument(snapshot, { locale: 'fr', paper: 'THERMAL_80', fontCss: '' }).html,
+    ).toContain('<');
     renderDocument(snapshot, { locale: 'ar', paper: 'THERMAL_58', fontCss: '' });
   }
 
@@ -190,9 +195,10 @@ it('works a whole day in airplane mode and reconciles to zero', async () => {
   // The office adds up the envelopes on its own, without looking at the phone.
   const links = [...home.stored.values()].flatMap((e) => e.records);
   expect(new Set(links.map((l) => l.sequenceNo)).size).toBe(links.length);
-  const bodies = links.map(
-    (l) => ({ type: l.recordType, body: JSON.parse(l.canonicalText) as Body }),
-  );
+  const bodies = links.map((l) => ({
+    type: l.recordType,
+    body: JSON.parse(l.canonicalText) as Body,
+  }));
   const goods = new Map<string, ReturnType<typeof D>>();
   const move = (product: string, quantity: string) =>
     goods.set(product, (goods.get(product) ?? D('0')).plus(quantity));

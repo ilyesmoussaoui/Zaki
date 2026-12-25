@@ -3,8 +3,8 @@ import { stockOperationPayload, type StockOperationRecord } from '@zaki/fiscal-e
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stockOperationSerializer } from './use-cases/chain-serializer.js';
-import { createWorld, ok, type World } from './testing/world.js';
-import { goods, salesDocument, warehouse } from './testing/fixtures.js';
+import { createWorld, ok, type World } from '../../testing/world.js';
+import { goods, salesDocument, warehouse } from '../../testing/goods.js';
 
 let w: World;
 beforeAll(async () => {
