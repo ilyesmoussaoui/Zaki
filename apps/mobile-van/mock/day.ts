@@ -6,7 +6,7 @@ import type {
   TourProduct,
   TourSections,
 } from '@zaki/contracts';
-import { chainGenesis, sha256Hex } from '@zaki/fiscal-engine';
+import { chainGenesis, D, sha256Hex } from '@zaki/fiscal-engine';
 import { makeSnapshot } from '@zaki/ui/testing';
 
 /** An invented day for design work and tests. Real data comes from the office. */
@@ -158,29 +158,22 @@ const tariff: Tariff = {
   id: 'gros',
   products: products.map((p, i) => ({
     productId: p.id,
-    sources: [
-      {
-        rule: 'BASE',
-        priceListId: uid(4, 1),
-        rows: [
-          {
-            id: uid(5, i * 2 + 1),
-            packagingId: p.salesPackagingId,
-            minQuantity: '1.0000',
-            unitPriceHt: `${ITEMS[i]?.price ?? '0'}.0000`,
-            discountRate: '0.0000',
-          },
-          // Ten cartons or more: 2 % off.
-          {
-            id: uid(5, i * 2 + 2),
-            packagingId: p.salesPackagingId,
-            minQuantity: '10.0000',
-            unitPriceHt: `${ITEMS[i]?.price ?? '0'}.0000`,
-            discountRate: '2.0000',
-          },
-        ],
-      },
-    ],
+    prices: p.packagings.flatMap((k) => {
+      // Ten cartons or more: 2 % off.
+      const steps = k.isBase ? ['1.0000'] : ['1.0000', '10.0000'];
+      const unitPriceHt = D(ITEMS[i]?.price ?? '0')
+        .times(k.factor)
+        .div(p.packagings.find((x) => x.id === p.salesPackagingId)?.factor ?? '1')
+        .toDecimalPlaces(2)
+        .toFixed(4);
+      return steps.map((minQuantity, step) => ({
+        id: uid(5, i * 4 + (k.isBase ? 3 : step + 1)),
+        packagingId: k.id,
+        minQuantity,
+        unitPriceHt,
+        discountRate: step === 0 ? '0.0000' : '2.0000',
+      }));
+    }),
     offers:
       p.sku === 'BIS-CHO-030'
         ? [
@@ -229,6 +222,7 @@ const CLIENTS: readonly (Pick<
     openItems: [
       {
         entryId: uid(7, 1),
+        documentId: uid(8, 1),
         reference: 'FAC-2026-001902',
         date: '2026-11-30',
         dueDate: '2026-12-30',
@@ -237,6 +231,7 @@ const CLIENTS: readonly (Pick<
       },
       {
         entryId: uid(7, 2),
+        documentId: uid(8, 2),
         reference: 'FAC-2026-002044',
         date: '2026-12-18',
         dueDate: '2027-01-17',
@@ -255,6 +250,7 @@ const CLIENTS: readonly (Pick<
     openItems: [
       {
         entryId: uid(7, 3),
+        documentId: uid(8, 3),
         reference: 'FAC-2026-002101',
         date: '2026-12-22',
         dueDate: '2026-12-22',
@@ -276,6 +272,7 @@ const CLIENTS: readonly (Pick<
     openItems: [
       {
         entryId: uid(7, 4),
+        documentId: uid(8, 4),
         reference: 'FAC-2026-001733',
         date: '2026-11-12',
         dueDate: '2026-12-12',
@@ -302,6 +299,7 @@ const CLIENTS: readonly (Pick<
     openItems: [
       {
         entryId: uid(7, 5),
+        documentId: uid(8, 5),
         reference: 'FAC-2026-001201',
         date: '2026-08-02',
         dueDate: '2026-09-01',
@@ -386,7 +384,7 @@ export function sampleDay({ date = '2027-01-04' }: { readonly date?: string } = 
   }));
   const year = Number(date.slice(0, 4));
   const series = (
-    documentType: 'BL' | 'FACTURE' | 'PAYMENT_RECEIPT' | 'STOCK_OPERATION',
+    documentType: 'BL' | 'FACTURE' | 'PAYMENT_RECEIPT' | 'PAYMENT_OUT' | 'STOCK_OPERATION',
     prefix: string,
     n: number,
     lastValue: string,
@@ -432,6 +430,7 @@ export function sampleDay({ date = '2027-01-04' }: { readonly date?: string } = 
         series('FACTURE', 'FAC', 2, '0'),
         series('PAYMENT_RECEIPT', 'REC', 3, '0'),
         series('STOCK_OPERATION', 'MS', 4, '0'),
+        series('PAYMENT_OUT', 'DEC', 5, '0'),
       ],
     },
     features: {
