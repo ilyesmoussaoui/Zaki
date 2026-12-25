@@ -1,4 +1,4 @@
-import { createPdfRenderer } from '@zaki/print/node';
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
@@ -53,6 +53,7 @@ import {
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
 import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
+import { createReportsExports } from './modules/reports-exports/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
 import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
@@ -104,9 +105,11 @@ export function createErp(parts: {
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
+  readonly version: string;
 }): ApiModule[] {
-  const { db, files, snapshots, auditIsca, rendererUrl } = parts;
+  const { db, files, snapshots, auditIsca, rendererUrl, version } = parts;
   const audit = auditIsca.calls;
+  const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
@@ -161,6 +164,17 @@ export function createErp(parts: {
     }),
     treasury.module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
     createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
     createCustomFields({
       db,
@@ -171,7 +185,7 @@ export function createErp(parts: {
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
-      renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
+      renderer,
     }),
   ];
 }

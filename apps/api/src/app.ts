@@ -156,6 +156,7 @@ export function createApp(parts: AppParts): App {
           snapshots: entitlements.snapshots,
           auditIsca: audit,
           rendererUrl: config.rendererUrl,
+          version: config.version,
         }),
       ],
       sessions: auth.sessions,
