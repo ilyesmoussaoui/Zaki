@@ -27,6 +27,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { call, useAction, useApi, useApiPages } from '../api.js';
 import { add, compare, isNegative, isPositive, multiply, subtract, typing } from '../decimal.js';
+import { useLotColumns, type LotFields } from '../lots/columns.js';
 import { GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
 import { AutosaveStore, useAutosave, type Saved } from '../shared/autosave.js';
@@ -37,6 +38,7 @@ import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell, keyed, lineOf, packFields, useGoodsColumns, type GoodsLine } from './goods.js';
 import { useWarehouses } from './use-warehouses.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 
 const TRANSFERS = '/stock/transfers';
@@ -534,7 +536,7 @@ function TransferEditor({
   );
 }
 
-interface ReceiveRow extends GoodsLine {
+interface ReceiveRow extends GoodsLine, LotFields {
   readonly line: TransferLine;
   /** Still on the road, in base units. */
   readonly left: string;
@@ -573,6 +575,8 @@ function TransferView({ document }: { document: Api.StockTransfer }) {
     ...goodsOf(line),
     line,
     left: subtract(line.quantity, line.receivedQuantity),
+    lotNumber: line.lot?.lotNumber,
+    expiryDate: line.lot?.expiryDate,
   }));
   const now = (row: ReceiveRow) => arrived.get(row.key) ?? row.left;
   const short = rows.filter((row) => compare(now(row), row.left) < 0);
@@ -592,8 +596,11 @@ function TransferView({ document }: { document: Api.StockTransfer }) {
       },
     });
   };
+  // Chosen when the truck was loaded: one line for each lot.
+  const lots = useLotColumns<ReceiveRow>();
   const columns: EntryColumn<ReceiveRow>[] = [
     ...useGoodsColumns<ReceiveRow>(),
+    ...lots,
     {
       key: 'sent',
       header: t('transfer.sent'),
@@ -691,6 +698,11 @@ function TransferView({ document }: { document: Api.StockTransfer }) {
           ))}
         </ul>
       )}
+      <PrintAction
+        endpoint={api.prints.stockTransfer}
+        id={document.id}
+        papers={['A4', 'A5', 'THERMAL_80', 'THERMAL_58']}
+      />
       {mayReceive && (
         <PrimaryAction
           busy={receive.isPending}

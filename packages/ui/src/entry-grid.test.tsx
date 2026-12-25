@@ -91,7 +91,12 @@ it('passes over a line with nothing to type, such as free goods', async () => {
       <EntryGrid
         label="Lignes"
         columns={[
-          { key: 'depot', header: 'depot', cell: () => 'D1', pick: { label: () => 'd', open: lists } },
+          {
+            key: 'depot',
+            header: 'depot',
+            cell: () => 'D1',
+            pick: { label: () => 'd', open: lists },
+          },
           {
             key: 'quantity',
             header: 'quantity',

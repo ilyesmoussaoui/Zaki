@@ -34,17 +34,10 @@ import { isZero } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useEmployeeName } from './employee-name.js';
-import {
-  MonthStrip,
-  PayrollDesk,
-  useChecks,
-  useDownload,
-  useFirst,
-  useSchemeName,
-  YearStepper,
-} from './frame.js';
+import { PayrollDesk, useChecks, useDownload, useFirst, useSchemeName } from './frame.js';
+import { MonthStrip, YearStepper } from '../shared/months.js';
 import { useT } from './messages.js';
-import { shiftMonth, thisMonth, today, useCalendar, yearOf } from './period.js';
+import { shiftMonth, thisMonth, today, useCalendar, yearOf } from '../shared/calendar.js';
 
 const HOME = '/payroll/declarations';
 type Fund = 'CNAS' | 'CACOBATPH';

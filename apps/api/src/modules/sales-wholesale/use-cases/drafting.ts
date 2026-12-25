@@ -277,7 +277,10 @@ export function draftingUseCases(deps: SalesDeps) {
       freeForLineId: idAt(Number(bonus.forKey)),
     }));
     // Under the line that earned them, on the screen and on paper.
-    return lines.flatMap((line) => [line, ...given.filter((gift) => gift.freeForLineId === line.id)]);
+    return lines.flatMap((line) => [
+      line,
+      ...given.filter((gift) => gift.freeForLineId === line.id),
+    ]);
   }
 
   async function bonusLines(

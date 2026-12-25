@@ -15,7 +15,7 @@ import { useDeferredValue, useState } from 'react';
 import { useAction, useApi } from '../api.js';
 import { useEmployeeName } from './employee-name.js';
 import { useT } from './messages.js';
-import { today } from './period.js';
+import { today } from '../shared/calendar.js';
 
 export const LEAVE_KINDS = [
   'ANNUAL',

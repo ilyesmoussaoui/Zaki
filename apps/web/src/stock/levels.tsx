@@ -24,6 +24,8 @@ import { useLocation, useRoute } from 'wouter';
 import { useApi, useApiPages } from '../api.js';
 import { isNegative, isPositive, isZero } from '../decimal.js';
 import { useSession } from '../session.js';
+import { useFollowsLots } from '../lots/columns.js';
+import { LOTS } from '../lots/parts.js';
 import { FilterSelect, LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
@@ -199,9 +201,13 @@ function LevelList() {
         rowKey={(row) => row.productId}
         rowHref={(row) => `${LEVELS}/${row.productId}`}
         empty={
-          <EmptyState title={t(show === 'all' ? 'products.none' : `levels.none.${show}`)}>
-            {show === 'all' && t('products.noneHint')}
-          </EmptyState>
+          show === 'all' && !q && !warehouseId && !familyId ? (
+            <EmptyState title={t('products.empty')}>{t('levels.emptyHint')}</EmptyState>
+          ) : (
+            <EmptyState title={t(show === 'all' ? 'products.none' : `levels.none.${show}`)}>
+              {show === 'all' && t('products.noneHint')}
+            </EmptyState>
+          )
         }
       />
       {can(api.stockOperations.create) && (
@@ -232,6 +238,7 @@ const TYPES = [
 /** The product's card: everything that went in and out, newest first. */
 function ProductCard({ productId }: { productId: string }) {
   const t = useT();
+  const lots = useFollowsLots();
   const name = useNames();
   const { can } = useSession();
   const [, navigate] = useLocation();
@@ -293,6 +300,21 @@ function ProductCard({ productId }: { productId: string }) {
       share: 1.5,
       cell: (row) => row.reference && <Figure>{row.reference}</Figure>,
     },
+    ...(lots
+      ? [
+          {
+            key: 'lot',
+            header: t('key.lot'),
+            share: 1,
+            cell: (row: Api.StockMovement) =>
+              row.lot && (
+                <GoLink href={`${LOTS}/${row.lot.lotId}`}>
+                  <Figure>{row.lot.lotNumber}</Figure>
+                </GoLink>
+              ),
+          },
+        ]
+      : []),
     ...(warehouses.length > 1
       ? [
           {
@@ -432,7 +454,7 @@ function ProductCard({ productId }: { productId: string }) {
         ) : (
           <PagedTable
             pages={movements}
-            minWidth={820}
+            minWidth={lots ? 920 : 820}
             label={t('movement.title')}
             columns={columns}
             rowKey={(row) => row.id}

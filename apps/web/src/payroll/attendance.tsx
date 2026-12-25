@@ -29,9 +29,10 @@ import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ImportAttendance } from './attendance-import.js';
-import { PayrollDesk, Stepper, useFirst, useArrows } from './frame.js';
+import { PayrollDesk, useFirst } from './frame.js';
+import { Stepper, useArrows } from '../shared/months.js';
 import { useT } from './messages.js';
-import { PERIOD, shiftMonth, thisMonth, today, useCalendar } from './period.js';
+import { PERIOD, shiftMonth, thisMonth, today, useCalendar } from '../shared/calendar.js';
 
 const HOME = '/payroll/attendance';
 

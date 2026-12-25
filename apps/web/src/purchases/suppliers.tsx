@@ -123,7 +123,15 @@ function SupplierList() {
         columns={columns}
         rowKey={(row) => row.id}
         rowHref={(row) => `${SUPPLIERS}/${row.id}`}
-        empty={<EmptyState title={t('supplier.nobody')}>{t('supplier.nobodyHint')}</EmptyState>}
+        empty={
+          q || archived === 'true' ? (
+            <EmptyState title={t('supplier.nobody')}>{t('supplier.nobodyHint')}</EmptyState>
+          ) : (
+            <EmptyState title={t('supplier.empty')}>
+              {can(api.suppliers.create) && t('supplier.emptyHint')}
+            </EmptyState>
+          )
+        }
       />
       {can(api.suppliers.create) && (
         <PrimaryAction

@@ -23,11 +23,12 @@ import { algiersDate, formatQuantity, formatRate } from '@zaki/i18n';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
+import { compare } from '../decimal.js';
+import { ProductCrates } from '../deposits/crates.js';
 import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { backWith, changesOf, FULL, HALF, Part, THIRD, wayBack } from '../shared/form.js';
-import { compare } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
@@ -85,6 +86,9 @@ export function ProductFile({ id }: { id: string }) {
 
 const LISTS = [api.products.list, api.products.search, api.stock.levels];
 
+/** These follow from the buyer or from the company, never from what is sold. */
+const NOT_OF_GOODS = new Set(['FRANCHISE', 'IFU_NONE']);
+
 function ProductForm({ product, units }: { product?: Api.Product; units: readonly Api.Unit[] }) {
   const t = useT();
   const name = useNames();
@@ -93,6 +97,7 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
   const [, navigate] = useLocation();
   const [search] = useState(() => window.location.search);
   const lots = allows({ module: 'batch_fefo' }, access);
+  const crates = allows({ module: 'packaging_deposits' }, access);
   const [initial] = useState(() => {
     const blank = draftOf(product, units.find(({ code }) => code === 'PCE') ?? units[0]);
     const given = new URLSearchParams(search).get('name');
@@ -222,10 +227,13 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
               error={errors.tvaCode}
               options={
                 rates.data?.content.tvaRates
+                  .filter(({ code }) => !NOT_OF_GOODS.has(code) || code === draft.tvaCode)
                   .toSorted((a, b) => compare(b.rate, a.rate))
                   .map((item) => ({
                     value: item.code,
-                    label: item.isExempt ? t(isExemption(item.code) ? EXEMPTIONS[item.code] : 'product.exempt') : formatRate(item.rate),
+                    label: item.isExempt
+                      ? t(isExemption(item.code) ? EXEMPTIONS[item.code] : 'product.exempt')
+                      : formatRate(item.rate),
                   })) ?? (draft.tvaCode ? [{ value: draft.tvaCode, label: draft.tvaCode }] : [])
               }
               onChange={(tvaCode) => {
@@ -318,6 +326,13 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
                   />
                 </div>
               )}
+            </Part>
+          )}
+          {product && draft.kind === 'GOODS' && crates && (
+            <Part title={t('page.stock.deposits')}>
+              <div className={FULL}>
+                <ProductCrates product={product} />
+              </div>
             </Part>
           )}
           <Part title={t('part.other')}>

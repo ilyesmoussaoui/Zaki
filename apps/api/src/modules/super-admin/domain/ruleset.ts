@@ -22,7 +22,13 @@ export interface RulesetIssue {
 }
 
 type ParameterKind =
-  'NUMBER' | 'NUMBER_OR_NONE' | 'BOOLEAN' | 'FRACTION' | 'SCHEMES' | 'MONTH_DAY' | readonly string[];
+  | 'NUMBER'
+  | 'NUMBER_OR_NONE'
+  | 'BOOLEAN'
+  | 'FRACTION'
+  | 'SCHEMES'
+  | 'MONTH_DAY'
+  | readonly string[];
 
 /** Every parameter the engine reads. A ruleset without one of them would fail on a customer. */
 const PARAMETERS: Readonly<Record<string, ParameterKind>> = {

@@ -4,6 +4,12 @@ import { afterEach, vi } from 'vitest';
 import { createRoutes, createState } from '../mock/install.js';
 import type { MockState } from '../mock/state.js';
 import { App } from '../src/app.js';
+import { printDocument } from '../src/desk/print.js';
+
+// Paper comes out of a printer, which jsdom does not have. Tests read what was asked.
+vi.mock('../src/desk/print.js', () => ({ printDocument: vi.fn(() => Promise.resolve()) }));
+
+export const printed = vi.mocked(printDocument);
 
 // A screen loads on demand, which takes longer while every suite runs at once.
 configure({ asyncUtilTimeout: 5000 });

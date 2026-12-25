@@ -25,8 +25,9 @@ import { PrimaryAction } from '../shell/primary-action.js';
 import { hrefOf, NEXT, type Purchase } from './documents.js';
 import { lineFrom } from './draft.js';
 import { usePurchaseColumns, type PurchaseRow } from './lines.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
-import { LinkStrip, PurchaseStatus, PurchaseTotals, SupplierBlock } from './parts.js';
+import { LinkStrip, PurchaseStatus, PurchaseTotals, SupplierBlock, useNetLabel } from './parts.js';
 
 /** A validated purchase. Nothing on it changes; it can only lead to the next paper. */
 export function PurchaseView({ document, onLeave }: { document: Purchase; onLeave: () => void }) {
@@ -37,7 +38,7 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
   const container = useRef<HTMLDivElement>(null);
   const warehouses = useApi(api.warehouses.list, {});
   const supplier = useApi(api.suppliers.get, { params: { id: document.supplierId } });
-  const columns = usePurchaseColumns();
+  const columns = usePurchaseColumns(document.type);
   const rows = document.lines.map((line): PurchaseRow => ({
     ...lineFrom(line, line.id),
     figures: line,
@@ -51,7 +52,7 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
     },
   });
   const invoice = document.type === 'FACTURE_FOURNISSEUR';
-  const credit = document.type === 'AVOIR_FOURNISSEUR';
+  const netLabel = useNetLabel();
   const live = document.status === 'VALIDATED';
   const mayConvert = live && can(api.purchaseDocuments.convert);
   const remains = document.fulfilmentStatus === 'OPEN' || document.fulfilmentStatus === 'PARTIAL';
@@ -104,11 +105,8 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
                 </div>
               </Box>
             )}
-            <NetPanel
-              label={t(credit ? 'net.credit' : invoice ? 'net.title' : 'total.ttc')}
-              below={t('dza')}
-            >
-              {formatAmount(credit || invoice ? document.netPayable : document.totalTtc)}
+            <NetPanel label={netLabel(document)} below={t('dza')}>
+              {formatAmount(document.netPayable)}
             </NetPanel>
           </>
         }
@@ -172,7 +170,7 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
           rows={rows}
           rowKey={(row) => row.key}
           container={container}
-          minWidth={860}
+          minWidth={document.lines.some(({ lotNumber }) => lotNumber) ? 1000 : 860}
         />
         {document.notes && (
           <p className="mt-auto px-5 py-3">
@@ -180,6 +178,13 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
           </p>
         )}
       </Workspace>
+      {(document.type === 'BON_COMMANDE' || document.type === 'BON_RECEPTION') && (
+        <PrintAction
+          endpoint={api.prints.purchaseDocument}
+          id={document.id}
+          papers={['A4', 'A5']}
+        />
+      )}
       {usual ? (
         <PrimaryAction
           busy={convert.isPending}

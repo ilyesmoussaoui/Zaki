@@ -1,6 +1,11 @@
 import type { PermissionDefinition, RoleGrants } from './definition.js';
 
 export const reportsPermissions = {
+  'reports.sales.read': {
+    module: 'wholesale_core',
+    fr: 'Voir le chiffre d’affaires et les rapports de ventes',
+    ar: 'عرض رقم الأعمال وتقارير المبيعات',
+  },
   'owner.dashboard.read': {
     module: 'owner_alerts',
     fr: 'Voir le tableau de bord du propriétaire',
@@ -20,5 +25,6 @@ export const reportsPermissions = {
 } as const satisfies Record<string, PermissionDefinition>;
 
 export const reportsRoles: RoleGrants<typeof reportsPermissions> = {
-  MANAGER: ['owner.dashboard.read', 'owner.alert.read'],
+  MANAGER: ['reports.sales.read', 'owner.dashboard.read', 'owner.alert.read'],
+  ACCOUNTANT: ['reports.sales.read'],
 };

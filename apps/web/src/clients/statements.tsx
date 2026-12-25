@@ -31,6 +31,7 @@ import { useSession } from '../session.js';
 import { LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
 import { DIRECTORY } from './draft.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 
 const STATEMENTS = '/clients/statements';
@@ -395,6 +396,14 @@ function ClientStatement({ id }: { id: string }) {
                 <EmptyState title={t('statement.noneOpen')} />
               </div>
             }
+          />
+        )}
+        {data && ordered && (
+          <PrintAction
+            endpoint={api.prints.clientStatement}
+            id={id}
+            papers={['A4']}
+            period={{ from, to }}
           />
         )}
       </div>

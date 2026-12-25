@@ -689,6 +689,8 @@ export const controlKey = z.enum([
   'GOODS_IN_TRANSIT',
   'SUSPENSE',
   'TRANSFERS',
+  /** Shown once a payroll is posted: wages also paid as an expense of class 631. */
+  'WAGES_AS_EXPENSE',
 ]);
 export const accountingControl = z.object({
   key: controlKey,

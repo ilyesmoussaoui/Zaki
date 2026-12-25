@@ -21,6 +21,7 @@ import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { useCustomFacts } from '../custom-fields/form.js';
 import { isPositive, isZero, subtract } from '../decimal.js';
+import { printsWithValidation } from '../desk/print-choice.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
@@ -32,7 +33,9 @@ import { hrefOf, NEXT, type SalesDocument } from './documents.js';
 import { lineFrom } from './draft.js';
 import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { useLineColumns, type LineRow } from './lines.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
+import { printableOf, usePrintValidated } from './printing.js';
 import { DocumentStatus } from './status.js';
 import {
   Blockers,
@@ -90,7 +93,10 @@ export function DocumentView({
     },
   });
 
-  const validation = useValidation(() => undefined);
+  const printValidated = usePrintValidated();
+  const validation = useValidation(({ document: done }) => {
+    printValidated(done);
+  });
   const [validating, setValidating] = useState(false);
   const isDraft = document.status === 'DRAFT';
   const remains =
@@ -269,7 +275,7 @@ export function DocumentView({
             )}
           </Notice>
         )}
-        <RefusalNotice validation={validation} />
+        <RefusalNotice validation={validation} clientId={document.clientId} />
         {isDraft && !validation.refusal && (
           <Blockers blockers={document.blockers} clientId={document.clientId} />
         )}
@@ -313,6 +319,7 @@ export function DocumentView({
           )}
         </div>
       </Workspace>
+      <PrintAction {...printableOf(document)} withValidation />
       {usual && (
         <PrimaryAction
           busy={convert.isPending}
@@ -338,7 +345,7 @@ export function DocumentView({
               });
           }}
         >
-          {t('validate.run')}
+          {t(printsWithValidation() ? 'validate.print' : 'validate.run')}
         </PrimaryAction>
       )}
       <RefusalApproval validation={validation} />

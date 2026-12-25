@@ -43,6 +43,7 @@ import {
   type GoodsLine,
 } from '../stock/goods.js';
 import { useWarehouses } from '../stock/use-warehouses.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 import { LOADINGS, MOVED, TODAY_PAGE, TourChip, VanName } from './parts.js';
 import { useOfficeCashboxes } from './tour.js';
@@ -628,6 +629,13 @@ function LoadView({ tour }: { tour: TourDetail }) {
           rowTone={(row) => (differs(row) ? 'warn' : undefined)}
           container={container}
           minWidth={680}
+        />
+      )}
+      {loading?.transferId && (
+        <PrintAction
+          endpoint={api.prints.stockTransfer}
+          id={loading.transferId}
+          papers={['A4', 'A5', 'THERMAL_80', 'THERMAL_58']}
         />
       )}
     </Workspace>

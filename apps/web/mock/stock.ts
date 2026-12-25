@@ -13,6 +13,7 @@ import {
   sum,
 } from '../src/decimal.js';
 import { packOf, productOf } from './catalog.js';
+import { lotNamed, lotsIn, shiftLot } from './lots.js';
 import { found, matches, page, uuid, type MockArea } from './kit.js';
 import {
   at,
@@ -97,6 +98,7 @@ PRODUCTS.forEach((product, seat) => {
       type,
       reference,
       warehouseId: type === 'TRANSFER_IN' ? DEPOT_B.id : DEPOT_A.id,
+      lot: lotsIn(product, DEPOT_A.id).at(days % 2)?.lot ?? null,
       packagingId: null,
       packagingQuantity: null,
       quantity,
@@ -145,7 +147,9 @@ const levelOf = (product: SampleProduct, warehouseId?: string): api.StockLevel =
 
 interface SampleCount extends Count {
   sheet: {
+    id: string;
     product: SampleProduct;
+    lot: api.LotRef | null;
     expected: string;
     counted: string | null;
     note: string | null;
@@ -154,10 +158,15 @@ interface SampleCount extends Count {
 const sheetOf = (warehouseId: string, products: readonly SampleProduct[], counted = 0) =>
   products
     .filter((product) => !isZero(holdOf(product, warehouseId).onHand))
-    .map((product, index) => {
-      const expected = holdOf(product, warehouseId).onHand;
-      const real = index === 1 ? subtract(expected, '12') : expected;
-      return { product, expected, counted: index < counted ? real : null, note: null };
+    .flatMap((product): Pick<SampleCount['sheet'][number], 'product' | 'lot' | 'expected'>[] => {
+      const lots = lotsIn(product, warehouseId);
+      return lots.length > 0
+        ? lots.map(({ lot, onHand }) => ({ product, lot, expected: onHand }))
+        : [{ product, lot: null, expected: holdOf(product, warehouseId).onHand }];
+    })
+    .map((line, index) => {
+      const real = index === 1 ? subtract(line.expected, '12') : line.expected;
+      return { ...line, id: uuid(), counted: index < counted ? real : null, note: null };
     });
 const summarize = (count: SampleCount): Count => {
   const { sheet, ...rest } = count;
@@ -269,6 +278,12 @@ TRANSFERS.push(
   }),
 );
 for (const line of TRANSFERS[2]?.lines ?? []) line.receivedQuantity = line.quantity;
+for (const { status, fromWarehouseId, lines } of TRANSFERS) {
+  if (status === 'DRAFT') continue;
+  for (const line of lines) {
+    line.lot = lotsIn(productOf(line.productId), fromWarehouseId)[0]?.lot ?? null;
+  }
+}
 const transferOf = (id: string) => found(TRANSFERS.find((item) => item.id === id));
 const sameVersion = (known: number, sent: number) => {
   if (known !== sent) throw new MockProblem('resource.version_conflict');
@@ -370,13 +385,10 @@ export const stock: MockArea = () => [
         const product = productOf(line.productId);
         const pack = packOf(product, line.packagingId);
         const quantity = multiply(line.quantity, pack.baseQuantity);
-        return move(
-          product,
-          body.warehouseId,
-          body.type === 'LOSS' ? negate(quantity) : quantity,
-          body.type,
-          number,
-        );
+        const signed = body.type === 'LOSS' ? negate(quantity) : quantity;
+        const lot = lotNamed(product, line) ?? lotsIn(product, body.warehouseId)[0]?.lot ?? null;
+        if (lot) shiftLot(lot.lotId, body.warehouseId, signed);
+        return move(product, body.warehouseId, signed, body.type, number, { lot });
       }),
     };
     OPERATIONS.set(operation.id, operation);
@@ -393,9 +405,9 @@ export const stock: MockArea = () => [
         .sheet.map((line): api.InventoryCountLine => {
           const difference = line.counted === null ? null : subtract(line.counted, line.expected);
           return {
-            id: line.product.id,
+            id: line.id,
             ...refOf(line.product),
-            lot: null,
+            lot: line.lot,
             expectedQuantity: line.expected,
             countedQuantity: line.counted,
             difference,
@@ -448,12 +460,17 @@ export const stock: MockArea = () => [
             multiply(quantity, packOf(product, packagingId).baseQuantity),
           ),
         );
-      const line = count.sheet.find((item) => item.product.id === product.id);
+      const lot = lotNamed(product, input);
+      const line = count.sheet.find(
+        (item) => item.product.id === product.id && item.lot?.lotId === lot?.lotId,
+      );
       if (line) Object.assign(line, { counted, note: input.note ?? line.note });
       else
         count.sheet.push({
+          id: uuid(),
           product,
-          expected: holdOf(product, count.warehouseId).onHand,
+          lot,
+          expected: lot ? '0' : holdOf(product, count.warehouseId).onHand,
           counted,
           note: input.note ?? null,
         });
@@ -466,8 +483,11 @@ export const stock: MockArea = () => [
     for (const line of count.sheet) {
       if (line.counted === null) continue;
       const difference = subtract(line.counted, line.expected);
-      if (!isZero(difference))
-        move(line.product, count.warehouseId, difference, 'INVENTORY_COUNT', number);
+      if (isZero(difference)) continue;
+      move(line.product, count.warehouseId, difference, 'INVENTORY_COUNT', number, {
+        lot: line.lot,
+      });
+      if (line.lot) shiftLot(line.lot.lotId, count.warehouseId, difference);
     }
     Object.assign(count, { status: 'VALIDATED', number, version: count.version + 1 });
     return summarize(count);
@@ -517,14 +537,14 @@ export const stock: MockArea = () => [
     const item = transferOf(params.id);
     sameVersion(item.version, body.version);
     const number = `BT-${TODAY.slice(0, 4)}-${String(++transferNo).padStart(6, '0')}`;
-    for (const line of item.lines)
-      move(
-        productOf(line.productId),
-        item.fromWarehouseId,
-        negate(line.quantity),
-        'TRANSFER_OUT',
-        number,
-      );
+    for (const line of item.lines) {
+      const product = productOf(line.productId);
+      line.lot = lotsIn(product, item.fromWarehouseId)[0]?.lot ?? null;
+      if (line.lot) shiftLot(line.lot.lotId, item.fromWarehouseId, negate(line.quantity));
+      move(product, item.fromWarehouseId, negate(line.quantity), 'TRANSFER_OUT', number, {
+        lot: line.lot,
+      });
+    }
     return Object.assign(item, {
       number,
       status: 'IN_TRANSIT',
@@ -546,6 +566,7 @@ export const stock: MockArea = () => [
           input.quantity,
           'TRANSFER_IN',
           item.number ?? '',
+          { lot: line.lot ?? null },
         );
     }
     const done =

@@ -245,6 +245,11 @@ function ClientForm({ client }: { client?: Api.Client }) {
                 disabled={!mayEdit}
                 placeholder={t('field.choose')}
                 value={draft.legalForm}
+                warning={
+                  draft.legalForm === initial.legalForm &&
+                  client?.warnings.some(({ field }) => field === 'legalForm') &&
+                  t('warning.missing')
+                }
                 options={FORMS.map((value) => ({ value, label: t(`legalForm.${value}`) }))}
                 onChange={(legalForm) => {
                   set({ legalForm });

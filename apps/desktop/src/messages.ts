@@ -7,7 +7,7 @@ const fr = {
   'start.hint': 'À faire une seule fois sur ce poste.',
   'start.address': 'Adresse du serveur',
   'start.addressHint':
-    'Affichée par le serveur à la fin de son installation. Par exemple : 192.168.1.10',
+    'Affichée par le serveur à la fin de son installation. Par exemple : 192.168.1.10',
   'start.search': 'Chercher le serveur',
   'start.found': 'Serveur trouvé',
   'start.company': 'Entreprise',
@@ -15,7 +15,7 @@ const fr = {
   'start.cloud': 'Zaki en ligne',
   'start.code': 'Code du serveur',
   'start.compare':
-    'Comparez ce code avec celui affiché par le serveur. S’il est différent, ne continuez pas : un autre appareil se fait passer pour lui.',
+    'Comparez ce code avec celui affiché par le serveur. S’il est différent, ne continuez pas : un autre appareil se fait passer pour lui.',
   'start.same': 'Le code est identique',
   'start.verified': 'Identité vérifiée par une autorité reconnue.',
   'start.open': 'Ouvrir Zaki',

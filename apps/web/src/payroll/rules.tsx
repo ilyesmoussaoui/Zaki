@@ -23,7 +23,7 @@ import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { PayrollDesk } from './frame.js';
 import { useT } from './messages.js';
-import { useCalendar } from './period.js';
+import { useCalendar } from '../shared/calendar.js';
 
 /** Hours, holidays and the numbers under which the company declares. */
 export function PayrollRules() {

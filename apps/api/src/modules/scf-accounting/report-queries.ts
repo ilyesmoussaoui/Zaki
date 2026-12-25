@@ -250,3 +250,34 @@ export const periodFigures = (tx: TenantTx, c: Company): Promise<PeriodFigures[]
              AND e.status = 'POSTED') AS debit
     FROM accounting_periods p
    WHERE p.tenant_id = ${c.tenantId}::uuid AND p.dossier_id = ${c.dossierId}::uuid`;
+
+/**
+ * Expenses on 631 since the month of the first payroll: that payroll already counted the wages.
+ * Null while no payroll is posted, because then the expense is the only record of them.
+ */
+export async function wagesPaidAsExpense(
+  tx: TenantTx,
+  c: Company,
+  range: { readonly from: string; readonly to: string },
+): Promise<string | null> {
+  const rows = await tx.$queryRaw<{ amount: string | null }[]>`
+    WITH payroll AS (
+      SELECT date_trunc('month', min(entry_date))::date AS since FROM journal_entries
+       WHERE tenant_id = ${c.tenantId}::uuid AND dossier_id = ${c.dossierId}::uuid
+         AND source = 'PAYROLL_RUN' AND status = 'POSTED' AND entry_date <= ${range.to}::date)
+    SELECT CASE WHEN p.since IS NOT NULL THEN (
+      SELECT coalesce(sum(l.debit - l.credit), 0)::text
+        FROM journal_entries e
+        JOIN journal_entry_lines l ON l.tenant_id = e.tenant_id
+         AND l.dossier_id = e.dossier_id AND l.entry_id = e.id
+        JOIN gl_accounts a ON a.tenant_id = l.tenant_id
+         AND a.dossier_id = l.dossier_id AND a.id = l.account_id
+        LEFT JOIN journal_entries undone ON undone.tenant_id = e.tenant_id
+         AND undone.dossier_id = e.dossier_id AND undone.id = e.reverses_id
+       WHERE e.tenant_id = ${c.tenantId}::uuid AND e.dossier_id = ${c.dossierId}::uuid
+         AND e.status = 'POSTED' AND a.code LIKE '631%'
+         AND 'TREASURY_TRANSACTION' IN (e.source, undone.source)
+         AND e.entry_date BETWEEN greatest(p.since, ${range.from}::date) AND ${range.to}::date
+    ) END AS amount FROM payroll p`;
+  return rows[0]?.amount ?? null;
+}

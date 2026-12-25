@@ -67,6 +67,7 @@ import {
 import {
   createOwnerBoard,
   createReportsExports,
+  createSalesReports,
   ownerAlertsPreflight,
   type OwnerDeps,
 } from './modules/reports-exports/index.js';
@@ -100,6 +101,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
+  ownerAlertsPreflight,
   accountingPreflight,
   commissionsPreflight,
   cashVanPreflight,
@@ -242,6 +244,7 @@ export function createErp(parts: {
       fiscal: fiscalDz,
       commissions: commissions.source,
     }),
+    createSalesReports({ db }),
     createReportsExports({
       db,
       files,

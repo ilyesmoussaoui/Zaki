@@ -70,6 +70,15 @@ export async function ownPosition(tx: PlatformTx): Promise<Position | null> {
   return row && toPosition(row);
 }
 
+/** Another one after any restore, even of a backup made a second ago, and on any other machine. */
+export async function databaseId(tx: Tx): Promise<string> {
+  const [row] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT (SELECT system_identifier FROM pg_control_system())::text || '/' || oid::text AS id
+    FROM pg_database WHERE datname = current_database()`;
+  if (!row) throw new Error('The database does not know itself');
+  return row.id;
+}
+
 /** Text of the next batch, or null when nothing is ready. The changes leave the log. */
 export async function sealChanges(
   tx: TenantTx,

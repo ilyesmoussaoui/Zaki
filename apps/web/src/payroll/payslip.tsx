@@ -27,9 +27,9 @@ import { call, useApi } from '../api.js';
 import { isZero, round, subtract } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { Stepper, useArrows } from './frame.js';
+import { Stepper, useArrows } from '../shared/months.js';
 import { useT } from './messages.js';
-import { useCalendar } from './period.js';
+import { useCalendar } from '../shared/calendar.js';
 import './print.css';
 
 export const slipHref = (id: string) => `/payroll/payslips/${id}`;

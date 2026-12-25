@@ -8,6 +8,7 @@ import {
   Line,
   Link,
   PAPER_CLASS,
+  Quantity,
   Rate,
   type Tone,
 } from '@zaki/ui';
@@ -83,6 +84,34 @@ export function SupplierBlock({
   );
 }
 
+/** Crates that came with the goods. Their deposit is owed, outside the HT and the TVA. */
+function PackagingLines({ document }: { document: Purchase }) {
+  const name = useNames();
+  return document.packagingDeposits?.map((item) => (
+    <Line
+      key={item.returnableId}
+      label={name(item.nameFr, item.nameAr)}
+      note={
+        <>
+          <Quantity value={item.quantity} /> × <Amount value={item.unitDeposit} />
+        </>
+      }
+    >
+      <Amount value={item.amount} />
+    </Line>
+  ));
+}
+
+/** What the big figure under the totals is. */
+export function useNetLabel() {
+  const t = useT();
+  return ({ type, packagingDeposits = [] }: Purchase): string => {
+    if (type === 'AVOIR_FOURNISSEUR') return t('net.credit');
+    if (type === 'FACTURE_FOURNISSEUR') return t('net.title');
+    return t(packagingDeposits.length > 0 ? 'net.withPackaging' : 'total.ttc');
+  };
+}
+
 export function PurchaseTotals({ document }: { document: Purchase }) {
   const t = useT();
   return (
@@ -112,6 +141,7 @@ export function PurchaseTotals({ document }: { document: Purchase }) {
       <Line label={t('total.ttc')} strong ruled>
         <Amount value={document.totalTtc} />
       </Line>
+      <PackagingLines document={document} />
     </>
   );
 }

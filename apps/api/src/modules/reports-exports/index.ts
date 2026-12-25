@@ -10,6 +10,7 @@ export {
   type Messaging,
   type OwnerDeps,
 } from './owner/index.js';
+export { createSalesReports } from './sales-reports/index.js';
 
 /** The DGI export pack. */
 export function createReportsExports(deps: Deps): ApiModule {
