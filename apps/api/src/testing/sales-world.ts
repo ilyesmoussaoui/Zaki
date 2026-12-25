@@ -13,10 +13,16 @@ import {
 } from '@zaki/contracts';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { createMemoryCache } from '../platform/cache/index.js';
+import { createMemoryCache, type Cache } from '../platform/cache/index.js';
 import type { TenantTx } from '../platform/database/index.js';
 import { buildServer } from '../platform/http/index.js';
-import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
+import {
+  AppError,
+  type ApiModule,
+  type SnapshotProvider,
+  type TenantIdentity,
+  type ValidationScope,
+} from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
 import { dossierContext, giveHomeNode, publishLegalRulesets } from './legal.js';
 import { createAuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
@@ -26,9 +32,13 @@ import {
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
 import { fiscalDz, rulesetDefects } from '../modules/fiscal-dz/index.js';
-import { createInventory, provisionInventory } from '../modules/inventory/index.js';
+import {
+  createInventory,
+  provisionInventory,
+  type InventoryModule,
+} from '../modules/inventory/index.js';
 import { createPartners } from '../modules/partners/index.js';
-import { createTreasury } from '../modules/treasury/index.js';
+import { createTreasury, type Treasury } from '../modules/treasury/index.js';
 import {
   clientTerms,
   createSales,
@@ -64,11 +74,19 @@ export type World = Awaited<ReturnType<typeof createWorld>>;
 export type Company = Awaited<ReturnType<World['company']>>;
 export type Document = z.output<typeof api.salesDocument>;
 
+/** What a module of a higher layer is made of. */
+export interface WorldParts extends SalesDeps {
+  readonly cache: Cache;
+  readonly snapshots: SnapshotProvider;
+  readonly treasury: Treasury;
+  readonly vanStock: InventoryModule['vanStock'];
+}
+
 /**
  * The sales API as in production, on a real database with the real number series, hash chain,
  * tax entries, stock, prices and cash. Only login and entitlements are stand-ins.
  */
-export async function createWorld() {
+export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () => []) {
   const t = await createTestDatabase();
   await publishLegalRulesets(t);
   const { db } = t;
@@ -146,6 +164,7 @@ export async function createWorld() {
     settlement: treasury.calls,
   };
 
+  const snapshots: SnapshotProvider = { current: async (tenantId) => snapshotOf(tenantId) };
   const server = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',
@@ -160,8 +179,15 @@ export async function createWorld() {
       readTenant: async (cookies) => people.get(cookies.as ?? '') ?? null,
       readPlatform: async () => null,
     },
-    snapshots: { current: async (tenantId) => snapshotOf(tenantId) },
-    modules: [products.module, stock.module, createSales(deps), treasury.module, proof.module],
+    snapshots,
+    modules: [
+      products.module,
+      stock.module,
+      createSales(deps),
+      treasury.module,
+      proof.module,
+      ...more({ ...deps, cache, snapshots, treasury: treasury.calls, vanStock: stock.vanStock }),
+    ],
     clock: () => clock.now,
   });
 
@@ -275,6 +301,8 @@ export async function createWorld() {
       depotId,
       context,
       validating,
+      /** Switches modules and flags, as the publisher does. */
+      grant: (next: Rights) => void rights.set(tenantId, next),
       read: <T>(work: (tx: TenantTx) => Promise<T>) => db.withTenant({ tenantId }, work),
 
       /** A product sold by the piece or by the carton of 24, with a price and some stock. */
@@ -435,6 +463,8 @@ export async function createWorld() {
     partners,
     audit,
     deps,
+    server,
+    proof,
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,

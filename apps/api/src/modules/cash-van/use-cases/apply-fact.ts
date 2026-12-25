@@ -58,7 +58,11 @@ export async function applyFact(i: Import, fact: Fact): Promise<Finding[]> {
       note('sales_document', document.id, sold.anomalies);
       note('sales_document', document.id, await importGoods(i, stock, await chain.next(), false));
       await costSale(i, document.id, stock);
-      if (receipt) await importReceipt(i, receipt, await chain.next(), note);
+      if (receipt) {
+        // A BL is no debt yet. Its money waits as an advance for the invoice, as at the counter.
+        const settles = document.type === 'BL' ? [] : receipt.settles;
+        await importReceipt(i, { ...receipt, settles }, await chain.next(), note);
+      }
       await saveVisits(i, [fact.data.visit], note);
       break;
     }
@@ -193,7 +197,8 @@ async function importGoods(
     if (taken.number !== record.number) throw new ForeignRecord('stock.number');
     series = { seriesId: taken.seriesId, numberValue: taken.numberValue };
   }
-  const { anomalies } = await i.deps.stock.importOperation(i.tx, i.device, {
+  // The record stays on the phone's chain. Its value is worked out on the company's.
+  const { anomalies } = await i.deps.stock.importOperation(i.tx, i.office, {
     record,
     stamp,
     series,
