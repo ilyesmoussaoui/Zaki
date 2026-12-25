@@ -83,7 +83,7 @@ services:
     build: { context: ., dockerfile: docker/api.Dockerfile }
     command: ['node', 'dist/server.js']
     stop_grace_period: 30s
-    networks: [edge, data]
+    networks: [edge, data, render]
     depends_on: &app-deps
       migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
