@@ -14,6 +14,7 @@ export * from './payloads/treasury.js';
 export * from './payroll.js';
 export * from './payslip.js';
 export * from './payloads/payroll-run.js';
+export * from './pricing.js';
 export * as ruleset from './ruleset.js';
 export {
   rulesetHash,
@@ -23,3 +24,4 @@ export {
   type RulesetHeader,
 } from './ruleset.js';
 export * from './stamp.js';
+export * from './payloads/stock.js';
