@@ -21,12 +21,12 @@ ${headBlock(
   `${NUMBER_LINES}
     <div class="dates">
       ${fact('issueDate', 'issueDate')}
-      <p data-if="period">{{t.period}} : <b>{{period}}</b></p>
+      <p data-if="period">{{t.period}}{{t.colon}} <b>{{period}}</b></p>
       ${fact('validUntil', 'validUntil')}
       ${fact('deliveryDate', 'deliveryDate')}
       ${fact('dueDate', 'dueDate')}
-      <p data-if="corrects.number">{{t.corrects}} ${n('corrects.number')} {{t.date}} ${n('corrects.date')}</p>
-      <p data-each="fewSources">${n('number')} · ${n('date')}</p>
+      <p data-if="corrects.number">{{t.corrects}} ${n('corrects.number')} {{t.dated}} ${n('corrects.date')}</p>
+      <p data-each="fewSources">${n('number')} {{t.dated}} ${n('date')}</p>
       ${fact('customerOrderRef', 'customerOrderRef')}
     </div>`,
 )}
@@ -44,8 +44,8 @@ ${headBlock(
   </tr></thead>
   <tbody><tr data-each="lines">
     <td>${n('reference')}</td>
-    <td>{{description}}<span data-if="isFree">, {{t.free}}</span>${LOTS}
-      <span class="sub" data-each="customFields">{{label}} : {{value}}</span></td>
+    <td>{{description}}<span data-if="isFree">{{t.comma}}{{t.free}}</span>${LOTS}
+      <span class="sub" data-each="customFields">{{label}}{{t.colon}} {{value}}</span></td>
     <td>{{unit}}</td>
     <td class="r">${n('quantity')}</td>
     <td class="r">${n('unitPrice')}</td>
@@ -60,11 +60,11 @@ ${headBlock(
       <thead><tr><th scope="col">{{t.tvaRate}}</th><th scope="col" class="r">{{t.baseHt}}</th><th scope="col" class="r">{{t.tvaAmount}}</th></tr></thead>
       <tbody><tr data-each="taxes"><td>${n('rate')}</td><td class="r">${n('base')}</td><td class="r">${n('amount')}</td></tr></tbody>
     </table>
-    <p class="facts" data-each="exemptions"><b>{{t.exemption}} :</b> {{reason}}</p>
+    <p class="facts" data-each="exemptions"><b>{{t.exemption}}{{t.colon}}</b> {{reason}}</p>
     <div class="facts">
-      <p data-if="avoirReason"><b>{{t.reason}} :</b> {{avoirReason}}</p>
-      <p data-if="payment.mode"><b>{{t.paymentMode}} :</b> {{payment.mode}}<span data-if="payment.reference">, ${n('payment.reference')}</span></p>
-      <p data-if="payment.date"><b>{{payment.dateLabel}} :</b> ${n('payment.date')}</p>
+      <p data-if="avoirReason"><b>{{t.reason}}{{t.colon}}</b> {{avoirReason}}</p>
+      <p data-if="payment.mode"><b>{{t.paymentMode}}{{t.colon}}</b> {{payment.mode}}<span data-if="payment.reference">{{t.comma}}${n('payment.reference')}</span></p>
+      <p data-if="payment.date"><b>{{payment.dateLabel}}{{t.colon}}</b> ${n('payment.date')}</p>
       <p data-if="stampNotice">{{stampNotice}}</p>
     </div>
   </div>
@@ -86,19 +86,20 @@ ${headBlock(
   <p lang="ar" dir="rtl" data-if="words.netAr">{{words.netIntroAr}} <b>{{words.netAr}}</b></p>
 </section>
 <section class="block" data-if="manySources">
-  <p><b>{{t.deliveredBy}} :</b></p>
-  <div class="refs"><p data-each="manySources">${n('number')} · ${n('date')}</p></div>
+  <p><b>{{t.deliveredBy}}{{t.colon}}</b></p>
+  <div class="refs"><p data-each="manySources">${n('number')} {{t.dated}} ${n('date')}</p></div>
 </section>
-<section class="block" data-if="transport.isPresent">
-  <p data-if="transport.driver"><b>{{t.driver}} :</b> {{transport.driver}}<span data-if="transport.driverId">, {{t.driverId}} ${n('transport.driverId')}</span></p>
-  <p data-if="transport.vehicle"><b>{{t.vehicle}} :</b> ${n('transport.vehicle')}</p>
-  <p data-if="transport.authorizationNo"><b>{{t.authorization}} :</b> ${n('transport.authorizationNo')}<span data-if="transport.authorizationDate"> · ${n('transport.authorizationDate')}</span></p>
-</section>
-<section class="block" data-if="deliveryAddress"><p><b>{{t.deliveryAddress}} :</b> {{deliveryAddress}}</p></section>
-${CUSTOM_FIELDS}${NOTES}${TAIL}
+<section class="extras">
+<div class="block" data-if="transport.isPresent">
+  <p data-if="transport.driver"><b>{{t.driver}}{{t.colon}}</b> {{transport.driver}}<span data-if="transport.driverId">{{t.comma}}{{t.driverId}} ${n('transport.driverId')}</span></p>
+  <p data-if="transport.vehicle"><b>{{t.vehicle}}{{t.colon}}</b> ${n('transport.vehicle')}</p>
+  <p data-if="transport.authorizationNo"><b>{{t.authorization}}{{t.colon}}</b> ${n('transport.authorizationNo')}<span data-if="transport.authorizationDate"> {{t.dated}} ${n('transport.authorizationDate')}</span></p>
+</div>
+<div class="block" data-if="deliveryAddress"><p><b>{{t.deliveryAddress}}{{t.colon}}</b> {{deliveryAddress}}</p></div>
+${CUSTOM_FIELDS}${NOTES}</section>${TAIL}
 </article>`,
   css: `${SHEET_CSS}
 .c-ref{width:11%}.c-unit{width:13%}.c-qty{width:7%}.c-price{width:11%}.c-rate{width:7%}.c-amount{width:14%}
-.refs{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px}
+.refs{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}
 `,
 };

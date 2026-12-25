@@ -61,17 +61,17 @@ ${company('seller')}
 <p class="center strong" data-if="draftNotice">{{draftNotice}}</p>
 <p class="center">${n('issueDate')}</p>
 <p class="center" data-if="period">{{period}}</p>
-<p class="center" data-if="corrects.number">{{t.corrects}} ${n('corrects.number')} · ${n('corrects.date')}</p>
-<p class="center" data-each="sources">${n('number')} · ${n('date')}</p>
+<p class="center" data-if="corrects.number">{{t.corrects}} ${n('corrects.number')} {{t.dated}} ${n('corrects.date')}</p>
+<p class="center" data-each="sources">${n('number')} {{t.dated}} ${n('date')}</p>
 <section class="party">
-  <p>{{t.buyer}} : <b><span data-if="buyer.legalForm">{{buyer.legalForm}} </span>{{buyer.name}}</b></p>
+  <p>{{t.buyer}}{{t.colon}} <b><span data-if="buyer.legalForm">{{buyer.legalForm}} </span>{{buyer.name}}</b></p>
   <p data-if="buyer.activity">{{buyer.activity}}</p>
   <p>{{buyer.address}}</p>
   ${ids('buyer')}
 </section>
 <section class="lines">
   <div class="line" data-each="lines">
-    <p class="name">{{description}}<span data-if="isFree">, {{t.free}}</span></p>
+    <p class="name">{{description}}<span data-if="isFree">{{t.comma}}{{t.free}}</span></p>
     <p class="small" data-if="unit">{{unit}}</p>
     <p class="small" data-each="lots">{{t.lot}} ${n('code')} ${n('expiry')}</p>
     <div class="row"><span>${n('quantity')} × ${n('unitPrice')}<span data-if="discount"> · -${n('discount')}</span> · {{t.tva}} ${n('tvaRate')}</span><b>${n('amount')}</b></div>
@@ -85,11 +85,11 @@ ${company('seller')}
   <div class="row" data-each="deposits"><span>{{label}} ${n('quantity')} × ${n('unitDeposit')}</span>${n('amount')}</div>
   <div class="row net"><span>{{netLabel}}</span>${n('netPayable')}</div>
 </section>
-<p class="small" data-each="exemptions">{{t.exemption}} : {{reason}}</p>
+<p class="small" data-each="exemptions">{{t.exemption}}{{t.colon}} {{reason}}</p>
 <section class="facts">
-  <p data-if="avoirReason">{{t.reason}} : {{avoirReason}}</p>
-  <p data-if="payment.mode">{{t.paymentMode}} : <b>{{payment.mode}}</b> ${n('payment.reference')}</p>
-  <p data-if="payment.date">{{payment.dateLabel}} : ${n('payment.date')}</p>
+  <p data-if="avoirReason">{{t.reason}}{{t.colon}} {{avoirReason}}</p>
+  <p data-if="payment.mode">{{t.paymentMode}}{{t.colon}} <b>{{payment.mode}}</b> ${n('payment.reference')}</p>
+  <p data-if="payment.date">{{payment.dateLabel}}{{t.colon}} ${n('payment.date')}</p>
   <p data-if="stampNotice">{{stampNotice}}</p>
 </section>
 <section class="words">
@@ -99,12 +99,12 @@ ${company('seller')}
   <p lang="ar" dir="rtl" data-if="words.netAr">{{words.netIntroAr}} <b>{{words.netAr}}</b></p>
 </section>
 <section class="facts" data-if="transport.isPresent">
-  <p data-if="transport.driver">{{t.driver}} : {{transport.driver}}</p>
-  <p data-if="transport.driverId">{{t.driverId}} : ${n('transport.driverId')}</p>
-  <p data-if="transport.vehicle">{{t.vehicle}} : ${n('transport.vehicle')}</p>
-  <p data-if="transport.authorizationNo">{{t.authorization}} : ${n('transport.authorizationNo')} ${n('transport.authorizationDate')}</p>
+  <p data-if="transport.driver">{{t.driver}}{{t.colon}} {{transport.driver}}</p>
+  <p data-if="transport.driverId">{{t.driverId}}{{t.colon}} ${n('transport.driverId')}</p>
+  <p data-if="transport.vehicle">{{t.vehicle}}{{t.colon}} ${n('transport.vehicle')}</p>
+  <p data-if="transport.authorizationNo">{{t.authorization}}{{t.colon}} ${n('transport.authorizationNo')} ${n('transport.authorizationDate')}</p>
 </section>
-<p class="facts" data-each="customFields">{{label}} : {{value}}</p>
+<p class="facts" data-each="customFields">{{label}}{{t.colon}} {{value}}</p>
 <p class="facts" data-if="notes">{{notes}}</p>
 ${PROOF}
 </article>`,
@@ -118,21 +118,21 @@ ${company('company')}
 <h1 class="center">{{title}}</h1>
 <p class="number center">${n('number')}</p>
 <p class="center">${n('issueDate')}</p>
-<section class="party"><p>{{t.customer}} : <b>{{partner.name}}</b></p></section>
+<section class="party"><p>{{t.customer}}{{t.colon}} <b>{{partner.name}}</b></p></section>
 <section class="facts">
-  <p>{{t.paymentMode}} : <b>{{payment.mode}}</b></p>
-  <p data-if="payment.reference">{{t.paymentReference}} : ${n('payment.reference')}</p>
-  <p data-if="payment.bank">{{t.bank}} : {{payment.bank}}</p>
-  <p data-if="payment.dueDate">{{t.dueDate}} : ${n('payment.dueDate')}</p>
+  <p>{{t.paymentMode}}{{t.colon}} <b>{{payment.mode}}</b></p>
+  <p data-if="payment.reference">{{t.paymentReference}}{{t.colon}} ${n('payment.reference')}</p>
+  <p data-if="payment.bank">{{t.bank}}{{t.colon}} {{payment.bank}}</p>
+  <p data-if="payment.dueDate">{{t.dueDate}}{{t.colon}} ${n('payment.dueDate')}</p>
 </section>
 <section class="sums">
-  <div class="row" data-each="allocations"><span>${n('number')} · ${n('date')}</span>${n('amount')}</div>
+  <div class="row" data-each="allocations"><span>${n('number')} {{t.dated}} ${n('date')}</span>${n('amount')}</div>
   ${row('unallocated', 'unallocated')}${row('paidAmount', 'amount', ' strong')}${row('stampDuty', 'stampDuty')}
   <div class="row net"><span>{{totalLabel}}</span>${n('total')}</div>
   ${row('balanceAfter', 'balanceAfter')}
 </section>
 ${WORDS}
-<p class="facts" data-if="cashier">{{t.cashier}} : {{cashier}}</p>
+<p class="facts" data-if="cashier">{{t.cashier}}{{t.colon}} {{cashier}}</p>
 ${PROOF}
 </article>`,
   css: THERMAL_CSS,
@@ -148,13 +148,13 @@ ${company('company')}
 <p class="center strong" data-if="draftNotice">{{draftNotice}}</p>
 <p class="center">${n('issueDate')}</p>
 <section class="party">
-  <p>{{t.from}} : <b>{{from.name}}</b></p>
-  <p>{{t.to}} : <b>{{to.name}}</b></p>
-  <p data-if="route">{{t.route}} : {{route}}</p>
-  <p data-if="transport.driver">{{t.driver}} : {{transport.driver}}</p>
-  <p data-if="transport.driverId">{{t.driverId}} : ${n('transport.driverId')}</p>
-  <p data-if="transport.vehicle">{{t.vehicle}} : ${n('transport.vehicle')}</p>
-  <p data-if="transport.authorizationNo">{{t.authorization}} : ${n('transport.authorizationNo')} ${n('transport.authorizationDate')}</p>
+  <p>{{t.from}}{{t.colon}} <b>{{from.name}}</b></p>
+  <p>{{t.to}}{{t.colon}} <b>{{to.name}}</b></p>
+  <p data-if="route">{{t.route}}{{t.colon}} {{route}}</p>
+  <p data-if="transport.driver">{{t.driver}}{{t.colon}} {{transport.driver}}</p>
+  <p data-if="transport.driverId">{{t.driverId}}{{t.colon}} ${n('transport.driverId')}</p>
+  <p data-if="transport.vehicle">{{t.vehicle}}{{t.colon}} ${n('transport.vehicle')}</p>
+  <p data-if="transport.authorizationNo">{{t.authorization}}{{t.colon}} ${n('transport.authorizationNo')} ${n('transport.authorizationDate')}</p>
 </section>
 <section class="lines">
   <div class="line" data-each="lines">
@@ -181,7 +181,7 @@ ${company('company')}
 <p class="number center">${n('number')}</p>
 <p class="center">{{t.businessDate}} ${n('businessDate')}</p>
 <p class="center" data-if="coversFrom">{{t.coversFrom}} ${n('coversFrom')}</p>
-<p class="center">{{t.cashbox}} : {{cashbox}}<span data-if="cashier">, {{cashier}}</span></p>
+<p class="center">{{t.cashbox}}{{t.colon}} {{cashbox}}<span data-if="cashier">{{t.comma}}{{cashier}}</span></p>
 <p class="center small">{{t.closedAt}} ${n('closedAt')}</p>
 <section class="party">
   ${row('opening', 'cash.opening')}${row('receipts', 'cash.receipts')}${row('stampReceived', 'cash.stampDuty')}

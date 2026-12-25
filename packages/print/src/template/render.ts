@@ -122,6 +122,11 @@ export function renderTemplate(
         const text = found.value.replace(BIDI_OVERRIDES, '');
         if (text === '') continue;
         count(found.path);
+        // A label is already in the page's language and direction.
+        if (found.path.startsWith('t.')) {
+          write(escapeHtml(text));
+          continue;
+        }
         // Isolated, so an Arabic name inside a French line keeps its own order, and back.
         write(`<bdi>${escapeHtml(text)}</bdi>`);
       }

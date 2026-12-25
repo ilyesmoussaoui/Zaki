@@ -109,7 +109,7 @@ ${copy}
 .zk-signatures{gap:14px;font-size:12.5px;line-height:1.42}
 .zk-signatures p{min-width:${small ? '120px' : '170px'};min-height:84px}
 .zk-mark{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;pointer-events:none}
-.zk-mark div{transform:rotate(-42deg);color:var(--stamp);opacity:.3;border:7px solid var(--stamp);padding:0 26px;text-align:center;font-weight:700;font-size:${small ? '50px' : '76px'};line-height:1.3;white-space:nowrap}
+.zk-mark div{transform:rotate(-42deg);color:var(--stamp);opacity:.3;border:7px solid var(--stamp);padding:0 26px;text-align:center;font-weight:700;font-size:${small ? '46px' : isRtl ? '66px' : '76px'};line-height:1.3;white-space:nowrap}
 .zk-mark.zk-draft div{color:var(--ink3);border-color:var(--ink3)}
 .zk-mark span{display:block;font-family:${FONT_UI}}
 .zk-mark span+span{font-family:${FONT_ARABIC};font-size:.62em}

@@ -25,7 +25,7 @@ ${headBlock(
     <div class="dates">
       ${fact('issueDate', 'issueDate')}
       ${fact('expectedDate', 'expectedDate')}
-      <p data-each="sources">${n('number')} · ${n('date')}</p>
+      <p data-each="sources">${n('number')} {{t.dated}} ${n('date')}</p>
     </div>`,
 )}
 <section class="parties">${partyBlock('company', 'company')}${partyBlock('supplier', 'supplier')}</section>
@@ -60,7 +60,7 @@ ${headBlock(
     <div class="net"><span class="label">{{t.totalTtc}}</span>${n('totalTtc')}</div>
   </div>
 </section>
-<section class="block" data-if="deliveryAddress"><p><b>{{t.deliveryAddress}} :</b> {{deliveryAddress}}</p></section>
+<section class="block" data-if="deliveryAddress"><p><b>{{t.deliveryAddress}}{{t.colon}}</b> {{deliveryAddress}}</p></section>
 ${NOTES}${TAIL}
 </article>`,
   css: `${SHEET_CSS}
@@ -76,7 +76,7 @@ ${headBlock(
   `${NUMBER_LINES}
     <div class="dates">
       ${fact('date', 'issueDate')}
-      <p data-if="route">{{t.route}} : <b>{{route}}</b></p>
+      <p data-if="route">{{t.route}}{{t.colon}} <b>{{route}}</b></p>
       ${fact('tourNumber', 'tourNumber')}
     </div>`,
 )}
@@ -84,12 +84,12 @@ ${headBlock(
   ${partyBlock('company', 'company')}
   <div>
     <h2>{{t.transport}}</h2>
-    <p>{{t.from}} : <b>{{from.name}}</b><span data-if="from.address">, {{from.address}}</span></p>
-    <p>{{t.to}} : <b>{{to.name}}</b><span data-if="to.address">, {{to.address}}</span></p>
-    <p data-if="transport.driver">{{t.driver}} : <b>{{transport.driver}}</b></p>
-    <p data-if="transport.driverId">{{t.driverId}} : ${n('transport.driverId')}</p>
-    <p data-if="transport.vehicle">{{t.vehicle}} : ${n('transport.vehicle')}</p>
-    <p data-if="transport.authorizationNo">{{t.authorization}} : ${n('transport.authorizationNo')}<span data-if="transport.authorizationDate"> · ${n('transport.authorizationDate')}</span></p>
+    <p>{{t.from}}{{t.colon}} <b>{{from.name}}</b><span data-if="from.address">{{t.comma}}{{from.address}}</span></p>
+    <p>{{t.to}}{{t.colon}} <b>{{to.name}}</b><span data-if="to.address">{{t.comma}}{{to.address}}</span></p>
+    <p data-if="transport.driver">{{t.driver}}{{t.colon}} <b>{{transport.driver}}</b></p>
+    <p data-if="transport.driverId">{{t.driverId}}{{t.colon}} ${n('transport.driverId')}</p>
+    <p data-if="transport.vehicle">{{t.vehicle}}{{t.colon}} ${n('transport.vehicle')}</p>
+    <p data-if="transport.authorizationNo">{{t.authorization}}{{t.colon}} ${n('transport.authorizationNo')}<span data-if="transport.authorizationDate"> {{t.dated}} ${n('transport.authorizationDate')}</span></p>
   </div>
 </section>
 <table>
@@ -130,16 +130,16 @@ export const paymentReceiptSheet: TemplateSource = {
 <article class="sheet">
 ${headBlock('company', `${NUMBER_LINES}<div class="dates">${fact('date', 'issueDate')}</div>`)}
 <section class="who">
-  <p class="partner">{{t.customer}} : <b>{{partner.name}}</b></p>
+  <p class="partner">{{t.customer}}{{t.colon}} <b>{{partner.name}}</b></p>
   <p>{{partner.address}}</p>
 </section>
 <section class="split">
   <div>
-    <p><b>{{t.paymentMode}} :</b> {{payment.mode}}</p>
-    <p data-if="payment.reference"><b>{{t.paymentReference}} :</b> ${n('payment.reference')}</p>
-    <p data-if="payment.bank"><b>{{t.bank}} :</b> {{payment.bank}}</p>
-    <p data-if="payment.dueDate"><b>{{t.dueDate}} :</b> ${n('payment.dueDate')}</p>
-    <p data-if="cashier"><b>{{t.cashier}} :</b> {{cashier}}</p>
+    <p><b>{{t.paymentMode}}{{t.colon}}</b> {{payment.mode}}</p>
+    <p data-if="payment.reference"><b>{{t.paymentReference}}{{t.colon}}</b> ${n('payment.reference')}</p>
+    <p data-if="payment.bank"><b>{{t.bank}}{{t.colon}}</b> {{payment.bank}}</p>
+    <p data-if="payment.dueDate"><b>{{t.dueDate}}{{t.colon}}</b> ${n('payment.dueDate')}</p>
+    <p data-if="cashier"><b>{{t.cashier}}{{t.colon}}</b> {{cashier}}</p>
   </div>
   <div class="sums">
     ${amount('paidAmount', 'amount')}${amount('stampDuty', 'stampDuty')}
@@ -154,8 +154,8 @@ ${headBlock('company', `${NUMBER_LINES}<div class="dates">${fact('date', 'issueD
   <thead><tr><th scope="col">{{t.appliedTo}}</th><th scope="col">{{t.date}}</th><th scope="col" class="r">{{t.paidAmount}}</th></tr></thead>
   <tbody><tr data-each="allocations"><td>${n('number')}</td><td>${n('date')}</td><td class="r">${n('amount')}</td></tr></tbody>
 </table>
-<p class="facts" data-if="unallocated"><b>{{t.unallocated}} :</b> ${n('unallocated')} {{t.dza}}</p>
-<p class="facts" data-if="balanceAfter"><b>{{t.balanceAfter}} :</b> ${n('balanceAfter')} {{t.dza}}</p>
+<p class="facts" data-if="unallocated"><b>{{t.unallocated}}{{t.colon}}</b> ${n('unallocated')} {{t.dza}}</p>
+<p class="facts" data-if="balanceAfter"><b>{{t.balanceAfter}}{{t.colon}}</b> ${n('balanceAfter')} {{t.dza}}</p>
 ${NOTES}${TAIL}
 </article>`,
   css: `${SHEET_CSS}
@@ -216,6 +216,7 @@ ${TAIL}
 </article>`,
   css: `${SHEET_CSS}
 .c-date{width:11%}.c-doc{width:17%}.c-sum{width:14%}
+.totals .row .n{min-width:104px;text-align:right}
 .totals .row{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--rule)}
 .aging{margin-top:6px}
 `,
@@ -230,7 +231,7 @@ ${headBlock(
     <div class="dates">
       ${fact('businessDate', 'businessDate')}
       ${fact('coversFrom', 'coversFrom')}
-      <p>{{t.cashbox}} : <b>{{cashbox}}</b><span data-if="cashier">, {{cashier}}</span></p>
+      <p>{{t.cashbox}}{{t.colon}} <b>{{cashbox}}</b><span data-if="cashier">{{t.comma}}{{cashier}}</span></p>
       ${fact('closedAt', 'closedAt')}
     </div>`,
 )}
@@ -243,7 +244,7 @@ ${headBlock(
     <div class="row strong"><span>{{t.expected}}</span>${n('cash.expected')}</div>
     <div class="net"><span class="label">{{t.counted}}</span>${n('cash.counted')}</div>
     <div class="row strong"><span>{{t.difference}}</span>${n('cash.difference')}</div>
-    <p class="facts" data-if="cash.differenceReason">{{t.reason}} : {{cash.differenceReason}}</p>
+    <p class="facts" data-if="cash.differenceReason">{{t.reason}}{{t.colon}} {{cash.differenceReason}}</p>
   </div>
   <div>
     <h2 data-if="denominations">{{t.denominations}}</h2>
