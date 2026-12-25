@@ -3,6 +3,7 @@ import { renderDocument, type PrintSnapshotInput } from '@zaki/print';
 import { sampleSeller } from '@zaki/print/samples';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { openCashDaysProbe } from '../index.js';
 import { createWorld, NO_SALES, type World } from './harness.js';
 
 let w: World;
@@ -284,5 +285,36 @@ describe('printing', () => {
       stampDuty: '0.0000',
     });
     expect(draw(voucher)).toContain(body.payment.number);
+  });
+});
+
+describe('before a return is filed', () => {
+  it('counts the cash days of the period without a closing', async () => {
+    const look = (from: string, to: string) =>
+      w.validate((tx, { tenantId, dossierId, now }) =>
+        openCashDaysProbe(tx, { tenantId, dossierId, from, to, now }),
+      );
+    const march = () => look('2027-03-01', '2027-03-31');
+    const open = (count: number) => [
+      { code: 'CASHBOX_NOT_CLOSED', severity: 'WARNING', count, params: {} },
+    ];
+    await receive('1000');
+    await receive('2000');
+    await w.account('BANK', 'BNA', '1000');
+    expect(await march()).toEqual(open(1));
+    expect(await look('2027-02-01', '2027-02-28')).toEqual([]);
+
+    const { expected, businessDate } = await preview();
+    const { code } = await close({
+      businessDate,
+      expected,
+      counts: { 1000: 8, 20: 1, 10: 1 },
+    });
+    expect(code).toBeUndefined();
+    expect(await march()).toEqual([]);
+    // Cash taken after the closing belongs to the next day, still open.
+    await receive('500');
+    expect(await look('2027-03-01', '2027-03-10')).toEqual([]);
+    expect(await march()).toEqual(open(1));
   });
 });

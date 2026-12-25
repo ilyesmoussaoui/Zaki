@@ -71,7 +71,9 @@ export const starterTemplate = (kind: TemplateKind, paper: Paper): TemplateSourc
 export interface TemplateField {
   readonly path: string;
   /** Repeat an element with `data-each` over a list, then name its fields alone. */
-  readonly isList: boolean;
+  readonly use: 'text' | 'list' | 'condition';
+  /** The first value a sample has for it. */
+  readonly example: string | null;
   readonly isLegal: boolean;
 }
 
@@ -84,15 +86,21 @@ export function templateFields(
   for (const sample of SAMPLES_OF_KIND[kind]) {
     const { view, legal } = buildView(printSnapshot.parse(withCustomKeys(sample, keys)), 'fr');
     const required = new Set(legal.flatMap((entry) => entry.split('|')));
+    const add = (path: string, use: TemplateField['use'], example: string | null) => {
+      const known = fields.get(path);
+      const isLegal = (known?.isLegal ?? false) || (use === 'text' && required.has(path));
+      fields.set(path, { path, use, example: known?.example ?? example, isLegal });
+    };
     const visit = (value: ViewValue, path: string) => {
       if (Array.isArray(value)) {
-        fields.set(path, { path, isList: true, isLegal: false });
+        add(path, 'list', null);
         for (const item of value as readonly ViewObject[]) visit(item, path);
       } else if (typeof value === 'object') {
         for (const [key, inner] of Object.entries(value as ViewObject)) {
           if (path !== '' || key !== 't') visit(inner, path === '' ? key : `${path}.${key}`);
         }
-      } else fields.set(path, { path, isList: false, isLegal: required.has(path) });
+      } else if (typeof value === 'boolean') add(path, 'condition', null);
+      else add(path, 'text', value === '' ? null : value);
     };
     visit(view, '');
   }
@@ -134,11 +142,11 @@ export function checkTemplate(
     const slots = buildSlots(document, 'fr', null);
     const result = renderTemplate(compiled, document.view, slots);
     for (const { path, line, expected } of result.unknown) {
-      const isList = known.get(path)?.isList;
+      const use = known.get(path)?.use;
       const code =
-        isList === undefined
+        use === undefined
           ? 'FIELD_UNKNOWN'
-          : expected === 'text' && isList
+          : expected === 'text' && use === 'list'
             ? 'FIELD_IS_A_LIST'
             : 'FIELD_IS_NOT_A_LIST';
       add({ code, detail: path, source: 'html', line });
