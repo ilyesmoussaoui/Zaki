@@ -288,6 +288,47 @@ describe('posting', () => {
     expect(cost('LOSS', '-5')).toEqual({ '30': '-5', '6571': '5' });
     expect(cost('INVENTORY_COUNT', '3')).toEqual({ '30': '3', '7571': '-3' });
   });
+  it('gives deposits back, and earns or loses the ones that are written off', () => {
+    const plan = (
+      side: 'CUSTOMER' | 'SUPPLIER',
+      flow: string,
+      amount: string,
+      accountAmount: string,
+      reversedFlow: string | null = null,
+    ) =>
+      posted(
+        'STOCK_OPERATION',
+        planOf('inventory.deposit.recorded.v1', {
+          date: '2027-01-05',
+          number: null,
+          label: 'x',
+          partnerId: PARTNER,
+          partnerName: 'Client',
+          side,
+          flow,
+          reversedFlow,
+          amount,
+          accountAmount,
+        }),
+      );
+    const returned = { '4196': '50', '411': '-50' };
+    expect(plan('CUSTOMER', 'RETURNED_BY_PARTNER', '-50', '-50')).toEqual(returned);
+    expect(plan('CUSTOMER', 'REVERSAL', '50', '50', 'RETURNED_BY_PARTNER')).toEqual({
+      '4196': '-50',
+      '411': '50',
+    });
+    expect(plan('SUPPLIER', 'RETURNED_TO_PARTNER', '50', '-50')).toEqual({
+      '401': '50',
+      '4096': '-50',
+    });
+    expect(plan('CUSTOMER', 'LOSS_CHARGED', '-50', '0')).toEqual({ '4196': '50', '708': '-50' });
+    expect(plan('CUSTOMER', 'REVERSAL', '50', '0', 'LOSS_CHARGED')).toEqual({
+      '4196': '-50',
+      '708': '50',
+    });
+    expect(plan('SUPPLIER', 'LOSS_CHARGED', '50', '0')).toEqual({ '658': '50', '4096': '-50' });
+    expect(plan('CUSTOMER', 'ADJUSTMENT', '50', '0')).toEqual({});
+  });
   it('clears the TVA on equipment apart when the G50 is filed', () => {
     const plan = planOf('fiscal.g50.filed.v1', {
       date: '2027-02-15',

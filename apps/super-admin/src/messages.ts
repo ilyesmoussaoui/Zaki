@@ -1421,4 +1421,7 @@ export const preflightKeys = [
   'preflight.enable_check_portfolio.checks_waiting',
   'preflight.scf_accounting.open_period',
   'preflight.sales_commissions.unpaid',
+  'preflight.batch_fefo.blocked_lots_in_stock',
+  'preflight.batch_fefo.lots_hidden',
+  'preflight.packaging_deposits.balances_open',
 ] as const;
