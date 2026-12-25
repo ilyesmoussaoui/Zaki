@@ -33,7 +33,12 @@ const SAMPLES_OF_KIND: Readonly<Record<TemplateKind, readonly PrintSnapshotInput
   ],
   LOADING_MANIFEST: [samples.sampleLoading],
   TRANSFER_SLIP: [samples.sampleTransfer],
-  PAYMENT_RECEIPT: [samples.samplePaymentReceipt, samples.sampleCheckReceipt],
+  PAYMENT_RECEIPT: [
+    samples.sampleRefund,
+    samples.sampleExpense,
+    samples.sampleCheckReceipt,
+    samples.samplePaymentReceipt,
+  ],
   CUSTOMER_STATEMENT: [samples.sampleStatement],
   Z_REPORT: [samples.sampleZClosing],
 };
