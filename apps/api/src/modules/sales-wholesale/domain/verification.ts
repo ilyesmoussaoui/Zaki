@@ -7,6 +7,13 @@ export interface Check {
 }
 export type VerificationState = 'UNVERIFIED' | 'VERIFIED' | 'STALE' | 'INVALID';
 
+/** A check older than this is stale. */
+export function oneYearBefore(now: Date): Date {
+  const limit = new Date(now);
+  limit.setUTCFullYear(limit.getUTCFullYear() - 1);
+  return limit;
+}
+
 /**
  * Derived, never stored: a check speaks for the number that was checked. When the number on file
  * changes, no check matches it and the client is unverified again without anyone resetting it.
@@ -24,9 +31,7 @@ export function verificationState(
   if (!latest) return 'UNVERIFIED';
   if (latest.status === 'INVALID') return 'INVALID';
   if (latest.status === 'EXPIRED') return 'STALE';
-  const limit = new Date(now);
-  limit.setUTCFullYear(limit.getUTCFullYear() - 1);
-  return latest.checkedAt < limit ? 'STALE' : 'VERIFIED';
+  return latest.checkedAt < oneYearBefore(now) ? 'STALE' : 'VERIFIED';
 }
 
 /**

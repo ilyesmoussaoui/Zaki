@@ -16,8 +16,8 @@ import {
   Workspace,
   type Shortcut,
 } from '@zaki/ui';
-import { api, type BodyOf } from '@zaki/contracts';
-import { formatAmount } from '@zaki/i18n';
+import { api, type BodyOf, type ResponseOf } from '@zaki/contracts';
+import { formatAmount, formatQuantity } from '@zaki/i18n';
 import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -51,9 +51,7 @@ import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { toneOf, useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
 
-export type Receipt = NonNullable<
-  import('@zaki/contracts').ResponseOf<typeof api.salesDocuments.validate>['receipt']
-> & { change: string | null };
+export type Receipt = ResponseOf<typeof api.salesDocuments.validate>['receipts'][number];
 
 type ValidateBody = BodyOf<typeof api.salesDocuments.validate>;
 
@@ -310,9 +308,11 @@ export function DraftEditor({
           { idempotencyKey: crypto.randomUUID(), ...(approval ? { approval } : {}) },
         );
         setRefusal(null);
+        const [receipt] = answer.receipts;
         onValidated(
           answer.document,
-          answer.receipt && { ...answer.receipt, change: paying.change },
+          // The change is for the counter only: the cash put down is not sent.
+          receipt ? { ...receipt, change: paying.change ?? receipt.change } : null,
         );
         cache.setQueryData(
           keyOf(api.salesDocuments.get, { params: { id: saved.id } }),

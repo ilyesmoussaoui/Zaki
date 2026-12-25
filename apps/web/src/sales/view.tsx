@@ -245,7 +245,7 @@ export function DocumentView({
         {receipt && (
           <Notice tone="ok" title={t('receipt.done', { number: receipt.number })}>
             {t('receipt.due')} <Amount value={receipt.cashDue} unit />
-            {receipt.change !== null && isPositive(receipt.change) && (
+            {isPositive(receipt.change) && (
               <>
                 . {t('payment.change')} <Amount value={receipt.change} unit />
               </>
