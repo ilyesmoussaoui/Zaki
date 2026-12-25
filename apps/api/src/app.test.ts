@@ -52,6 +52,8 @@ const NOT_BUILT_YET: readonly (keyof typeof api)[] = [
     'checks',
   ] as const),
   ...(['expenseCategories', 'expenses', 'paymentSchedules', 'dailyClosings'] as const),
+  ...(['legalRates', 'g50', 'tvaProrata', 'etat104'] as const),
+  ...(['clientStatements', 'supplierStatements', 'integrity', 'auditPacks'] as const),
 ];
 
 describe('the application', () => {
