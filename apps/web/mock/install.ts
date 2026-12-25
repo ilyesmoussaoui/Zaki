@@ -11,6 +11,7 @@ import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
+import { owner } from './owner.js';
 import { payroll } from './payroll.js';
 import { company } from './company.js';
 import { customFields } from './custom-fields.js';
@@ -48,6 +49,8 @@ const PRO = makeSnapshot({
     'enable_check_portfolio',
     'enable_promo_free_units',
     'block_expired_batches',
+    'enable_telegram_owner_alerts',
+    'enable_whatsapp_owner_alerts',
     'enable_custom_fields',
     'enable_custom_print_templates',
   ],
@@ -71,6 +74,8 @@ const PLANS: Record<string, EntitlementSnapshot> = {
     flags: [
       'enable_check_portfolio',
       'enable_promo_free_units',
+      'enable_telegram_owner_alerts',
+      'enable_whatsapp_owner_alerts',
       'enable_auto_scf_posting',
       'enable_accountant_portal',
       'enable_custom_fields',
@@ -95,6 +100,7 @@ const AREAS: readonly MockArea[] = [
   fiscal,
   accounting,
   server,
+  owner,
   commissions,
   // After `company`, whose answers come first.
   payroll,

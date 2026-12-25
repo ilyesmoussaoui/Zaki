@@ -1,4 +1,4 @@
-import { api, nodes, platform, type Endpoint } from '@zaki/contracts';
+import { api, nodes, platform, vanSync, type Endpoint } from '@zaki/contracts';
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
@@ -56,9 +56,12 @@ describe('the application', () => {
         nodes.serverSync.importUpdate,
       ].map(address),
     );
-    const wanted = [...declared(api), ...declared(platform), ...declared(nodes)].filter(
-      (e) => !pending.has(address(e)) && !onServer.has(address(e)),
-    );
+    const wanted = [
+      ...declared(api),
+      ...declared(platform),
+      ...declared(nodes),
+      ...declared(vanSync),
+    ].filter((e) => !pending.has(address(e)) && !onServer.has(address(e)));
     expect(wanted.length).toBeGreaterThan(50);
     expect(bound.map(address).sort()).toEqual(wanted.map(address).sort());
     expect(new Set(bound.map((e) => e.id)).size).toBe(bound.length);

@@ -4,6 +4,7 @@ import {
   commonMessages,
   createTranslator,
   entitlementMessages,
+  ownerMessages,
   surfaceMessages,
   formatAmount,
   formatCount,
@@ -125,6 +126,7 @@ describe('translation', () => {
     expect(findCatalogProblems(commonMessages)).toEqual([]);
     expect(findCatalogProblems(entitlementMessages)).toEqual([]);
     expect(findCatalogProblems(surfaceMessages)).toEqual([]);
+    expect(findCatalogProblems(ownerMessages)).toEqual([]);
   });
 });
 

@@ -13,8 +13,8 @@ import {
 } from '@zaki/contracts';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { createMemoryCache } from '../platform/cache/index.js';
-import type { Database, TenantTx } from '../platform/database/index.js';
+import { createMemoryCache, type Cache } from '../platform/cache/index.js';
+import type { TenantTx } from '../platform/database/index.js';
 import { buildServer } from '../platform/http/index.js';
 import {
   AppError,
@@ -36,9 +36,10 @@ import {
   createInventory,
   createPackagingDeposits,
   provisionInventory,
+  type InventoryModule,
 } from '../modules/inventory/index.js';
-import type { AuditIsca } from '../modules/audit-isca/index.js';
-import { createPartners, type Partners } from '../modules/partners/index.js';
+import type { NewLot } from '../modules/inventory/contract.js';
+import { createPartners } from '../modules/partners/index.js';
 import { createTreasury, type TreasuryModule } from '../modules/treasury/index.js';
 import {
   clientTerms,
@@ -74,12 +75,12 @@ export type World = Awaited<ReturnType<typeof createWorld>>;
 export type Company = Awaited<ReturnType<World['company']>>;
 export type Document = z.output<typeof api.salesDocument>;
 
-export interface WorldParts {
-  readonly db: Database;
-  readonly audit: AuditIsca;
-  readonly partners: Partners;
-  readonly treasury: TreasuryModule;
+/** What a module of a higher layer is made of. */
+export interface WorldParts extends SalesDeps {
+  readonly cache: Cache;
   readonly snapshots: SnapshotProvider;
+  readonly treasury: TreasuryModule;
+  readonly vanStock: InventoryModule['vanStock'];
   readonly clock: () => Date;
 }
 
@@ -173,7 +174,14 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
       sources: {},
       renderer: null,
     }),
-    ...more({ db, audit, partners, treasury, snapshots, clock: () => clock.now }),
+    ...more({
+      ...deps,
+      cache,
+      snapshots,
+      treasury,
+      vanStock: stock.vanStock,
+      clock: () => clock.now,
+    }),
   ];
   const server = await buildServer({
     config: {
@@ -304,13 +312,27 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
       depotId,
       context,
       validating,
+      /** Switches modules and flags, as the publisher does. */
+      grant: (next: Rights) => void rights.set(tenantId, next),
       read: <T>(work: (tx: TenantTx) => Promise<T>) => db.withTenant({ tenantId }, work),
 
       /** A product sold by the piece or by the carton of 24, with a price and some stock. */
       async product(
-        facts: { price?: string; cost?: string; stock?: string; [key: string]: unknown } = {},
+        facts: {
+          price?: string;
+          cost?: string;
+          stock?: string;
+          lots?: readonly NewLot[];
+          [key: string]: unknown;
+        } = {},
       ) {
-        const { price = '100.0000', cost = '60.0000', stock: quantity = '10000', ...body } = facts;
+        const {
+          price = '100.0000',
+          cost = '60.0000',
+          stock: quantity = '10000',
+          lots,
+          ...body
+        } = facts;
         const product = ok(
           await owner.call(api.products.create, {
             body: {
@@ -331,7 +353,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
         const cartonId = product.packagings.find((p) => p.level === 'CARTON')?.id ?? '';
         await setPrice(product.id, packagingId, price);
         if (body.kind !== 'SERVICE' && Number(quantity) > 0) {
-          await receive(product.id, packagingId, quantity, cost);
+          await receive(product.id, packagingId, quantity, cost, lots);
         }
         return { id: product.id, packagingId, cartonId };
       },
@@ -403,7 +425,13 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
       },
     };
 
-    async function receive(productId: string, packagingId: string, quantity: string, cost: string) {
+    async function receive(
+      productId: string,
+      packagingId: string,
+      quantity: string,
+      cost: string,
+      lots?: readonly NewLot[],
+    ) {
       const where = { tenant_id: tenantId, dossier_id: dossierId };
       const supplierId = randomUUID();
       await t.insert('partners', {
@@ -450,6 +478,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
               packagingId,
               packagingQuantity: quantity,
               unitCost: cost,
+              ...(lots ? { lots } : {}),
             },
           ],
         }),
@@ -466,6 +495,8 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
     deps,
     modules,
     rights,
+    server,
+    proof,
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,

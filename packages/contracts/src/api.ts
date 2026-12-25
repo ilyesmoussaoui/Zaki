@@ -20,3 +20,4 @@ export * from './fiscal.js';
 export * from './audit.js';
 export * from './reports.js';
 export * from './owner.js';
+export { deliveryRoutes, vanAnomalies, vanDrivers, vanTours, vehicles } from './vans.js';

@@ -142,7 +142,10 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'sales', permission: ['reports.sales.read'] },
     { key: 'margins', permission: ['inventory.cost.read'] },
   ]),
-  section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
+  section('owner', { module: 'owner_alerts' }, null, [
+    { key: 'dashboard', permission: ['owner.dashboard.read'] },
+    { key: 'alerts', permission: ['owner.alert.read', 'owner.alert.manage'] },
+  ]),
 ];
 
 /** The customer's own fields, on every form that has some. */
