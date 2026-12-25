@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EntitlementSnapshot } from '@zaki/contracts';
 import type { TenantTx } from '../../../platform/database/index.js';
-import type { ValidationScope } from '../../../platform/kernel/index.js';
+import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
 import {
   createTenant,
   createTestDatabase,
@@ -108,11 +108,14 @@ const allocate = (creditEntryId: string, to: [string, string][]) =>
       to: to.map(([debitEntryId, amount]) => ({ debitEntryId, amount })),
     }),
   );
+/** The first field code of a refusal, else its error code. Null when nothing was refused. */
 const code = async (attempt: Promise<unknown>) =>
   attempt.then(
     () => null,
-    (error: { code?: string; fields?: { code: string }[] }) =>
-      error.fields?.[0]?.code ?? error.code,
+    (error: unknown) => {
+      if (!(error instanceof AppError)) throw error;
+      return error.details.fields?.[0]?.code ?? error.code;
+    },
   );
 
 describe('balance', () => {
