@@ -2,6 +2,7 @@ import type { Decimal } from '@zaki/fiscal-engine';
 import type { TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext } from '../../../platform/kernel/index.js';
 import { ancestry, findProducts } from '../../catalog-colisage/index.js';
+import type { CustomerMatch } from '../../partners/index.js';
 import { commissionFigures, type CommissionFigures } from '../../sales-wholesale/index.js';
 import { flowsOf, sharesOf, type Flow } from '../domain/earning.js';
 import { firstDay, lastDay, monthOf, monthsBefore, type Month } from '../domain/month.js';
@@ -51,16 +52,20 @@ export async function collect(
     ...period,
     paymentIds: await deps.collections.checksCollected(tx, ctx, period),
   });
-  const counted = Map.groupBy(
-    await findAccruals(tx, ctx, {
-      allocationId: { in: matches.flatMap((m) => (m.reversesId ? [m.id, m.reversesId] : [m.id])) },
-    }),
-    (row) => row.allocationId,
+  const stored = await findAccruals(tx, ctx, {
+    allocationId: { in: matches.flatMap((m) => (m.reversesId ? [m.id, m.reversesId] : [m.id])) },
+  });
+  const counted = Map.groupBy(stored, (row) => row.allocationId);
+  // Each rep and plan is validated apart, so a match can be counted for one and not another.
+  const done = new Set(stored.map(shareKey));
+  const onTwoPlans = [...Map.groupBy(request.assignments, (a) => a.salesRepId).values()].some(
+    (own) => new Set(own.map((a) => a.planId)).size > 1,
   );
+  const shared = (m: CustomerMatch) => m.credit.kind === 'AVOIR' || onTwoPlans;
 
   // What was counted and then undone is taken back as it was counted, whatever changed since.
   const rows: StoredAccrual[] = matches
-    .filter((m) => m.reversesId !== null && m.date <= to && !counted.has(m.id))
+    .filter((m) => m.reversesId !== null && m.date <= to)
     .flatMap((m) =>
       (counted.get(m.reversesId ?? '') ?? []).map((row) => ({
         ...row,
@@ -69,10 +74,13 @@ export async function collect(
         collected: row.collected.neg(),
         base: row.base.neg(),
       })),
-    );
+    )
+    .filter((row) => !done.has(shareKey(row)));
 
   // What was undone before it was counted never counts.
-  const fresh = matches.filter((m) => m.reversesId === null && !m.released && !counted.has(m.id));
+  const fresh = matches.filter(
+    (m) => m.reversesId === null && !m.released && (!counted.has(m.id) || shared(m)),
+  );
   const documentIds = fresh
     .flatMap((m) => [m.debit.salesDocumentId, m.credit.salesDocumentId])
     .filter((id) => id !== null);
@@ -96,6 +104,7 @@ export async function collect(
     if (!document?.salesRepId) continue;
     for (const a of plansOn(request.assignments, document.salesRepId, flow, to)) {
       const owner = { salesRepId: a.salesRepId, planId: a.planId };
+      if (done.has(shareKey({ ...owner, ...flow }))) continue;
       const wait = (reason: PendingLine['reason']) =>
         pending.push({ ...owner, reason, documentId: document.id, amount: flow.amount });
       if (flow.on === null) {
@@ -124,6 +133,10 @@ export async function collect(
   }
   return { rows, pending, documents };
 }
+
+const shareKey = (
+  r: Pick<StoredAccrual, 'allocationId' | 'documentId' | 'salesRepId' | 'planId'>,
+) => [r.allocationId, r.documentId, r.salesRepId, r.planId].join(' ');
 
 /** A check that is not paid yet is shown to those who would earn on it at the end of the month. */
 const plansOn = (

@@ -3,7 +3,12 @@ import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/inde
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
-import type { PreflightCheck } from './modules/entitlements/index.js';
+import {
+  consumeQuota,
+  recordQuota,
+  type PreflightCheck,
+  type QuotaRequest,
+} from './modules/entitlements/index.js';
 import {
   createFiscalDz,
   fiscalDz,
@@ -25,22 +30,41 @@ import {
 } from './modules/payroll-hr/index.js';
 import {
   createPurchasing,
+  purchaseReader,
   purchaseDocumentPrint,
   purchaseDocumentSerializer,
   supplierSettlements,
 } from './modules/purchasing/index.js';
-import { closingSerializer, transactionSerializer } from './modules/treasury/index.js';
-import { clientDirectory, clientTerms, createSales } from './modules/sales-wholesale/index.js';
+import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
+import {
+  clientDirectory,
+  clientTerms,
+  createSales,
+  createSalesSettlement,
+  sales,
+  salesDocumentSerializer,
+  salesPrintSources,
+  uninvoicedDeliveries,
+} from './modules/sales-wholesale/index.js';
+import {
+  checkPortfolioPreflight,
+  closingSerializer,
+  createTreasury,
+  openCashDaysProbe,
+  transactionSerializer,
+  treasuryBalancesOn,
+} from './modules/treasury/index.js';
 import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
-import type { ApiModule, SnapshotProvider } from './platform/kernel/index.js';
+import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
 import type { Files } from './platform/storage/index.js';
 
 /** How the verifier rebuilds each kind of record from its rows. One per table that is hashed. */
 export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
   stockOperationSerializer,
   purchaseDocumentSerializer,
+  salesDocumentSerializer,
   transactionSerializer,
   closingSerializer,
   g50Serializer,
@@ -52,6 +76,8 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
   payrollPreflight,
+  checkPortfolioPreflight,
+  commissionsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -71,7 +97,10 @@ export function createErp(parts: {
 }): ApiModule[] {
   const { db, files, snapshots, auditIsca, rendererUrl } = parts;
   const audit = auditIsca.calls;
-  const partners = createPartners({ SUPPLIER: supplierSettlements });
+  const partners = createPartners({
+    CUSTOMER: createSalesSettlement(fiscalDz),
+    SUPPLIER: supplierSettlements,
+  });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
   const catalog = createCatalog({
     db,
@@ -86,8 +115,31 @@ export function createErp(parts: {
     fiscal: fiscalDz,
     inventory: stock.inventory,
   });
+  const treasury = createTreasury({
+    db,
+    partners,
+    fiscalDz,
+    auditIsca: audit,
+    sales,
+    purchases: purchaseReader,
+  });
+  const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
+    snapshot: ctx.entitlements,
+    key: 'max_monthly_invoices',
+    fiscalDate,
+  });
+  const commissions = createCommissions({
+    db,
+    auditIsca: audit,
+    partners,
+    collections: treasury.collections,
+  });
   /** What each module knows that matters before a return is filed. */
-  const probes: DeclarationProbe[] = [auditIsca.declarationCheck];
+  const probes: DeclarationProbe[] = [
+    auditIsca.declarationCheck,
+    uninvoicedDeliveries,
+    openCashDaysProbe,
+  ];
   return [
     createCompany({ db, files }),
     auditIsca.module,
@@ -95,13 +147,38 @@ export function createErp(parts: {
     catalog.module,
     stock.module,
     purchasing.module,
-    createSales({ db, audit, partners }).module,
+    createSales({
+      db,
+      partners,
+      catalog: catalog.catalog,
+      inventory: stock.inventory,
+      fiscal: fiscalDz,
+      audit,
+      quota: {
+        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+      },
+      settlement: treasury.calls,
+    }),
+    treasury.module,
+    commissions.module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
-    createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
+    createScfAccounting({
+      db,
+      snapshots,
+      auditIsca: audit,
+      partners,
+      subLedgers: { treasury: treasuryBalancesOn },
+    }),
     createCustomFields({
       db,
       company: companyPrintSource(files),
-      sources: { stockTransfer: stockTransferPrint, purchaseDocument: purchaseDocumentPrint },
+      sources: {
+        ...treasury.prints,
+        ...salesPrintSources({ partners }),
+        stockTransfer: stockTransferPrint,
+        purchaseDocument: purchaseDocumentPrint,
+      },
       renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
     }),
   ];

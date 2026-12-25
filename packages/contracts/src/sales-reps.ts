@@ -33,7 +33,7 @@ const fields = {
   fullName: text(160),
   isDriver: z.boolean(),
   userId: uuid.nullable(),
-  employeeId: gated(uuid.nullable(), { module: 'payroll_hr' }),
+  employeeId: gated(uuid.nullable().optional(), { module: 'payroll_hr' }),
   phone: text(40).nullable(),
   idCardNumber: text(40).nullable(),
 };

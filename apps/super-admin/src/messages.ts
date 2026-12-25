@@ -202,6 +202,10 @@ const fr = {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
   },
+  'preflight.sales_commissions.unpaid': {
+    one: '{count} commission validée n’est pas encore payée.',
+    other: '{count} commissions validées ne sont pas encore payées.',
+  },
   'preflight.not_checked':
     'Aucune vérification automatique pour ce module : assurez-vous que le client n’a rien en cours.',
   'preflight.other': {
@@ -777,6 +781,13 @@ const app: Catalogs<typeof fr> = {
       few: '{count} جولات لم تُقفل.',
       many: '{count} جولة لم تُقفل.',
       other: '{count} جولة لم تُقفل.',
+    },
+    'preflight.sales_commissions.unpaid': {
+      one: 'عمولة واحدة مصادق عليها لم تُدفع بعد.',
+      two: 'عمولتان مصادق عليهما لم تُدفعا بعد.',
+      few: '{count} عمولات مصادق عليها لم تُدفع بعد.',
+      many: '{count} عمولة مصادق عليها لم تُدفع بعد.',
+      other: '{count} عمولة مصادق عليها لم تُدفع بعد.',
     },
     'preflight.enable_check_portfolio.checks_waiting': {
       one: 'صك أو سفتجة واحدة لم تُحصّل ولم تُرجع بعد.',
@@ -1363,4 +1374,5 @@ export const useT = createUseT(messages);
 export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
+  'preflight.sales_commissions.unpaid',
 ] as const;
