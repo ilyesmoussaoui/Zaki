@@ -382,7 +382,7 @@ sequenceDiagram
 
 ### 11.5 Hybrid local servers
 
-The local server is the only writer for its dossiers. It sends facts up continuously, and the cloud keeps a read-only copy for the owner dashboard, countersigned seals and disaster recovery. Moving a dossier between cloud and local is a deliberate handover: stop writes, sync fully, sign the transfer on both sides, change `home_node_id`, resume. The main series continues because there is still one writer at any time.
+The local server is the only writer for its dossiers. It sends every change up in signed, hash-linked batches, and the cloud keeps a read-only copy for the owner dashboard, countersigned seals and disaster recovery. Moving a customer to a server, or replacing a lost one, always creates a new node: it opens its own hash chain and, for the rest of the year, its own number series, and the old ones are closed. See [on-premise.md](docs/spec/on-premise.md).
 
 ## 12. Optional modules
 
