@@ -1,6 +1,7 @@
 import { Button, Dialog, TextAreaField, TextField } from '@zaki/ui';
 import { formatQuantity, parseDecimalInput } from '@zaki/i18n';
 import { useState } from 'react';
+import { CustomFieldsInputs, useCustomFields } from '../custom-fields/form.js';
 import { compare, isZero } from '../decimal.js';
 import type { DocumentType, SalesDocument } from './documents.js';
 import type { HeaderChange } from './draft.js';
@@ -11,12 +12,15 @@ export function DetailsDialog({
   type,
   document,
   header,
+  error,
   onSave,
   onClose,
 }: {
   type: DocumentType;
   document: SalesDocument | null;
   header: HeaderChange;
+  /** Why the paper could not be validated, when a field here is the reason. */
+  error?: unknown;
   onSave: (change: HeaderChange) => void;
   onClose: () => void;
 }) {
@@ -38,6 +42,12 @@ export function DetailsDialog({
       return formatQuantity(document.totals.globalDiscount);
     return '';
   });
+  const known = document ?? (header.customFields ? {} : null);
+  const custom = useCustomFields(
+    'SALES_DOCUMENT',
+    known && { customFields: { ...document?.customFields, ...header.customFields } },
+    { isDraft: true },
+  );
   const [wrong, setWrong] = useState(false);
   const [texts, setTexts] = useState({
     customerOrderRef: start('customerOrderRef'),
@@ -64,11 +74,15 @@ export function DetailsDialog({
       setWrong(true);
       return;
     }
+    if (!custom.check()) return;
     const kept = Object.fromEntries(
       Object.entries(texts).map(([key, text]) => [key, text.trim() || null]),
     );
     onSave({
       ...kept,
+      ...(custom.body.customFields
+        ? { customFields: { ...header.customFields, ...custom.body.customFields } }
+        : {}),
       ...(isRate ? { globalDiscountRate: value } : { globalDiscountAmount: value }),
     });
   };
@@ -121,6 +135,7 @@ export function DetailsDialog({
           </>
         )}
         <TextField label={t('details.address')} maxLength={1000} {...field('deliveryAddress')} />
+        <CustomFieldsInputs form={custom} error={error} isDraft full="sm:col-span-2" />
       </div>
       <TextAreaField label={t('details.notes')} maxLength={4000} {...field('notes')} />
       <TextAreaField

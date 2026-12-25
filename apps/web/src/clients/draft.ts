@@ -100,12 +100,3 @@ export function bodyOf(draft: ClientDraft): Body {
     maxOverdueDays: draft.maxOverdueDays.trim() === '' ? null : days(draft.maxOverdueDays),
   };
 }
-
-/** Only what was changed: a person without the right to credit terms never sends them. */
-export function changesOf(before: Body, after: Body): Partial<Body> {
-  return Object.fromEntries(
-    Object.entries(after).filter(
-      ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof Body]),
-    ),
-  );
-}

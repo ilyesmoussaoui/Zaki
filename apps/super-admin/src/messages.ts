@@ -246,6 +246,27 @@ const fr = {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
   },
+  'preflight.scf_accounting.open_period': {
+    one: '{count} mois comptable n’est pas verrouillé.',
+    other: '{count} mois comptables ne sont pas verrouillés.',
+  },
+  'preflight.sales_commissions.unpaid': {
+    one: '{count} commission validée n’est pas encore payée.',
+    other: '{count} commissions validées ne sont pas encore payées.',
+  },
+  'preflight.batch_fefo.blocked_lots_in_stock': {
+    one: '{count} lot bloqué ou rappelé est encore en stock. Sans le module, il redeviendrait vendable.',
+    other:
+      '{count} lots bloqués ou rappelés sont encore en stock. Sans le module, ils redeviendraient vendables.',
+  },
+  'preflight.batch_fefo.lots_hidden': {
+    one: '{count} lot en stock ne sera plus suivi. Les quantités restent.',
+    other: '{count} lots en stock ne seront plus suivis. Les quantités restent.',
+  },
+  'preflight.packaging_deposits.balances_open': {
+    one: '{count} client ou fournisseur a encore des emballages en cours.',
+    other: '{count} clients ou fournisseurs ont encore des emballages en cours.',
+  },
   'preflight.not_checked':
     'Aucune vérification automatique pour ce module : assurez-vous que le client n’a rien en cours.',
   'preflight.other': {
@@ -865,12 +886,47 @@ const app: Catalogs<typeof fr> = {
       many: '{count} جولة لم تُقفل.',
       other: '{count} جولة لم تُقفل.',
     },
+    'preflight.sales_commissions.unpaid': {
+      one: 'عمولة واحدة مصادق عليها لم تُدفع بعد.',
+      two: 'عمولتان مصادق عليهما لم تُدفعا بعد.',
+      few: '{count} عمولات مصادق عليها لم تُدفع بعد.',
+      many: '{count} عمولة مصادق عليها لم تُدفع بعد.',
+      other: '{count} عمولة مصادق عليها لم تُدفع بعد.',
+    },
     'preflight.enable_check_portfolio.checks_waiting': {
       one: 'صك أو سفتجة واحدة لم تُحصّل ولم تُرجع بعد.',
       two: 'صكّان أو سفتجتان لم تُحصّلا ولم تُرجعا بعد.',
       few: '{count} صكوك أو سفاتج لم تُحصّل ولم تُرجع بعد.',
       many: '{count} صكا أو سفتجة لم تُحصّل ولم تُرجع بعد.',
       other: '{count} صك أو سفتجة لم تُحصّل ولم تُرجع بعد.',
+    },
+    'preflight.scf_accounting.open_period': {
+      one: 'شهر محاسبي واحد غير مؤمّن.',
+      two: 'شهران محاسبيان غير مؤمّنين.',
+      few: '{count} أشهر محاسبية غير مؤمّنة.',
+      many: '{count} شهرا محاسبيا غير مؤمّن.',
+      other: '{count} شهر محاسبي غير مؤمّن.',
+    },
+    'preflight.batch_fefo.blocked_lots_in_stock': {
+      one: 'دفعة واحدة موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+      two: 'دفعتان موقوفتان أو مسترجعتان ما زالتا في المخزون. من دون الوحدة تصبحان قابلتين للبيع.',
+      few: '{count} دفعات موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+      many: '{count} دفعة موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+      other: '{count} دفعة موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+    },
+    'preflight.batch_fefo.lots_hidden': {
+      one: 'لن تتابَع دفعة واحدة في المخزون بعد الآن. الكميات تبقى.',
+      two: 'لن تتابَع دفعتان في المخزون بعد الآن. الكميات تبقى.',
+      few: 'لن تتابَع {count} دفعات في المخزون بعد الآن. الكميات تبقى.',
+      many: 'لن تتابَع {count} دفعة في المخزون بعد الآن. الكميات تبقى.',
+      other: 'لن تتابَع {count} دفعة في المخزون بعد الآن. الكميات تبقى.',
+    },
+    'preflight.packaging_deposits.balances_open': {
+      one: 'زبون أو مورد واحد لديه أغلفة لم تُسوَّ بعد.',
+      two: 'زبونان أو موردان لديهما أغلفة لم تُسوَّ بعد.',
+      few: '{count} زبائن أو موردين لديهم أغلفة لم تُسوَّ بعد.',
+      many: '{count} زبونا أو موردا لديهم أغلفة لم تُسوَّ بعد.',
+      other: '{count} زبون أو مورد لديهم أغلفة لم تُسوَّ بعد.',
     },
     'preflight.not_checked': 'لا يوجد تحقق آلي لهذه الوحدة: تأكد أن لا شيء قيد التنفيذ عند الزبون.',
     'preflight.other': {
@@ -1450,4 +1506,9 @@ export const useT = createUseT(messages);
 export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
+  'preflight.scf_accounting.open_period',
+  'preflight.sales_commissions.unpaid',
+  'preflight.batch_fefo.blocked_lots_in_stock',
+  'preflight.batch_fefo.lots_hidden',
+  'preflight.packaging_deposits.balances_open',
 ] as const;

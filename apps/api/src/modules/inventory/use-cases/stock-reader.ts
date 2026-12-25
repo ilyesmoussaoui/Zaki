@@ -1,6 +1,7 @@
 import type { StockReader } from '../../catalog-colisage/index.js';
-import { D, ZERO, type Exact } from '../../catalog-colisage/index.js';
+import { D, dateColumn, text4, ZERO, type Exact } from '../../catalog-colisage/index.js';
 import * as repo from '../repository.js';
+import type { TenantTx } from '../../../platform/database/index.js';
 import { accessOf } from './access.js';
 
 /** What the catalogue shows beside a product. */
@@ -38,3 +39,20 @@ export const stockReader: StockReader = {
     );
   },
 };
+
+/**
+ * Value of a company's stock at the end of a day: today's, without what moved after that day.
+ * Reading back from today stays quick however many years of movements there are.
+ */
+export async function stockValueOn(
+  tx: TenantTx,
+  { dossierId }: repo.Company,
+  asOf: string,
+): Promise<string> {
+  const now = await tx.productCost.aggregate({ where: { dossierId }, _sum: { stockValue: true } });
+  const since = await tx.stockMovement.aggregate({
+    where: { dossierId, operation: { operationDate: { gt: dateColumn(asOf) } } },
+    _sum: { value: true },
+  });
+  return text4(D(now._sum.stockValue ?? '0').minus(D(since._sum.value ?? '0')));
+}

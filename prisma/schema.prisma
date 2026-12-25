@@ -1169,6 +1169,7 @@ model Dossier {
   stockTransfers            StockTransfer[]
   inventoryCounts           InventoryCount[]
   packagingDepositMovements PackagingDepositMovement[]
+  documentDeposits          DocumentDeposit[]
   packagingDepositBalances  PackagingDepositBalance[]
   salesDocuments            SalesDocument[]
   salesDocumentLinks        SalesDocumentLink[]
@@ -1390,6 +1391,7 @@ model User {
   idempotencyKeys                       IdempotencyKey[]
   supervisorApprovalsAsRequestedBy      SupervisorApproval[]       @relation("SupervisorApproval_requestedBy")
   supervisorApprovalsAsApprovedBy       SupervisorApproval[]       @relation("SupervisorApproval_approvedBy")
+  commissionStatements                  CommissionStatement[]
 
   @@id([tenantId, id])
   @@unique([tenantId, username])
@@ -1930,10 +1932,11 @@ model ProductFamily {
   tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   parent ProductFamily? @relation("ProductFamily_parent", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  productFamiliesAsParent ProductFamily[]  @relation("ProductFamily_parent")
+  productFamiliesAsParent ProductFamily[]     @relation("ProductFamily_parent")
   products                Product[]
   promotionRules          PromotionRule[]
   commissionTiers         CommissionTier[]
+  commissionAccruals      CommissionAccrual[]
 
   @@id([tenantId, id])
   @@unique([tenantId, code])
@@ -2653,6 +2656,8 @@ model ProductLot {
   expiryDate     DateTime? @map("expiry_date") @db.Date
   status         LotStatus @default(AVAILABLE)
   blockedReason  String?   @map("blocked_reason") @db.Text
+  /// Last expiry alert sent, in days before the end: 90, 60, 30, then 0 once expired
+  alertedDays    Int?      @map("alerted_days")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -3053,6 +3058,7 @@ model ReturnablePackaging {
 
   productReturnables        ProductReturnable[]
   packagingDepositMovements PackagingDepositMovement[]
+  documentDeposits          DocumentDeposit[]
   packagingDepositBalances  PackagingDepositBalance[]
 
   @@id([tenantId, id])
@@ -3097,6 +3103,8 @@ model PackagingDepositMovement {
   purchaseDocumentId String?       @map("purchase_document_id") @db.Uuid
   tourId             String?       @map("tour_id") @db.Uuid
   reversesId         String?       @map("reverses_id") @db.Uuid
+  /// The credit it made in the partner's account
+  ledgerEntryId      String?       @map("ledger_entry_id") @db.Uuid
   createdById        String?       @map("created_by_id") @db.Uuid
   note               String?       @db.Text
   createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -3108,6 +3116,7 @@ model PackagingDepositMovement {
   purchaseDocument PurchaseDocument?         @relation(fields: [tenantId, dossierId, purchaseDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   tour             VanTour?                  @relation(fields: [tenantId, dossierId, tourId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   reverses         PackagingDepositMovement? @relation("PackagingDepositMovement_reverses", fields: [tenantId, dossierId, reversesId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  ledgerEntry      PartnerLedgerEntry?       @relation(fields: [tenantId, dossierId, ledgerEntryId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy        User?                     @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   packagingDepositMovementsAsReverses PackagingDepositMovement[] @relation("PackagingDepositMovement_reverses")
@@ -3120,7 +3129,34 @@ model PackagingDepositMovement {
   @@index([tenantId, dossierId, purchaseDocumentId])
   @@index([tenantId, dossierId, tourId])
   @@index([tenantId, dossierId, reversesId])
+  @@index([tenantId, dossierId, ledgerEntryId])
   @@map("packaging_deposit_movements")
+}
+
+/// Returnable packaging charged or credited by a document. Outside its HT and TVA, frozen with it
+model DocumentDeposit {
+  tenantId           String   @map("tenant_id") @db.Uuid
+  dossierId          String   @map("dossier_id") @db.Uuid
+  id                 String   @default(uuid(7)) @db.Uuid
+  salesDocumentId    String?  @map("sales_document_id") @db.Uuid
+  purchaseDocumentId String?  @map("purchase_document_id") @db.Uuid
+  lineNo             Int      @map("line_no")
+  returnableId       String   @map("returnable_id") @db.Uuid
+  quantity           Decimal  @db.Decimal(18, 4)
+  unitDeposit        Decimal  @map("unit_deposit") @db.Decimal(18, 4)
+  amount             Decimal  @db.Decimal(18, 4)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  dossier          Dossier             @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  salesDocument    SalesDocument?      @relation(fields: [tenantId, dossierId, salesDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  purchaseDocument PurchaseDocument?   @relation(fields: [tenantId, dossierId, purchaseDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  returnable       ReturnablePackaging @relation(fields: [tenantId, returnableId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@index([tenantId, dossierId, salesDocumentId])
+  @@index([tenantId, dossierId, purchaseDocumentId])
+  @@index([tenantId, returnableId])
+  @@map("document_deposits")
 }
 
 model PackagingDepositBalance {
@@ -3363,6 +3399,7 @@ model SalesDocument {
 
   stockOperations            StockOperation[]
   packagingDepositMovements  PackagingDepositMovement[]
+  documentDeposits           DocumentDeposit[]
   salesDocumentsAsCorrects   SalesDocument[]            @relation("SalesDocument_corrects")
   salesDocumentLines         SalesDocumentLine[]
   salesDocumentTaxes         SalesDocumentTax[]
@@ -3690,6 +3727,7 @@ model PurchaseDocument {
 
   stockOperations               StockOperation[]
   packagingDepositMovements     PackagingDepositMovement[]
+  documentDeposits              DocumentDeposit[]
   purchaseDocumentsAsCorrects   PurchaseDocument[]         @relation("PurchaseDocument_corrects")
   purchaseDocumentLines         PurchaseDocumentLine[]
   purchaseDocumentTaxes         PurchaseDocumentTax[]
@@ -3973,9 +4011,10 @@ model PartnerLedgerEntry {
   reverses         PartnerLedgerEntry? @relation("PartnerLedgerEntry_reverses", fields: [tenantId, dossierId, reversesId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy        User?               @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  partnerLedgerEntriesAsReverses     PartnerLedgerEntry[]   @relation("PartnerLedgerEntry_reverses")
-  settlementAllocationsAsDebitEntry  SettlementAllocation[] @relation("SettlementAllocation_debitEntry")
-  settlementAllocationsAsCreditEntry SettlementAllocation[] @relation("SettlementAllocation_creditEntry")
+  partnerLedgerEntriesAsReverses     PartnerLedgerEntry[]       @relation("PartnerLedgerEntry_reverses")
+  packagingDepositMovements          PackagingDepositMovement[]
+  settlementAllocationsAsDebitEntry  SettlementAllocation[]     @relation("SettlementAllocation_debitEntry")
+  settlementAllocationsAsCreditEntry SettlementAllocation[]     @relation("SettlementAllocation_creditEntry")
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -4010,7 +4049,7 @@ model SettlementAllocation {
   createdBy   User?                 @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   settlementAllocationsAsReverses SettlementAllocation[] @relation("SettlementAllocation_reverses")
-  commissionAccrual               CommissionAccrual?
+  commissionAccruals              CommissionAccrual[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -5153,8 +5192,16 @@ enum ReconciliationStatus {
 enum CommissionBasis {
   COLLECTED_AMOUNT
   COLLECTED_MARGIN
+  COLLECTED_HT
 
   @@map("commission_basis")
+}
+
+enum CommissionTierMode {
+  PROGRESSIVE
+  WHOLE
+
+  @@map("commission_tier_mode")
 }
 
 enum CommissionStatus {
@@ -5177,6 +5224,7 @@ model SalesRep {
   isDriver     Boolean   @default(false) @map("is_driver")
   /// Printed on the BL
   idCardNumber String?   @map("id_card_number") @db.VarChar(40)
+  phone        String?   @db.VarChar(40)
   archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
   /// Optimistic lock, incremented on every update
   version      Int       @default(1)
@@ -5456,19 +5504,20 @@ model TourReconciliationLine {
 }
 
 model CommissionPlan {
-  tenantId  String          @map("tenant_id") @db.Uuid
-  dossierId String          @map("dossier_id") @db.Uuid
-  id        String          @default(uuid(7)) @db.Uuid
-  code      String          @db.VarChar(30)
-  name      String          @db.VarChar(160)
-  basis     CommissionBasis @default(COLLECTED_AMOUNT)
-  validFrom DateTime        @map("valid_from") @db.Date
-  validTo   DateTime?       @map("valid_to") @db.Date
-  isActive  Boolean         @default(true) @map("is_active")
+  tenantId  String             @map("tenant_id") @db.Uuid
+  dossierId String             @map("dossier_id") @db.Uuid
+  id        String             @default(uuid(7)) @db.Uuid
+  code      String             @db.VarChar(30)
+  name      String             @db.VarChar(160)
+  basis     CommissionBasis    @default(COLLECTED_AMOUNT)
+  tierMode  CommissionTierMode @default(PROGRESSIVE) @map("tier_mode")
+  validFrom DateTime           @map("valid_from") @db.Date
+  validTo   DateTime?          @map("valid_to") @db.Date
+  isActive  Boolean            @default(true) @map("is_active")
   /// Optimistic lock, incremented on every update
-  version   Int             @default(1)
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int                @default(1)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -5541,7 +5590,14 @@ model CommissionAccrual {
   allocationId    String   @map("allocation_id") @db.Uuid
   salesDocumentId String?  @map("sales_document_id") @db.Uuid
   baseAmount      Decimal  @map("base_amount") @db.Decimal(18, 4)
+  /// Money, TVA included. Signed
+  collectedAmount Decimal  @map("collected_amount") @db.Decimal(18, 4)
+  /// Decides the month it belongs to
   collectedOn     DateTime @map("collected_on") @db.Date
+  /// Later than collected_on when a payment is undone
+  occurredOn      DateTime @map("occurred_on") @db.Date
+  /// Scale of the plan it counts in. Null for the general one
+  familyId        String?  @map("family_id") @db.Uuid
   /// Filled once, when the statement is drawn up
   statementId     String?  @map("statement_id") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -5551,10 +5607,13 @@ model CommissionAccrual {
   plan          CommissionPlan       @relation(fields: [tenantId, dossierId, planId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   allocation    SettlementAllocation @relation(fields: [tenantId, dossierId, allocationId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   salesDocument SalesDocument?       @relation(fields: [tenantId, dossierId, salesDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  family        ProductFamily?       @relation(fields: [tenantId, familyId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   statement     CommissionStatement? @relation(fields: [tenantId, dossierId, statementId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([tenantId, id])
-  @@unique([tenantId, dossierId, allocationId])
+  /// uq_commission_accruals_once, in SQL, keeps a row from being counted twice
+  @@index([tenantId, dossierId, allocationId])
+  @@index([tenantId, familyId])
   @@index([tenantId, dossierId, salesRepId, collectedOn])
   @@index([tenantId, dossierId, planId])
   @@index([tenantId, dossierId, salesDocumentId])
@@ -5570,23 +5629,33 @@ model CommissionStatement {
   planId           String           @map("plan_id") @db.Uuid
   periodStart      DateTime         @map("period_start") @db.Date
   periodEnd        DateTime         @map("period_end") @db.Date
+  collectedAmount  Decimal          @map("collected_amount") @db.Decimal(18, 4)
   collectedBase    Decimal          @map("collected_base") @db.Decimal(18, 4)
   commissionAmount Decimal          @map("commission_amount") @db.Decimal(18, 4)
   adjustmentAmount Decimal          @default(0) @map("adjustment_amount") @db.Decimal(18, 4)
+  /// Left to take back from the month before. Zero or negative
+  carriedIn        Decimal          @default(0) @map("carried_in") @db.Decimal(18, 4)
+  correctionAmount Decimal          @default(0) @map("correction_amount") @db.Decimal(18, 4)
+  correctionReason String?          @map("correction_reason") @db.Text
+  target           Decimal?         @db.Decimal(18, 4)
   status           CommissionStatus @default(DRAFT)
-  /// Amount per tier
+  /// Terms it was validated with, amount per tier and earlier months it changes
   breakdown        Json             @db.JsonB
   paymentId        String?          @map("payment_id") @db.Uuid
+  payrollRunId     String?          @map("payroll_run_id") @db.Uuid
+  validatedById    String?          @map("validated_by_id") @db.Uuid
   validatedAt      DateTime?        @map("validated_at") @db.Timestamptz(3)
   /// Optimistic lock, incremented on every update
   version          Int              @default(1)
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  dossier  Dossier        @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  salesRep SalesRep       @relation(fields: [tenantId, dossierId, salesRepId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
-  plan     CommissionPlan @relation(fields: [tenantId, dossierId, planId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
-  payment  Payment?       @relation(fields: [tenantId, dossierId, paymentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  dossier     Dossier        @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  salesRep    SalesRep       @relation(fields: [tenantId, dossierId, salesRepId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan        CommissionPlan @relation(fields: [tenantId, dossierId, planId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  payrollRun  PayrollRun?    @relation(fields: [tenantId, dossierId, payrollRunId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  validatedBy User?          @relation(fields: [tenantId, validatedById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  payment     Payment?       @relation(fields: [tenantId, dossierId, paymentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
   commissionAccruals CommissionAccrual[]
 
@@ -5595,6 +5664,8 @@ model CommissionStatement {
   @@unique([tenantId, dossierId, salesRepId, planId, periodStart])
   @@index([tenantId, dossierId, planId])
   @@index([tenantId, dossierId, paymentId])
+  @@index([tenantId, dossierId, payrollRunId])
+  @@index([tenantId, validatedById])
   @@map("commission_statements")
 }
 
@@ -6229,8 +6300,9 @@ model PayrollRun {
   validatedBy User?        @relation(fields: [tenantId, validatedById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   chain       IscaChain?   @relation(fields: [tenantId, dossierId, chainId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  payrollRunsAsCorrects PayrollRun[] @relation("PayrollRun_corrects")
+  payrollRunsAsCorrects PayrollRun[]          @relation("PayrollRun_corrects")
   payslips              Payslip[]
+  commissionStatements  CommissionStatement[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])

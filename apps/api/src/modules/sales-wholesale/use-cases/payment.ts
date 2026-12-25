@@ -48,8 +48,8 @@ function asCash(rules: LegalRuleset, tendered: string, left: Money): Planned {
  * What a payment made with F9 settles, and the stamp duty on its cash. The invoice prints
  * both, so they are known before treasury writes the receipts.
  */
-export function planPayment(rules: LegalRuleset, input: Input, ttc: Money): PlannedPayment {
-  let left = ttc;
+export function planPayment(rules: LegalRuleset, input: Input, owed: Money): PlannedPayment {
+  let left = owed;
   const planned = input.parts.map((part, index) => {
     const path = `payment.parts.${index}`;
     if ((part.amount === undefined) === (part.tendered === undefined)) {
@@ -91,7 +91,7 @@ export function planPayment(rules: LegalRuleset, input: Input, ttc: Money): Plan
         }),
       };
     }),
-    settled: ttc.minus(left),
+    settled: owed.minus(left),
     certain: sum(
       planned
         .filter((p) => p.part.mode !== 'CHECK' && p.part.mode !== 'DRAFT')

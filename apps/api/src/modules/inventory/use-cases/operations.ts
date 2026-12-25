@@ -8,6 +8,7 @@ import {
   findProducts,
   invalidField,
   notFound,
+  text4,
   toBaseQuantity,
   type Exact,
   type ProductRow,
@@ -17,6 +18,8 @@ import * as repo from '../repository.js';
 import { accessOf, requireAccess } from './access.js';
 import { post, type Move } from './ledger.js';
 import { movementRows, presentMovement } from './levels.js';
+import { lotOfEntry, lotStrategy } from './lots/strategy.js';
+import { splitOverLots } from './shared-calls.js';
 
 type StockOperation = z.input<typeof api.stockOperation>;
 
@@ -107,12 +110,13 @@ export async function createOperation(
     v,
     lines.map(({ product }) => product.id),
   );
-  const moves = lines.map(({ line, product, factor, base }, index): Move => {
+  const signed = lines.map(({ line, product, factor, base }, index) => {
     const fail = (field: string, code: string) => invalidField(`lines.${index}.${field}`, code);
     if (base.isZero()) throw fail('quantity', 'not_positive');
     if (type !== 'ADJUSTMENT' && base.lt(0)) throw fail('quantity', 'not_positive');
     const quantity = type === 'LOSS' ? base.neg() : base;
     if (quantity.lt(0) && line.unitCost !== undefined) throw fail('unitCost', 'not_used');
+    if (quantity.lt(0) && line.newLot !== undefined) throw fail('newLot', 'not_used');
     const costing = (): Move['costing'] => {
       if (quantity.lt(0)) return { kind: 'CURRENT' };
       if (line.unitCost !== undefined) {
@@ -122,16 +126,44 @@ export async function createOperation(
       if (type === 'OPENING' || !costs.has(product.id)) throw fail('unitCost', 'required');
       return { kind: 'CURRENT' };
     };
-    return {
-      warehouseId,
-      productId: product.id,
-      lotId: null,
-      quantity,
-      packagingId: line.packagingId,
-      packagingQuantity: line.quantity,
-      costing: costing(),
-    };
+    return { line, productId: product.id, quantity, costing: costing() };
   });
+  // Oldest lots first: what is thrown away is most often what has expired.
+  const removed = signed.filter(({ quantity }) => quantity.lt(0));
+  const chosen = await lotStrategy(v.entitlements).leaving(
+    tx,
+    v,
+    'REMOVE',
+    removed.map(({ line, productId, quantity }) => ({
+      productId,
+      warehouseId,
+      quantity: quantity.neg(),
+      lots: line.lotId ? [{ lotId: line.lotId, quantity: text4(quantity.neg()) }] : undefined,
+    })),
+  );
+  const moves: Move[] = [];
+  for (const [index, entry] of signed.entries()) {
+    const { line, productId, quantity, costing } = entry;
+    const parts = quantity.lt(0)
+      ? splitOverLots(quantity.neg(), chosen[removed.indexOf(entry)] ?? [], index)
+      : [
+          {
+            lotId: await lotOfEntry(tx, v, { ...line, productId, quantity }, `lines.${index}`),
+            quantity,
+          },
+        ];
+    for (const part of parts) {
+      moves.push({
+        warehouseId,
+        productId,
+        lotId: part.lotId,
+        quantity: quantity.lt(0) ? part.quantity.neg() : part.quantity,
+        packagingId: line.packagingId,
+        packagingQuantity: parts.length === 1 ? line.quantity : null,
+        costing,
+      });
+    }
+  }
   await requireAccess(
     tx,
     v,

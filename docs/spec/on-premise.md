@@ -46,6 +46,18 @@ Special cases:
 
 A new table joins by itself. Its primary key must start with `tenant_id`. A table that must stay out is named in the function `zaki_replication_rule`. A job that writes for customers must leave out the ones with a row in `replication_tenants` whose mode is `REPLICA`.
 
+### Drivers' phones
+
+A van sends its day to the server itself, on the network of the depot. There is no relay through the internet: a van that is on the road keeps everything and sends it when it is back.
+
+A browser installs the driver app, and lets it work without a network, only from an address whose certificate it trusts. With the server's own certificate, each phone needs it once:
+
+1. On the depot's Wi-Fi, open `http://<address of the server>/zaki-certificate.crt` and keep the file.
+2. On Android: Settings, Security, Install a certificate, CA certificate. Compare its SHA-256 with the code that `zaki.sh certificate` shows, which is its first 20 characters.
+3. Open `https://<address of the server>/van/` and add it to the home screen.
+
+A customer with a domain name avoids this: with `CADDY_TLS` set to an e-mail address and the server reachable from the internet, the certificate is a public one.
+
 ## 4. Backup and restore
 
 `zaki.sh backup`, and every night: the database, the files and their SHA-256. The key of the server, its position and the identity of the database it was activated with are deliberately not part of it. At start, the server compares them with its database. Every restore makes another database, so even a backup made a minute ago asks for a new activation code: a document printed since then would otherwise lend its number to a second one.

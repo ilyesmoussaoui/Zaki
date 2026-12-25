@@ -127,6 +127,14 @@ const fr = {
   'roles.saved': 'Rôle enregistré.',
   'roles.remove': 'Supprimer le rôle',
   'roles.removed': 'Rôle supprimé.',
+
+  'file.choose': 'Choisir un fichier',
+
+  'period.label': 'Période',
+  'period.any': 'Toutes les dates',
+  'period.today': 'Aujourd’hui',
+  'period.month': 'Ce mois',
+  'period.last': 'Mois dernier',
 } as const;
 
 const ar: Catalogs<typeof fr>['ar'] = {
@@ -255,6 +263,13 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'roles.saved': 'حُفظ الدور.',
   'roles.remove': 'حذف الدور',
   'roles.removed': 'حُذف الدور.',
+  'file.choose': 'اختيار ملف',
+
+  'period.label': 'الفترة',
+  'period.any': 'كل التواريخ',
+  'period.today': 'اليوم',
+  'period.month': 'هذا الشهر',
+  'period.last': 'الشهر الماضي',
 };
 
 const shared = {

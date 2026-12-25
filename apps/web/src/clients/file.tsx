@@ -29,15 +29,16 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { isZero } from '../decimal.js';
+import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { CreditMeter } from '../shared/credit-meter.js';
+import { backWith, changesOf, FULL, HALF, Part, THIRD, wayBack } from '../shared/form.js';
 import { useNames } from '../shared/names.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import {
   bodyOf,
-  changesOf,
   draftOf,
   type ClientDraft,
   type ContactDraft,
@@ -69,31 +70,6 @@ const KINDS = ['COMPANY', 'INDIVIDUAL', 'PUBLIC_BODY', 'FOREIGN'] as const;
 const FORMS = api.legalForm.options;
 const POLICIES = ['INHERIT', 'WARN', 'BLOCK', 'UNLIMITED'] as const;
 
-/** Where a form was opened from, if it is a page of ours. */
-const wayBack = (search: string): string | null => {
-  const back = new URLSearchParams(search).get('back');
-  return back && /^\/[a-z]/.test(back) ? back : null;
-};
-
-function Part({ title, children }: { title: ReactNode; children: ReactNode }) {
-  return (
-    <fieldset className="border-t border-ink pt-3">
-      <legend className="sr-only">{title}</legend>
-      <div className="grid gap-x-6 gap-y-3 min-[900px]:grid-cols-[150px_1fr]">
-        <p aria-hidden className="text-name leading-tight">
-          {title}
-        </p>
-        <div className="grid grid-cols-2 content-start gap-x-4 gap-y-3 min-[700px]:grid-cols-6">
-          {children}
-        </div>
-      </div>
-    </fieldset>
-  );
-}
-const HALF = 'col-span-2 min-[700px]:col-span-3';
-const THIRD = 'min-[700px]:col-span-2';
-const FULL = 'col-span-2 min-[700px]:col-span-6';
-
 function ClientForm({ client }: { client?: Api.Client }) {
   const t = useT();
   const name = useNames();
@@ -119,20 +95,17 @@ function ClientForm({ client }: { client?: Api.Client }) {
   const body = mayCredit
     ? { ...identity, creditLimit, creditPolicy, maxOverdueDays }
     : (identity as typeof before);
-  const changes = changesOf(mayCredit ? before : { ...before }, body);
-  const dirty = Object.keys(changes).length > 0;
+  const changes = changesOf(before, body);
+  const custom = useCustomFields('PARTNER', client);
+  const dirty = Object.keys(changes).length > 0 || custom.isDirty;
   const form = useFormCheck(api.clients.create.body, body);
 
   const create = useAction(api.clients.create, {
     refresh: LISTS,
     onDone: (created) => {
-      const back = wayBack(search);
-      navigate(
-        back
-          ? `${back}${back.includes('?') ? '&' : '?'}client=${created.id}`
-          : `${DIRECTORY}/${created.id}`,
-        { replace: true },
-      );
+      navigate(backWith(search, 'client', created.id) ?? `${DIRECTORY}/${created.id}`, {
+        replace: true,
+      });
     },
   });
   const update = useAction(api.clients.update, {
@@ -146,10 +119,13 @@ function ClientForm({ client }: { client?: Api.Client }) {
   const busy = create.isPending || update.isPending;
   const save = () => {
     const checked = form.check();
-    if (!checked) return;
-    if (!client) create.mutate({ body: checked });
+    if (!custom.check() || !checked) return;
+    if (!client) create.mutate({ body: { ...checked, ...custom.body } });
     else if (dirty)
-      update.mutate({ params: { id: client.id }, body: { ...changes, version: client.version } });
+      update.mutate({
+        params: { id: client.id },
+        body: { ...changes, ...custom.body, version: client.version },
+      });
   };
   const leave = () => {
     if (dirty && open !== 'leave') setOpen('leave');
@@ -390,6 +366,8 @@ function ClientForm({ client }: { client?: Api.Client }) {
               />
             </div>
           </Part>
+
+          <CustomFieldsPart form={custom} error={failure} readOnly={!mayEdit} />
 
           <Part title={t('part.notes')}>
             <TextAreaField
