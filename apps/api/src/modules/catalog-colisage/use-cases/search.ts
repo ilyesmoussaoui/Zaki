@@ -8,7 +8,7 @@ import type { CatalogDeps } from '../ports.js';
 import { presentBase } from '../presenter.js';
 import * as repo from '../repository.js';
 import { notFound } from '../support.js';
-import { resolveLines } from './quote.js';
+import { resolveLines, termsOf } from './quote.js';
 
 type Hit = z.input<typeof api.productHit>;
 
@@ -56,7 +56,7 @@ async function hits(
   const prices = new Map(
     (
       await resolveLines(deps, tx, ctx, {
-        clientId,
+        ...(await termsOf(deps, tx, ctx, clientId)),
         date: ctx.fiscalDate,
         lines: rows
           .filter((row) => row.status === 'ACTIVE')

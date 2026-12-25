@@ -4,6 +4,12 @@ import type { Exact } from './domain/decimal.js';
 
 /** Stock and cost sit in a higher layer. Implemented by inventory. */
 export interface StockReader {
+  /** PMP per product. Absent before the first receipt, or when no company is chosen. */
+  costs(
+    tx: TenantTx,
+    ctx: Pick<TenantContext, 'tenantId' | 'dossierId'>,
+    productIds: readonly string[],
+  ): Promise<ReadonlyMap<string, Exact>>;
   read(
     tx: TenantTx,
     ctx: TenantContext,

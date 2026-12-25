@@ -7,7 +7,7 @@ import {
   encodeCursor,
   type TenantContext,
 } from '../../../platform/kernel/index.js';
-import { D } from '../domain/decimal.js';
+import { D, text4 } from '../domain/decimal.js';
 import type { CatalogDeps } from '../ports.js';
 import { amount } from '../presenter.js';
 import { matchesText } from '../repository.js';
@@ -266,7 +266,7 @@ export async function saveItems(
         }
         if (!D(row.minQuantity).gt(0)) throw invalidField(`${path}.minQuantity`, 'not_positive');
         if (D(row.discountRate).gt(100)) throw invalidField(`${path}.discountRate`, 'over_100');
-        const key = `${row.packagingId} ${amount(row.minQuantity)}`;
+        const key = `${row.packagingId} ${text4(D(row.minQuantity))}`;
         if (seen.has(key)) throw invalidField(`${path}.minQuantity`, 'repeated');
         seen.add(key);
         rows.push({

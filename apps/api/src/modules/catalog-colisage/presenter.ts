@@ -5,8 +5,8 @@ import type { PackagingRow, ProductRow } from './repository.js';
 
 type Product = z.input<typeof api.product>;
 
-export const amount = (value: { toString(): string }): string => text4(D(value));
-export const amountOrNull = (value: { toString(): string } | null): string | null =>
+export const amount = (value: { toFixed(): string }): string => text4(D(value));
+export const amountOrNull = (value: { toFixed(): string } | null): string | null =>
   value === null ? null : amount(value);
 
 export const presentPackaging = (row: PackagingRow): Product['packagings'][number] => ({

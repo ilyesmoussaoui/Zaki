@@ -14,7 +14,7 @@ type FamilyRow = {
   nameFr: string;
   nameAr: string | null;
   parentId: string | null;
-  minMarginRate: { toString(): string } | null;
+  minMarginRate: { toFixed(): string } | null;
 };
 
 // Units and brands ---------------------------------------------------------------------

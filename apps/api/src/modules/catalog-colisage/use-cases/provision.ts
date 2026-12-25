@@ -14,10 +14,14 @@ const TIERS = [
 ] as const;
 
 /** What every new customer starts with. Safe to repeat: existing rows are left alone. */
-export async function provisionCatalog(tx: TenantTx | PlatformTx, tenantId: string): Promise<void> {
+export async function provisionCatalog(
+  tx: TenantTx | PlatformTx,
+  { tenantId, now }: { readonly tenantId: string; readonly now: Date },
+): Promise<void> {
   await tx.unit.createMany({
     data: UNITS.map(([code, nameFr, nameAr, dimension, allowsDecimals]) => ({
       tenantId,
+      createdAt: now,
       code,
       nameFr,
       nameAr,
@@ -29,6 +33,7 @@ export async function provisionCatalog(tx: TenantTx | PlatformTx, tenantId: stri
   await tx.priceTier.createMany({
     data: TIERS.map(([code, nameFr, nameAr], index) => ({
       tenantId,
+      createdAt: now,
       code,
       nameFr,
       nameAr,

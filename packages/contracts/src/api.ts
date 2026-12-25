@@ -1,5 +1,8 @@
-/** One line per area of the client ERP. Names must be unique across these files. */
+/** What the client ERP may call. One file per area; names must be unique across them. */
 export * from './auth.js';
 export * from './catalog.js';
 export * from './inventory.js';
 export * from './purchasing.js';
+export * from './clients.js';
+export * from './sales.js';
+export * from './treasury.js';

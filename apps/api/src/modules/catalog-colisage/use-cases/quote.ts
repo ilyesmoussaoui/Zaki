@@ -10,8 +10,8 @@ import {
   type PricedLine,
   type PriceSource,
   type PromotionOffer,
-} from '../domain/pricing.js';
-import type { CatalogDeps, ProductStock } from '../ports.js';
+} from '@zaki/fiscal-engine';
+import type { CatalogDeps } from '../ports.js';
 import * as repo from '../repository.js';
 import { invalidField } from '../support.js';
 import { freeUnitsOpen } from './promotions.js';
@@ -23,11 +23,14 @@ export interface LineToPrice {
   readonly unitPriceHt?: string | undefined;
   readonly discountRate?: string | undefined;
 }
-export interface PriceRequest {
+export interface LinesToPrice {
   readonly clientId: string | null;
+  readonly tierId: string | null;
   readonly date: string;
   readonly lines: readonly LineToPrice[];
 }
+/** A request, or another module working in one company. */
+export type Working = Pick<TenantContext, 'tenantId' | 'dossierId' | 'entitlements'>;
 /** Everything sales needs to build a line. Figures are exact, not yet text. */
 export interface ResolvedLine extends PricedLine {
   readonly product: repo.ProductRow;
@@ -49,12 +52,10 @@ export interface ResolvedLine extends PricedLine {
 export async function resolveLines(
   deps: CatalogDeps,
   tx: TenantTx,
-  ctx: TenantContext,
-  request: PriceRequest,
+  ctx: Working,
+  request: LinesToPrice,
 ): Promise<ResolvedLine[]> {
-  const { clientId, date, lines } = request;
-  const terms = clientId === null ? null : await deps.clients.read(tx, ctx, clientId);
-  if (clientId !== null && !terms) throw invalidField('clientId', 'unknown');
+  const { clientId, tierId, date, lines } = request;
   const products = await repo.findProducts(
     tx,
     lines.map((line) => line.productId),
@@ -64,16 +65,16 @@ export async function resolveLines(
   const sourcesOf = await priceSources(tx, {
     clientId,
     date,
-    tierId: terms?.priceTierId ?? null,
+    tierId,
     productIds: [...byId.keys()],
   });
-  const promotions = (
-    await repo.applicablePromotions(tx, { date, clientId, tierId: terms?.priceTierId ?? null })
-  ).filter((p) => p.kind !== 'FREE_UNITS' || freeUnitsOpen(ctx));
+  const promotions = (await repo.applicablePromotions(tx, { date, clientId, tierId })).filter(
+    (p) => p.kind !== 'FREE_UNITS' || freeUnitsOpen(ctx),
+  );
   const offersOf = await promotionOffers(tx, promotions, families);
   const rates = await deps.tva.on(tx, date);
   const given = promotions.flatMap((p) => p.promotionRules.flatMap((r) => r.freeProductId ?? []));
-  const stock = await deps.stock.read(tx, ctx, [...new Set([...byId.keys(), ...given])]);
+  const costs = await deps.stock.costs(tx, ctx, [...new Set([...byId.keys(), ...given])]);
 
   return lines.map((line, index) => {
     const product = byId.get(line.productId);
@@ -100,7 +101,7 @@ export async function resolveLines(
         ...(line.discountRate === undefined ? {} : { discountRate: D(line.discountRate) }),
       },
     });
-    const pmp = stock.get(product.id)?.pmp ?? null;
+    const pmp = costs.get(product.id) ?? null;
     const minMarginRate = minimumMargin(
       product.minMarginRate?.toFixed(4) ?? null,
       product.familyId,
@@ -108,7 +109,7 @@ export async function resolveLines(
     );
     const margin = marginOf({
       lineHt: priced.lineHt,
-      cost: costOf(stock, product.id, baseQuantity, priced.freeUnits),
+      cost: costOf(costs, product.id, baseQuantity, priced.freeUnits),
       minimum: minMarginRate,
     });
     return {
@@ -129,16 +130,16 @@ export async function resolveLines(
 }
 
 function costOf(
-  stock: ReadonlyMap<string, ProductStock>,
+  costs: ReadonlyMap<string, Exact>,
   productId: string,
   baseQuantity: Exact,
   free: PricedLine['freeUnits'],
 ): Exact | null {
-  const own = stock.get(productId)?.pmp ?? null;
+  const own = costs.get(productId) ?? null;
   if (own === null) return null;
   const sold = baseQuantity.mul(own);
   if (!free) return sold;
-  const gift = stock.get(free.productId)?.pmp ?? null;
+  const gift = costs.get(free.productId) ?? null;
   return gift === null ? null : sold.plus(free.baseQuantity.mul(gift));
 }
 
@@ -168,6 +169,7 @@ async function priceSources(
       rows: list.items
         .filter((item) => item.productId === productId)
         .map((item) => ({
+          id: item.id,
           packaging: { id: item.packaging.id, baseQuantity: D(item.packaging.baseQuantity) },
           minQuantity: D(item.minQuantity),
           unitPriceHt: D(item.unitPriceHt),
@@ -230,14 +232,27 @@ async function promotionOffers(
   };
 }
 
+/** The client and the tier it buys at, for requests that name a client only. */
+export async function termsOf(
+  deps: CatalogDeps,
+  tx: TenantTx,
+  ctx: TenantContext,
+  clientId: string | null,
+): Promise<{ clientId: string | null; tierId: string | null }> {
+  if (clientId === null) return { clientId, tierId: null };
+  const terms = await deps.clients.read(tx, ctx, clientId);
+  if (!terms) throw invalidField('clientId', 'unknown');
+  return { clientId, tierId: terms.priceTierId };
+}
+
 export async function quote(
   deps: CatalogDeps,
   input: z.output<typeof api.pricing.quote.body>,
   ctx: TenantContext,
 ): Promise<z.input<typeof api.pricing.quote.response>> {
-  const lines = await deps.db.withTenant(ctx, (tx) =>
+  const lines = await deps.db.withTenant(ctx, async (tx) =>
     resolveLines(deps, tx, ctx, {
-      clientId: input.clientId ?? null,
+      ...(await termsOf(deps, tx, ctx, input.clientId ?? null)),
       date: input.date ?? ctx.fiscalDate,
       lines: input.lines,
     }),

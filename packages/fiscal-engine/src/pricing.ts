@@ -1,19 +1,22 @@
-import type { api } from '@zaki/contracts';
-import type { z } from 'zod';
-import { D, floor, ONE, round2, round4, ZERO, type Exact } from './decimal.js';
+import { D, round4, roundMoney, ZERO, type Decimal } from './decimal.js';
 
-export type PriceRule = z.output<typeof api.priceRule>;
+/**
+ * The price of a line, from what a price list and the promotions say. Pure, so the office and a
+ * van without network give the client the same dinar.
+ */
+export type PriceRule = 'OVERRIDE' | 'CLIENT' | 'TIER' | 'BASE' | 'NONE';
 
 export interface PackagingFacts {
   readonly id: string;
-  readonly baseQuantity: Exact;
+  readonly baseQuantity: Decimal;
 }
 /** One row of a price list: from this quantity on, one unit of this packaging costs that. */
 export interface PriceRow {
+  readonly id: string;
   readonly packaging: PackagingFacts;
-  readonly minQuantity: Exact;
-  readonly unitPriceHt: Exact;
-  readonly discountRate: Exact;
+  readonly minQuantity: Decimal;
+  readonly unitPriceHt: Decimal;
+  readonly discountRate: Decimal;
 }
 /** The rows of one list for one product. */
 export interface PriceSource {
@@ -24,8 +27,9 @@ export interface PriceSource {
 export interface ListPrice {
   readonly rule: PriceRule;
   readonly priceListId: string | null;
-  readonly unitPriceHt: Exact;
-  readonly volumeDiscountRate: Exact;
+  readonly priceListItemId: string | null;
+  readonly unitPriceHt: Decimal;
+  readonly volumeDiscountRate: Decimal;
 }
 
 /**
@@ -38,7 +42,7 @@ export interface ListPrice {
 export function resolvePrice(
   sources: readonly PriceSource[],
   asked: PackagingFacts,
-  quantity: Exact,
+  quantity: Decimal,
 ): ListPrice | null {
   for (const source of sources) {
     const row = bestRow(source.rows, asked, quantity);
@@ -47,6 +51,7 @@ export function resolvePrice(
     return {
       rule: source.rule,
       priceListId: source.priceListId,
+      priceListItemId: row.id,
       unitPriceHt:
         row.packaging.id === asked.id ? row.unitPriceHt : round4(row.unitPriceHt.mul(factor)),
       volumeDiscountRate: row.discountRate,
@@ -58,10 +63,10 @@ export function resolvePrice(
 function bestRow(
   rows: readonly PriceRow[],
   asked: PackagingFacts,
-  quantity: Exact,
+  quantity: Decimal,
 ): PriceRow | null {
   const base = quantity.mul(asked.baseQuantity);
-  const distance = (p: PackagingFacts): readonly [number, Exact] => {
+  const distance = (p: PackagingFacts): readonly [number, Decimal] => {
     if (p.id === asked.id) return [0, ZERO];
     const gap = asked.baseQuantity.minus(p.baseQuantity);
     return gap.gte(0) ? [1, gap] : [2, gap.neg()];
@@ -77,53 +82,55 @@ function bestRow(
 
 // Promotions ---------------------------------------------------------------------------
 
-export type PromotionKind = z.output<typeof api.promotionKind>;
+export type PromotionKind = 'FREE_UNITS' | 'PERCENT_DISCOUNT' | 'AMOUNT_DISCOUNT';
 
 /** A rule already known to apply to this product, client and date. */
 export interface PromotionOffer {
   readonly promotionId: string;
   readonly kind: PromotionKind;
   /** The packaging that is counted. One base unit when the rule names none. */
-  readonly countedBase: Exact;
-  readonly buyQuantity: Exact;
+  readonly countedBase: Decimal;
+  readonly buyQuantity: Decimal;
   readonly isRepeatable: boolean;
-  readonly discountValue: Exact | null;
+  readonly discountValue: Decimal | null;
   readonly free: {
     readonly productId: string;
     readonly packagingId: string;
-    readonly packagingBase: Exact;
-    readonly quantity: Exact;
+    readonly packagingBase: Decimal;
+    readonly quantity: Decimal;
   } | null;
 }
 export interface FreeUnits {
   readonly promotionId: string;
   readonly productId: string;
   readonly packagingId: string;
-  readonly quantity: Exact;
-  readonly baseQuantity: Exact;
+  readonly quantity: Decimal;
+  readonly baseQuantity: Decimal;
 }
 export interface PricedLine {
   readonly rule: PriceRule;
   readonly priceListId: string | null;
-  readonly unitPriceHt: Exact | null;
-  readonly volumeDiscountRate: Exact;
+  readonly priceListItemId: string | null;
+  readonly unitPriceHt: Decimal | null;
+  readonly volumeDiscountRate: Decimal;
   /** Everything together, in percent, as stored on the line. */
-  readonly discountRate: Exact;
+  readonly discountRate: Decimal;
   readonly promotionId: string | null;
-  readonly lineHt: Exact | null;
+  readonly lineHt: Decimal | null;
   readonly freeUnits: FreeUnits | null;
 }
 
+const ONE = D('1');
 const HUNDRED = D('100');
-const keepOf = (rate: Exact) => ONE.minus(rate.div(HUNDRED));
+const keepOf = (rate: Decimal) => ONE.minus(rate.div(HUNDRED));
 
 /** Line net HT: the only place where a line is rounded (fiscal-dz.md, 5.1). */
-export const lineNet = (quantity: Exact, unitPriceHt: Exact, discountRate: Exact): Exact =>
-  round2(quantity.mul(unitPriceHt).mul(keepOf(discountRate)));
+export const lineNet = (quantity: Decimal, unitPriceHt: Decimal, discountRate: Decimal): Decimal =>
+  roundMoney(quantity.mul(unitPriceHt).mul(keepOf(discountRate)));
 
 export interface TypedByUser {
-  readonly unitPriceHt?: Exact | undefined;
-  readonly discountRate?: Exact | undefined;
+  readonly unitPriceHt?: Decimal | undefined;
+  readonly discountRate?: Decimal | undefined;
 }
 
 /**
@@ -132,7 +139,7 @@ export interface TypedByUser {
  */
 export function priceLine(input: {
   readonly asked: PackagingFacts;
-  readonly quantity: Exact;
+  readonly quantity: Decimal;
   readonly sources: readonly PriceSource[];
   readonly offers: readonly PromotionOffer[];
   readonly typed: TypedByUser;
@@ -154,6 +161,7 @@ export function priceLine(input: {
   return {
     rule: typed.unitPriceHt !== undefined ? 'OVERRIDE' : (list?.rule ?? 'NONE'),
     priceListId: typed.unitPriceHt === undefined ? (list?.priceListId ?? null) : null,
+    priceListItemId: typed.unitPriceHt === undefined ? (list?.priceListItemId ?? null) : null,
     unitPriceHt,
     volumeDiscountRate,
     discountRate,
@@ -164,9 +172,9 @@ export function priceLine(input: {
 }
 
 /** How many times the rule's quantity was bought, whole times only. */
-function timesReached(offer: PromotionOffer, asked: PackagingFacts, quantity: Exact): Exact {
+function timesReached(offer: PromotionOffer, asked: PackagingFacts, quantity: Decimal): Decimal {
   const counted = quantity.mul(asked.baseQuantity).div(offer.countedBase);
-  const times = floor(counted.div(offer.buyQuantity));
+  const times = counted.div(offer.buyQuantity).floor();
   return offer.isRepeatable || times.lt(1) ? times : ONE;
 }
 
@@ -174,10 +182,10 @@ function timesReached(offer: PromotionOffer, asked: PackagingFacts, quantity: Ex
 function bestDiscount(
   offers: readonly PromotionOffer[],
   asked: PackagingFacts,
-  quantity: Exact,
-  unitPriceHt: Exact,
-): { promotionId: string; rate: Exact } | null {
-  let best: { promotionId: string; rate: Exact } | null = null;
+  quantity: Decimal,
+  unitPriceHt: Decimal,
+): { promotionId: string; rate: Decimal } | null {
+  let best: { promotionId: string; rate: Decimal } | null = null;
   for (const offer of offers) {
     if (offer.kind === 'FREE_UNITS' || offer.discountValue === null) continue;
     if (timesReached(offer, asked, quantity).lt(1)) continue;
@@ -202,7 +210,7 @@ function bestDiscount(
 function bestFreeUnits(
   offers: readonly PromotionOffer[],
   asked: PackagingFacts,
-  quantity: Exact,
+  quantity: Decimal,
 ): FreeUnits | null {
   let best: FreeUnits | null = null;
   for (const offer of offers) {

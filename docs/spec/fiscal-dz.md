@@ -128,7 +128,7 @@ The hash covers a text, so two programs must produce exactly the same text.
 |---|---|
 | `sales_document` | Type, number, series, dates, seller and buyer legal snapshot, authorisation of BL, lines (SKU, label, quantity, unit, price, discount, TVA code and rate, net), totals by rate, TTC, payment terms, links to source documents, reason for an avoir, tax entries, ruleset code, version and `content_sha256`, user id |
 | `purchase_document` | Same shape, supplier's own number, internal number |
-| `stock_operation` | Header, movements (SKU, lot, quantity, unit cost, PMP after). Both cost fields are `null` when a van device issues the operation |
+| `stock_operation` | Header, movements (product id, because a SKU can be corrected later; lot, quantity, unit cost, value, PMP after). The cost fields are `null` when a van device issues the operation |
 | `treasury_transaction` | Method, amount (cash really moved, stamp duty included), reference, allocations, stamp duty (base, tranches, rate, duty before cap, duty), tax entries, ruleset |
 | `daily_closing` | Section 8 |
 | `payroll_run` | Period, slips with every rubrique, totals, ruleset |

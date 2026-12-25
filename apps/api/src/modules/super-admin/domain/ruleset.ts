@@ -1,59 +1,16 @@
+import {
+  ruleset as engine,
+  rulesetPayload,
+  stampDutyOnCash,
+  toAmount,
+  type RulesetContent,
+  type RulesetHeader,
+} from '@zaki/fiscal-engine';
 import { Decimal } from 'decimal.js';
 import { addDays, type IsoDate } from './calendar.js';
 
-/** One complete set of legal rates for one period. Amounts and rates are decimal strings. */
-export interface RulesetContent {
-  readonly tvaRates: readonly {
-    code: string;
-    rate: string;
-    isExempt: boolean;
-    legalMentionFr: string | null;
-    legalMentionAr: string | null;
-  }[];
-  readonly stampBrackets: readonly {
-    lowerExclusive: string;
-    upperInclusive: string | null;
-    dutyPerTranche: string;
-  }[];
-  readonly irgBrackets: readonly {
-    lowerExclusive: string;
-    upperInclusive: string | null;
-    rate: string;
-  }[];
-  readonly contributionRates: readonly {
-    scheme: string;
-    payer: 'EMPLOYEE' | 'EMPLOYER';
-    rate: string;
-    baseCode: string;
-  }[];
-  readonly paymentModes: readonly {
-    mode: string;
-    isStampable: boolean;
-    requiresReference: boolean;
-  }[];
-  readonly parameters: readonly {
-    key: string;
-    valueNumeric: string | null;
-    valueText: string | null;
-    legalReference: string | null;
-    confidence: 'A' | 'B' | 'C';
-  }[];
-  readonly g50Lines: readonly {
-    internalKey: string;
-    officialCode: string | null;
-    labelFr: string;
-    labelAr: string;
-    position: number;
-  }[];
-}
-
-export interface RulesetHeader {
-  readonly code: string;
-  readonly version: number;
-  readonly legalReference: string;
-  readonly effectiveFrom: IsoDate;
-  readonly effectiveTo: IsoDate | null;
-}
+export { rulesetPayload, type RulesetContent, type RulesetHeader };
+const { parameter, byLowerBound } = engine;
 
 // --- Validation -------------------------------------------------------------------------
 
@@ -104,7 +61,7 @@ function bracketIssues(
     code,
   });
   if (brackets.length === 0) return [{ severity: 'ERROR', path, code: 'missing' }];
-  const sorted = [...brackets].sort((a, b) => new Decimal(a.lowerExclusive).cmp(b.lowerExclusive));
+  const sorted = byLowerBound(brackets);
   return sorted.flatMap((bracket, index) => {
     const lower = new Decimal(bracket.lowerExclusive);
     const expected = index === 0 ? firstLower : (sorted[index - 1]?.upperInclusive ?? null);
@@ -127,10 +84,6 @@ function parameterFits(kind: ParameterKind, numeric: string | null, text: string
   if (kind === 'BOOLEAN') return text === 'true' || text === 'false';
   if (kind === 'FRACTION') return /^\d+\/[1-9]\d*$/.test(text);
   return kind.includes(text);
-}
-
-export function parameter(content: RulesetContent, key: string) {
-  return content.parameters.find((p) => p.key === key);
 }
 
 export function validateRuleset(content: RulesetContent): RulesetIssue[] {
@@ -213,81 +166,10 @@ export function validateRuleset(content: RulesetContent): RulesetIssue[] {
   return issues;
 }
 
-// --- Canonical form ---------------------------------------------------------------------
-
-const amount = (value: string | null) => (value === null ? null : new Decimal(value).toFixed(4));
-const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const byAmount = (a: { lowerExclusive: string }, b: { lowerExclusive: string }) =>
-  new Decimal(a.lowerExclusive).cmp(b.lowerExclusive);
-
-/**
- * The payload whose hash identifies a ruleset (`legal_ruleset.v1`, fiscal-dz.md section 2.2,
- * rule 5). The end date, titles and status are left out on purpose, so closing a period keeps
- * the hash. Rows are sorted by natural key, so their storage order cannot change it.
- */
-export function rulesetPayload(header: RulesetHeader, content: RulesetContent) {
-  return {
-    schema: 'legal_ruleset.v1',
-    code: header.code,
-    version: String(header.version),
-    effective_from: header.effectiveFrom,
-    legal_reference: header.legalReference,
-    tva_rates: [...content.tvaRates]
-      .sort((a, b) => byText(a.code, b.code))
-      .map((r) => ({
-        code: r.code,
-        rate: amount(r.rate),
-        is_exempt: r.isExempt,
-        legal_mention_fr: r.legalMentionFr,
-        legal_mention_ar: r.legalMentionAr,
-      })),
-    stamp_brackets: [...content.stampBrackets].sort(byAmount).map((b) => ({
-      lower_exclusive: amount(b.lowerExclusive),
-      upper_inclusive: amount(b.upperInclusive),
-      duty_per_tranche: amount(b.dutyPerTranche),
-    })),
-    irg_brackets: [...content.irgBrackets].sort(byAmount).map((b) => ({
-      lower_exclusive: amount(b.lowerExclusive),
-      upper_inclusive: amount(b.upperInclusive),
-      rate: amount(b.rate),
-    })),
-    contribution_rates: [...content.contributionRates]
-      .sort((a, b) => byText(a.scheme, b.scheme) || byText(a.payer, b.payer))
-      .map((r) => ({
-        scheme: r.scheme,
-        payer: r.payer,
-        rate: amount(r.rate),
-        base_code: r.baseCode,
-      })),
-    payment_modes: [...content.paymentModes]
-      .sort((a, b) => byText(a.mode, b.mode))
-      .map((m) => ({
-        mode: m.mode,
-        is_stampable: m.isStampable,
-        requires_reference: m.requiresReference,
-      })),
-    parameters: [...content.parameters]
-      .sort((a, b) => byText(a.key, b.key))
-      .map((p) => ({
-        key: p.key,
-        value_numeric: amount(p.valueNumeric),
-        value_text: p.valueText,
-        legal_reference: p.legalReference,
-        confidence: p.confidence,
-      })),
-    g50_lines: [...content.g50Lines]
-      .sort((a, b) => byText(a.internalKey, b.internalKey))
-      .map((l) => ({
-        internal_key: l.internalKey,
-        official_code: l.officialCode,
-        label_fr: l.labelFr,
-        label_ar: l.labelAr,
-        position: String(l.position),
-      })),
-  };
-}
-
 // --- Comparison -------------------------------------------------------------------------
+
+const amount = (value: string | null) => (value === null ? null : toAmount(value));
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export interface RulesetChange {
   readonly path: string;
@@ -389,45 +271,9 @@ export function planPublication(
 
 // --- Effect on sample receipts ----------------------------------------------------------
 
-/** Stamp duty on one cash receipt (fiscal-dz.md, section 6.2). */
-export function stampDuty(content: RulesetContent, received: string): string {
-  const number = (key: string) => {
-    const value = parameter(content, key)?.valueNumeric;
-    return value == null ? null : new Decimal(value);
-  };
-  const exempt = number('stamp_exempt_up_to');
-  const size = number('stamp_tranche_size');
-  const minimum = number('stamp_minimum');
-  if (!exempt || !size || !minimum)
-    throw new Error('Validate the ruleset before computing with it');
-
-  const cash = new Decimal(received);
-  if (cash.lte(exempt)) return '0.0000';
-  const tranches = (value: Decimal) => value.div(size).ceil();
-  const brackets = [...content.stampBrackets].sort(byAmount);
-  const reached = (upper: string | null) => upper === null || cash.lte(upper);
-
-  let duty: Decimal;
-  if (parameter(content, 'stamp_method')?.valueText === 'MARGINAL') {
-    duty = new Decimal(0);
-    let counted = new Decimal(0);
-    for (const bracket of brackets) {
-      const upTo = tranches(
-        reached(bracket.upperInclusive) ? cash : new Decimal(bracket.upperInclusive ?? 0),
-      );
-      duty = duty.plus(upTo.minus(counted).times(bracket.dutyPerTranche));
-      counted = upTo;
-      if (reached(bracket.upperInclusive)) break;
-    }
-  } else {
-    const bracket = brackets.find((b) => reached(b.upperInclusive));
-    if (!bracket) throw new Error('Validate the ruleset before computing with it');
-    duty = tranches(cash).times(bracket.dutyPerTranche);
-  }
-  duty = Decimal.max(duty, minimum);
-  const maximum = number('stamp_maximum');
-  return (maximum ? Decimal.min(duty, maximum) : duty).toFixed(4);
-}
+/** Stamp duty on one cash receipt, as the ruleset under review would compute it. */
+export const stampDuty = (content: RulesetContent, received: string): string =>
+  toAmount(stampDutyOnCash(content, received).duty);
 
 /** Receipts on each side of every bound, plus everyday amounts. */
 export const SAMPLE_RECEIPTS = [

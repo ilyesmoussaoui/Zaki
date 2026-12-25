@@ -28,7 +28,7 @@ type CreateInput = z.output<typeof api.promotions.create.body>;
 type RuleInput = CreateInput['rules'][number];
 type Kind = CreateInput['kind'];
 
-export const freeUnitsOpen = (ctx: TenantContext): boolean =>
+export const freeUnitsOpen = (ctx: Pick<TenantContext, 'entitlements'>): boolean =>
   isOpen({ flag: 'enable_promo_free_units' }, ctx.entitlements);
 
 const present = (row: repo.PromotionRow): Promotion => ({
