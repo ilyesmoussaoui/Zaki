@@ -75,6 +75,7 @@ export const printCustomField = z.object({
 export const customFields = z.array(printCustomField).default([]);
 
 export const printLot = z.object({ code: z.string(), expiryDate: optionalDate });
+export type PrintLot = z.infer<typeof printLot>;
 
 /** Transport details required by decree 05-468 arts. 12 to 15. */
 export const printTransport = z.object({
