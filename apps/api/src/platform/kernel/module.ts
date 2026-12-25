@@ -1,13 +1,15 @@
 import type { Endpoint } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { TenantTx } from '../database/index.js';
-import type { PlatformContext, PublicContext, TenantContext } from './context.js';
+import type { DeviceContext, PlatformContext, PublicContext, TenantContext } from './context.js';
 
 type ContextOf<E extends Endpoint> = E['access'] extends { audience: 'tenant' }
   ? TenantContext
   : E['access'] extends { audience: 'platform' }
     ? PlatformContext
-    : PublicContext;
+    : E['access'] extends { audience: 'device' }
+      ? DeviceContext
+      : PublicContext;
 
 export interface Input<E extends Endpoint> {
   readonly params: z.output<E['params']>;
