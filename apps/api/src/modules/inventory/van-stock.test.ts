@@ -3,6 +3,8 @@ import { stockOperationPayload, type StockOperationRecord } from '@zaki/fiscal-e
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stockOperationSerializer } from './use-cases/chain-serializer.js';
+import { stockSlipPrint } from '@zaki/print';
+import { stockTransferPrint } from './index.js';
 import { createWorld, ok, type World } from './testing/world.js';
 import { goods, salesDocument, warehouse } from './testing/fixtures.js';
 
@@ -60,7 +62,7 @@ async function tour() {
     tour_date: '2026-06-15',
   });
   const { chainId } = await c.read((tx) => w.audit.openDeviceChain(tx, c.context(), node));
-  const load = async (confirmed: string) => {
+  const load = async (confirmed: string): Promise<string> => {
     const transferId = await c.validate((tx, v) =>
       w.vanStock.openTransfer(tx, v, {
         kind: 'VAN_LOADING',
@@ -78,6 +80,7 @@ async function tour() {
         missing: 'SEND_BACK',
       }),
     );
+    return transferId;
   };
   /** What the phone wrote, chained on its own chain, then sent. */
   const sell = async (quantity: string) => {
@@ -179,6 +182,20 @@ describe('the stock of a van', () => {
     // Two bottles are left on board: seven more than the ledger knew.
     expect((await t.empty('2')).difference).toBe('350.0000');
     expect(await t.level()).toMatchObject({ depot: '122.0000', van: '0' });
+  });
+
+  it('gives the loading slip everything it prints', async () => {
+    const t = await tour();
+    const id = await t.load('120');
+    const slip = await t.c.read((tx) => stockTransferPrint(tx, t.c.context(), id));
+    const company = { legalName: 'SARL Essai', address: 'Alger' };
+    expect(stockSlipPrint.parse({ ...slip, company })).toMatchObject({
+      slipType: 'LOADING',
+      to: { name: 'Fourgon' },
+      transport: { driverName: 'Karim', vehiclePlate: '01234-126-16' },
+      lines: [{ packagingLabel: 'Carton', packagingQuantity: '5.0000', baseQuantity: '120.0000' }],
+      proof: { sequenceNo: '2' },
+    });
   });
 
   it('refuses to load what the depot does not have', async () => {

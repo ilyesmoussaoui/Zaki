@@ -32,7 +32,7 @@ import {
 } from '../../../testing/index.js';
 import { createAuditIsca } from '../../audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from '../../catalog-colisage/index.js';
-import { fiscalDz } from '../../fiscal-dz/index.js';
+import { fiscalDz, type FiscalDz } from '../../fiscal-dz/index.js';
 import { createInventory, provisionInventory, type InventoryDeps } from '../index.js';
 
 export interface Answer<T> {
@@ -63,6 +63,7 @@ const NO_OPTIONS: Record<FlagKey, boolean> = Object.fromEntries(
 export async function createWorld(
   more: (parts: {
     readonly deps: InventoryDeps;
+    readonly fiscal: FiscalDz;
     readonly inventory: ReturnType<typeof createInventory>['inventory'];
     readonly catalog: ReturnType<typeof createCatalog>['catalog'];
   }) => readonly ApiModule[] = () => [],
@@ -127,6 +128,7 @@ export async function createWorld(
       stock.module,
       ...more({
         deps,
+        fiscal: fiscalDz,
         inventory: stock.inventory,
         catalog: products.catalog,
       }),

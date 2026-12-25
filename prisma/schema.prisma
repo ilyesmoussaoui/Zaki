@@ -3614,6 +3614,8 @@ model PurchaseDocument {
   supplierNumber        String?              @map("supplier_number") @db.VarChar(80)
   supplierDate          DateTime?            @map("supplier_date") @db.Date
   correctsId            String?              @map("corrects_id") @db.Uuid
+  /// AVOIR_FOURNISSEUR: goods went back. False for a price reduction
+  returnsGoods          Boolean              @default(false) @map("returns_goods")
   issueDate             DateTime             @map("issue_date") @db.Date
   dueDate               DateTime?            @map("due_date") @db.Date
   expectedOn            DateTime?            @map("expected_on") @db.Date

@@ -66,7 +66,8 @@ const supplierInput = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z0-9][A-Z0-9._-]{0,29}$/),
+    .regex(/^[A-Z0-9][A-Z0-9._-]{0,29}$/)
+    .optional(),
   kind: supplierKind,
   legalName: z.string().trim().min(2).max(240),
   legalNameAr: text(240),
@@ -102,10 +103,6 @@ const supplierInput = z.object({
   phone: text(60),
   email: z.email().max(254).nullable().optional(),
   notes: text(2000),
-  currencyCode: z
-    .string()
-    .regex(/^[A-Z]{3}$/)
-    .optional(),
   paymentTermDays: z.int().min(0).max(365).optional(),
   leadTimeDays: z.int().min(0).max(365).nullable().optional(),
   isBlocked: z.boolean().optional(),
@@ -153,7 +150,7 @@ export const suppliers = {
     path: '/api/v1/suppliers/:id',
     access: manageSuppliers,
     params: idParams,
-    body: supplierInput.partial().extend({ isArchived: z.boolean().optional(), version }),
+    body: supplierInput.partial().extend({ isArchived: z.literal(true).optional(), version }),
     response: supplier,
   }),
   /** Every line of the supplier's account, oldest first, with the running balance. */
@@ -240,6 +237,7 @@ const summaryShape = {
   number: z.string().nullable(),
   supplierNumber: z.string().nullable(),
   supplierDate: fiscalDate.nullable(),
+  /** Day we record it: today while a draft, then the day of validation. */
   issueDate: fiscalDate,
   dueDate: fiscalDate.nullable(),
   expectedOn: fiscalDate.nullable(),
@@ -315,7 +313,10 @@ export const purchaseDocument = z.object({
       direction: z.enum(['SOURCE', 'TARGET']),
     }),
   ),
-  /** Things worth telling the user, as codes: `supplier_identity_incomplete`, `price_changed`. */
+  /**
+   * On a draft, as codes: `supplier_identity_incomplete` (missing), `price_changed` (lineNo,
+   * lastPriceHt), `more_than_ordered` (lineNo, remaining), `cash_over_limit` (limit).
+   */
   warnings: z.array(
     z.object({ code: z.string(), params: z.record(z.string(), z.string()).optional() }),
   ),
@@ -331,7 +332,7 @@ const purchaseInput = z.object({
   warehouseId: uuid.nullable().optional(),
   supplierNumber: text(80),
   supplierDate: fiscalDate.nullable().optional(),
-  issueDate: fiscalDate.optional(),
+  /** An invoice left without one takes the supplier's payment term. */
   dueDate: fiscalDate.nullable().optional(),
   expectedOn: fiscalDate.nullable().optional(),
   paymentMode: purchasePaymentMode.nullable().optional(),

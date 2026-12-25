@@ -44,7 +44,11 @@ export interface FiscalDz {
   ): Promise<LegalNumber>;
 
   /** One entry per document, rate and tax point. Chooses `declared_period` and `is_late`. */
-  recordTax(tx: TenantTx, v: ValidationScope, entries: readonly NewTaxEntry[]): Promise<void>;
+  recordTax(
+    tx: TenantTx,
+    v: ValidationScope,
+    entries: readonly NewTaxEntry[],
+  ): Promise<readonly RecordedTax[]>;
   /**
    * Gives back TVA deducted on a supplier invoice that was then paid in cash above the limit
    * (fiscal-dz.md, section 5.5). `avoirIds` are the validated avoirs of that invoice, whose
@@ -89,6 +93,15 @@ export interface LegalNumber {
   readonly numberValue: bigint;
   /** As printed: `FAC-2027-000001`. */
   readonly number: string;
+}
+
+/** What was decided for one entry, in the order they were given. */
+export interface RecordedTax {
+  readonly sourceLineKey: string;
+  readonly isDeductible: boolean;
+  readonly nonDeductibleReason: $Enums.NonDeductibleReason | null;
+  /** The part that counts on the return, after the yearly prorata. Zero when refused. */
+  readonly deductibleAmount: string;
 }
 
 export interface NewTaxEntry {
