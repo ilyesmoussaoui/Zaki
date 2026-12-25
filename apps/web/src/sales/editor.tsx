@@ -26,6 +26,7 @@ import { call, useApi } from '../api.js';
 import { compare } from '../decimal.js';
 import { ClientPicker, GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
+import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ApprovalDialog, approvableBy } from '../shared/approval.js';
 import { ChoiceDialog } from '../shared/choice-dialog.js';
@@ -217,28 +218,21 @@ export function DraftEditor({
     enabled: !credit,
   });
 
+  const unitAfter = useNextUnit();
   const nextUnit = (line: DraftLine) => {
     const { productId } = line;
     if (productId === null || line.isFreeGoods) return;
-    void cache
-      .fetchQuery({
-        queryKey: keyOf(api.products.get, { params: { id: productId } }),
-        queryFn: () => call(api.products.get, { params: { id: productId } }),
-        staleTime: 60_000,
-      })
-      .then(({ packagings }) => {
-        const at = packagings.findIndex(({ id }) => id === line.packagingId);
-        const pack = packagings[(at + 1) % packagings.length];
-        if (!pack || pack.id === line.packagingId) return;
-        store.update(line.key, {
-          packagingId: pack.id,
-          packagingLabel: name(pack.nameFr, pack.nameAr),
-          unitFactor: pack.baseQuantity,
-          // The typed price was for the other unit.
-          unitPriceHt: undefined,
-        });
-        bonus(line.key);
+    void unitAfter(productId, line.packagingId).then((pack) => {
+      if (!pack) return;
+      store.update(line.key, {
+        packagingId: pack.id,
+        packagingLabel: name(pack.nameFr, pack.nameAr),
+        unitFactor: pack.baseQuantity,
+        // The typed price was for the other unit.
+        unitPriceHt: undefined,
       });
+      bonus(line.key);
+    });
   };
 
   const rows: LineRow[] = lines.map((line) => ({
