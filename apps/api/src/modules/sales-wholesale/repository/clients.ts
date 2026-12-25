@@ -6,7 +6,7 @@ import { matching } from '../../partners/index.js';
 import { exposureView, NO_BALANCE, type Balance, type CreditTerms } from '../domain/credit.js';
 import { identityWarnings } from '../domain/identity.js';
 import { D, text4 } from '../domain/money.js';
-import { verificationState, type Check } from '../domain/verification.js';
+import { oneYearBefore, verificationState, type Check } from '../domain/verification.js';
 
 export type ClientView = z.input<typeof api.client>;
 export type ClientSummaryView = z.input<typeof api.clientSummary>;
@@ -75,15 +75,33 @@ function toSummary(row: Row, checks: readonly Check[], now: Date): ClientSummary
   };
 }
 
-/** A page of clients by name. The cursor holds the last name and id. */
 export interface ClientFilter {
   readonly q?: string | undefined;
   readonly state?: 'ACTIVE' | 'BLOCKED' | 'ARCHIVED' | undefined;
   readonly wilayaCode?: string | undefined;
+  readonly verification?: 'DUE' | undefined;
   readonly after?: readonly [name: string, id: string] | undefined;
   readonly limit: number;
 }
 
+/** Clients whose RC and NIF both have a good, recent check. The rule is `verificationState`. */
+async function verifiedClients(tx: TenantTx, s: Scope): Promise<string[]> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM partners p
+     WHERE p.tenant_id = ${s.tenantId}::uuid AND p.is_customer AND p.archived_at IS NULL
+       AND (SELECT count(*) FROM (
+             SELECT DISTINCT ON (c.kind) c.status, c.checked_at
+               FROM partner_verifications c
+              WHERE c.tenant_id = p.tenant_id AND c.partner_id = p.id AND c.status <> 'PENDING'
+                AND ((c.kind = 'RC' AND c.checked_value = p.rc)
+                  OR (c.kind = 'NIF' AND c.checked_value = p.nif))
+              ORDER BY c.kind, c.checked_at DESC
+           ) latest
+            WHERE latest.status = 'VERIFIED' AND latest.checked_at >= ${oneYearBefore(s.now)}) = 2`;
+  return rows.map((row) => row.id);
+}
+
+/** A page of clients by name. The cursor holds the last name and id. */
 export async function listClients(tx: TenantTx, s: Scope, filter: ClientFilter) {
   const rows = await tx.partner.findMany({
     where: {
@@ -95,6 +113,7 @@ export async function listClients(tx: TenantTx, s: Scope, filter: ClientFilter) 
         },
       },
       archivedAt: filter.state === 'ARCHIVED' ? { not: null } : null,
+      ...(filter.verification && { id: { notIn: await verifiedClients(tx, s) } }),
       ...(filter.wilayaCode && { wilaya: { code: filter.wilayaCode } }),
       AND: [
         filter.q ? matching(filter.q) : {},
