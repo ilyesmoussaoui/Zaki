@@ -55,6 +55,9 @@ export interface Inventory {
     request: { readonly warehouseId: string; readonly productIds: readonly string[] },
   ): Promise<Map<string, string>>;
 
+  /** Where goods of a document go when nobody chose: the default warehouse of the company. */
+  defaultWarehouse(tx: TenantTx, ctx: DossierContext): Promise<string>;
+
   /** For a validated BC. Issuing a line that has a reservation consumes it. */
   reserve(tx: TenantTx, v: ValidationScope, lines: readonly SaleLine[]): Promise<void>;
   release(tx: TenantTx, v: ValidationScope, salesLineIds: readonly string[]): Promise<void>;

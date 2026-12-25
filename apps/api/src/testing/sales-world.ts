@@ -19,7 +19,8 @@ import { buildServer } from '../platform/http/index.js';
 import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
 import { dossierContext, giveHomeNode, publishLegalRulesets } from './legal.js';
-import { createAuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
+import { CHAIN_SERIALIZERS } from '../erp.js';
+import { createAuditIsca } from '../modules/audit-isca/index.js';
 import {
   createCatalog,
   provisionCatalog,
@@ -35,7 +36,6 @@ import {
   createSales,
   createSalesSettlement,
   sales,
-  salesDocumentSerializer,
   type SalesDeps,
 } from '../modules/sales-wholesale/index.js';
 
@@ -75,12 +75,11 @@ export async function createWorld() {
   const { db } = t;
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
-  const serializers: ChainSerializer[] = [salesDocumentSerializer];
   const proof = createAuditIsca({
     db,
     own: { kind: 'CLOUD' },
     sealKey: generateKeyPairSync('ed25519').privateKey,
-    serializers,
+    serializers: CHAIN_SERIALIZERS,
     rulesetDefects,
     tenants: async () => [],
     clock: () => clock.now,
@@ -103,7 +102,6 @@ export async function createWorld() {
     sales,
     purchases: { avoirsOf: async () => [], references: async () => new Map() },
   });
-  serializers.push(...stock.serializers, ...treasury.serializers);
 
   const people = new Map<string, TenantIdentity>();
   const rights = new Map<string, Rights>();

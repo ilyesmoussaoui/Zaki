@@ -20,9 +20,8 @@ import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ClientFile } from './file.js';
 import { useT } from './messages.js';
+import { DIRECTORY } from './draft.js';
 import { ClientChips } from './status.js';
-
-export const DIRECTORY = '/clients/directory';
 
 export function Directory() {
   const [, params] = useRoute(`${DIRECTORY}/:id`);

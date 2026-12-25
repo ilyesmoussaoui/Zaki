@@ -1,0 +1,171 @@
+import { createPdfRenderer } from '@zaki/print/node';
+import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
+import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
+import { companyPrintSource, createCompany } from './modules/company/index.js';
+import { createCustomFields } from './modules/custom-fields/index.js';
+import {
+  consumeQuota,
+  recordQuota,
+  type PreflightCheck,
+  type QuotaRequest,
+} from './modules/entitlements/index.js';
+import {
+  createFiscalDz,
+  fiscalDz,
+  g50Serializer,
+  type DeclarationProbe,
+} from './modules/fiscal-dz/index.js';
+import {
+  createInventory,
+  multiWarehousePreflight,
+  provisionInventory,
+  stockOperationSerializer,
+  stockTransferPrint,
+} from './modules/inventory/index.js';
+import { createPartners, customerBalanceOn, supplierBalanceOn } from './modules/partners/index.js';
+import {
+  createPayrollHr,
+  payrollPreflight,
+  payrollRunSerializer,
+} from './modules/payroll-hr/index.js';
+import {
+  createPurchasing,
+  purchaseDocumentPrint,
+  purchaseDocumentSerializer,
+  purchaseReader,
+  supplierSettlements,
+} from './modules/purchasing/index.js';
+import {
+  checkPortfolioPreflight,
+  closingSerializer,
+  createTreasury,
+  transactionSerializer,
+} from './modules/treasury/index.js';
+import {
+  clientDirectory,
+  clientTerms,
+  createSales,
+  createSalesSettlement,
+  sales,
+  salesDocumentSerializer,
+  salesPrintSources,
+  uninvoicedDeliveries,
+} from './modules/sales-wholesale/index.js';
+import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
+import type { ProvisionCompany } from './modules/super-admin/index.js';
+import type { Database } from './platform/database/index.js';
+import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
+import type { Files } from './platform/storage/index.js';
+
+/** How the verifier rebuilds each kind of record from its rows. One per table that is hashed. */
+export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
+  salesDocumentSerializer,
+  stockOperationSerializer,
+  purchaseDocumentSerializer,
+  transactionSerializer,
+  closingSerializer,
+  g50Serializer,
+  payrollRunSerializer,
+  periodLockSerializer,
+];
+
+/** What has to be finished before a module or an option may be switched off. */
+export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
+  multiWarehousePreflight,
+  payrollPreflight,
+  checkPortfolioPreflight,
+];
+
+/** What a new company starts with. */
+export const provisionCompany: ProvisionCompany = async (tx, company) => {
+  await provisionCatalog(tx, company);
+  await provisionInventory(tx, company);
+};
+
+/** The business modules, the same in the cloud and on a customer's server. */
+export function createErp(parts: {
+  readonly db: Database;
+  readonly files: Files;
+  readonly snapshots: SnapshotProvider;
+  readonly auditIsca: AuditIscaModule;
+  /** The PDF service, or null when documents print from the browser. */
+  readonly rendererUrl: string | null;
+}): ApiModule[] {
+  const { db, files, snapshots, auditIsca, rendererUrl } = parts;
+  const audit = auditIsca.calls;
+  const partners = createPartners({
+    CUSTOMER: createSalesSettlement(fiscalDz),
+    SUPPLIER: supplierSettlements,
+  });
+  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const catalog = createCatalog({
+    db,
+    stock: stock.stock,
+    clients: clientTerms,
+    tva: tvaRatesFrom(fiscalDz),
+  });
+  const purchasing = createPurchasing({
+    db,
+    audit,
+    partners,
+    fiscal: fiscalDz,
+    inventory: stock.inventory,
+  });
+  const treasury = createTreasury({
+    db,
+    partners,
+    fiscalDz,
+    auditIsca: audit,
+    sales,
+    purchases: purchaseReader,
+  });
+  const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
+    snapshot: ctx.entitlements,
+    key: 'max_monthly_invoices',
+    fiscalDate,
+  });
+  const selling = createSales({
+    db,
+    partners,
+    catalog: catalog.catalog,
+    inventory: stock.inventory,
+    fiscal: fiscalDz,
+    audit,
+    quota: {
+      take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+      record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+    },
+    settlement: treasury.calls,
+  });
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [auditIsca.declarationCheck, uninvoicedDeliveries];
+  return [
+    createCompany({ db, files }),
+    auditIsca.module,
+    createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
+    catalog.module,
+    stock.module,
+    purchasing.module,
+    selling,
+    treasury.module,
+    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    createScfAccounting({
+      db,
+      snapshots,
+      auditIsca: audit,
+      partners,
+      subLedgers: { customers: customerBalanceOn, suppliers: supplierBalanceOn },
+    }),
+    createCustomFields({
+      db,
+      company: companyPrintSource(files),
+      sources: {
+        stockTransfer: stockTransferPrint,
+        purchaseDocument: purchaseDocumentPrint,
+        ...treasury.prints,
+        ...salesPrintSources({ partners }),
+      },
+      renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
+    }),
+  ];
+}

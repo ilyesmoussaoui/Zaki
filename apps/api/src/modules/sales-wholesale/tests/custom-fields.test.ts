@@ -1,6 +1,5 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { customFieldsToPrint } from '../../custom-fields/values.js';
 import { createWorld, ok, type World } from '../../../testing/sales-world.js';
 
 let w: World;
@@ -45,11 +44,12 @@ it('carries customer-defined fields from draft to invoice, and freezes what is p
       body: { version: client.version, customFields: { [zone.key]: 'Ouest' } },
     }),
   );
-  const printed = await c.read(async (tx) => {
-    const row = await tx.salesDocument.findFirstOrThrow({ where: { id: validated.id } });
-    return customFieldsToPrint(tx, c.context(), row.customFields, 'fr');
+  const row = await c.read((tx) =>
+    tx.salesDocument.findFirstOrThrow({ where: { id: validated.id } }),
+  );
+  expect(row.customFields).toMatchObject({
+    _printed: { client: [{ fr: 'Est' }], document: [{ fr: 'Oran Est' }] },
   });
-  expect(printed.document.map((field) => field.value)).toEqual(['Est', 'Oran Est']);
 });
 
 it('refuses the fields when the feature is closed', async () => {

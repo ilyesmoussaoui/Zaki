@@ -1,0 +1,60 @@
+@import '@zaki/ui/styles.css';
+@source './**/*.tsx';
+
+/* A thumb on the road needs bigger type than a desk. Sizes are those of the approved screens. */
+@theme inline reference {
+  --text-van: 15px;
+  --text-van-lg: 17px;
+  --text-van-count: 20px;
+  --text-van-title: 25px;
+  --text-van-total: 32px;
+}
+
+@layer base {
+  body {
+    font-size: 15px;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    appearance: none;
+  }
+}
+
+@utility van-screen {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  max-inline-size: 560px;
+  margin-inline: auto;
+  background: var(--sheet);
+}
+
+/* Slides up from the edge the thumb is on. */
+@utility van-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  inline-size: 100%;
+  max-inline-size: 560px;
+  max-block-size: 92dvh;
+  border: 0;
+  padding: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .van-sheet[open] {
+    animation: van-rise 160ms ease-out;
+  }
+  @keyframes van-rise {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+}
