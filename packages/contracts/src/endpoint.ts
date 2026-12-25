@@ -5,6 +5,10 @@ import type { PermissionKey } from './permissions.js';
 export const platformRole = z.enum(['OWNER', 'ADMIN', 'SUPPORT', 'BILLING', 'READ_ONLY']);
 export type PlatformRole = z.infer<typeof platformRole>;
 
+/** Machines with their own key: a van's phone, or a customer's own server. */
+export const deviceKind = z.enum(['VAN_DEVICE', 'LOCAL_SERVER']);
+export type DeviceKind = z.infer<typeof deviceKind>;
+
 /** Who may call. `public` routes run before a session exists. */
 export type Access =
   | { readonly audience: 'public' }
@@ -25,6 +29,21 @@ export type Access =
       readonly audience: 'platform';
       /** Omit to allow every platform role. */
       readonly roles?: readonly PlatformRole[];
+    }
+  /** A request signed with a device's key: packages/sync-protocol, `request.ts`. No cookie. */
+  | {
+      readonly audience: 'device';
+      readonly kinds: readonly [DeviceKind, ...DeviceKind[]];
+      /**
+       * Leave it out where a device hands over legal records: what was recorded while the
+       * module was on is accepted after it is switched off.
+       */
+      readonly gate?: Gate;
+      readonly allowedUntil?: 'READ_ONLY' | 'ARCHIVED';
+      /** Still allowed after a broken record stopped the device's stream. */
+      readonly allowQuarantined?: true;
+      /** Largest body, in bytes. Default 2 MB. */
+      readonly maxBodyBytes?: number;
     };
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -51,6 +70,10 @@ export interface Endpoint<
   readonly status: 200 | 201 | 202 | 204;
   /** The server stores the first answer and repeats it. Required for legal documents. */
   readonly idempotent: boolean;
+  /** Largest file in bytes. The body is then the raw content of one file, not JSON. */
+  readonly upload?: number;
+  /** The response is a file: see `fileAnswer` in files.ts. */
+  readonly download?: true;
 }
 
 /** One declaration, used by the server to register the route and by the client to call it. */
@@ -71,6 +94,8 @@ export function endpoint<
   response: R;
   status?: 200 | 201 | 202 | 204;
   idempotent?: boolean;
+  upload?: number;
+  download?: true;
 }): Endpoint<P, Q, B, R, A> {
   return {
     status: 200,

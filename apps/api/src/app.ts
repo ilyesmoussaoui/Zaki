@@ -6,6 +6,8 @@ import {
 } from './modules/entitlements/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
 import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
+import { createCompany } from './modules/company/index.js';
+import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
   ApiModule,
   SessionReader,
@@ -19,6 +21,7 @@ export interface App {
   readonly sessions: SessionReader;
   readonly snapshots: SnapshotProvider;
   readonly auth: Auth;
+  readonly files: Files;
 }
 
 /** The one place where modules meet. Nothing connects before `start`. */
@@ -53,10 +56,29 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     entitlements: entitlements.cloud,
     auth,
   });
+  const storage = createFiles({
+    db,
+    store: diskStore(config.storagePath),
+    takeSpace: async (tx, ctx, amount) =>
+      void (await consumeQuota(tx, {
+        snapshot: ctx.entitlements,
+        key: 'storage_mb',
+        fiscalDate: ctx.fiscalDate,
+        amount,
+      })),
+  });
+  const { files } = storage;
   return {
-    modules: [entitlements.module, auth.module, superAdmin],
+    modules: [
+      entitlements.module,
+      auth.module,
+      superAdmin,
+      storage.module,
+      createCompany({ db, files }),
+    ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,
     auth,
+    files,
   };
 }
