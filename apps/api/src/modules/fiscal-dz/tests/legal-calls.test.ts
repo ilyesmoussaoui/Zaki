@@ -145,6 +145,17 @@ describe('legal numbers', () => {
     await expect(count(c)).rejects.toMatchObject({ code: 'fiscal.series_closed' });
   });
 
+  it('go on in a series of its own when another server takes over during the year', async () => {
+    const c = await company();
+    expect(await count(c)).toBe('INV-2027-000001');
+    await inCompany(c, (tx, v) => fiscalDz.closeSeries(tx, v, c.nodeId, 'RESTORED'));
+    await t.sql(`UPDATE sync_nodes SET status = 'RETIRED', code = 'OLD' WHERE id = $1`, [c.nodeId]);
+    const moved = { ...c, nodeId: await giveHomeNode(t, c) };
+    expect(await count(moved)).toBe('INV-HOME-2027-000001');
+    expect(await count(moved)).toBe('INV-HOME-2027-000002');
+    expect(await count(moved, '2028-01-02')).toBe('INV-2028-000001');
+  });
+
   it('of a van follow each other in its own series', async () => {
     const c = await company();
     const series = {

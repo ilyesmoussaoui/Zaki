@@ -4745,6 +4745,7 @@ model IscaChainEntry {
   @@unique([tenantId, chainId, sequenceNo])
   @@unique([tenantId, recordType, recordId])
   @@index([tenantId, dossierId, chainId])
+  @@index([tenantId, dossierId, occurredAt])
   @@map("isca_chain_entries")
 }
 
@@ -4829,6 +4830,10 @@ model ChainVerification {
   result                VerificationResult
   firstBrokenSequenceNo BigInt?            @map("first_broken_sequence_no")
   findings              Json               @default("[]") @db.JsonB
+  /// All of them; `findings` keeps the first 200
+  findingsCount         Int                @default(0) @map("findings_count")
+  /// Record types whose rows were compared field by field
+  comparedTypes         String[]           @default([]) @map("compared_types")
   runById               String?            @map("run_by_id") @db.Uuid
   createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 

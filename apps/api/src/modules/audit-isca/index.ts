@@ -1,27 +1,65 @@
-import type { Database } from '../../platform/database/index.js';
+import { api } from '@zaki/contracts';
+import { route, type ApiModule } from '../../platform/kernel/index.js';
 import { chainCalls } from './chain.js';
 import type { AuditIsca } from './contract.js';
-import type { OwnNode } from './ports.js';
+import { chainEvents, eventRecorder, takeOver } from './events.js';
+import * as integrity from './integrity.js';
+import type { Deps } from './ports.js';
+import { seal } from './seals.js';
 
 export type * from './contract.js';
-export type { OwnNode } from './ports.js';
+export type { Deps, OwnNode } from './ports.js';
 
 export interface AuditIscaModule {
+  readonly module: ApiModule;
   readonly calls: AuditIsca;
   /** The latest legal record of a customer. A local server checks its own clock with it. */
   lastRecordedAt(tenantId: string): Promise<Date | null>;
 }
 
-export function createAuditIsca(deps: {
-  readonly db: Database;
-  readonly own: OwnNode;
-}): AuditIscaModule {
+export function createAuditIsca(given: Deps): AuditIscaModule {
+  const deps: Deps = { ...given, serializers: [chainEvents, ...given.serializers] };
+  const chain = chainCalls(deps.own);
   return {
-    calls: chainCalls(deps.own),
+    calls: { ...chain, recordEvent: eventRecorder(chain.append), takeOver: takeOver(chain) },
     lastRecordedAt: (tenantId) =>
       deps.db.withTenant({ tenantId }, async (tx) => {
         const last = await tx.iscaChainEntry.aggregate({ _max: { occurredAt: true } });
         return last._max.occurredAt;
       }),
+    module: {
+      name: 'audit-isca',
+      routes: [
+        route(api.integrity.state, (_, ctx) => integrity.readState(deps, ctx)),
+        route(api.integrity.verify, (_, ctx) => integrity.runVerification(deps, ctx)),
+        route(api.integrity.report, ({ params }, ctx) =>
+          integrity.readReport(deps, ctx, params.id),
+        ),
+        route(api.integrity.lookup, ({ query }, ctx) =>
+          integrity.lookUp(deps, ctx, query.recordHash),
+        ),
+      ],
+      events: [
+        {
+          name: 'audit-isca.seal-after-closing',
+          type: 'treasury.day.closed.v1',
+          handle: async (event, tx) => {
+            await seal(tx, deps, event.tenantId, deps.clock());
+          },
+        },
+      ],
+      jobs: [
+        {
+          name: 'audit-isca.seal-daily',
+          everySeconds: 3600,
+          run: (now) => integrity.sealDaily(deps, now),
+        },
+        {
+          name: 'audit-isca.verify-daily',
+          everySeconds: 3600,
+          run: (now) => integrity.verifyDaily(deps, now),
+        },
+      ],
+    },
   };
 }
