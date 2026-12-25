@@ -6,7 +6,9 @@ import {
   type OwnNode,
 } from './modules/audit-isca/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
-import { createCompany } from './modules/company/index.js';
+import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
+import { companyPrintSource, createCompany } from './modules/company/index.js';
+import { createCustomFields } from './modules/custom-fields/index.js';
 import {
   consumeQuota,
   createEntitlements,
@@ -19,6 +21,11 @@ import {
 } from './modules/entitlements/index.js';
 import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
 import {
+  createInventory,
+  provisionInventory,
+  stockOperationSerializer,
+} from './modules/inventory/index.js';
+import {
   createBundleSigner,
   createCloudNodes,
   createServerNode,
@@ -27,7 +34,18 @@ import {
   type LocalDeps,
   type ServerIdentity,
 } from './modules/node-sync/index.js';
-import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
+import { createPartners } from './modules/partners/index.js';
+import {
+  createPayrollHr,
+  payrollPreflight,
+  payrollRunSerializer,
+} from './modules/payroll-hr/index.js';
+import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
+import {
+  createSuperAdmin,
+  impersonationPort,
+  type ProvisionCompany,
+} from './modules/super-admin/index.js';
 import {
   AppError,
   type ApiModule,
@@ -36,6 +54,7 @@ import {
   type TenantContext,
 } from './platform/kernel/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
+import { createPdfRenderer } from '@zaki/print/node';
 import type { Runtime } from './runtime.js';
 
 /** What the web server needs. */
@@ -59,7 +78,7 @@ export type AppParts = Omit<Runtime, 'log'> & {
 };
 
 /** Each module that validates records adds the function that rebuilds them from its rows. */
-const serializers: ChainSerializer[] = [];
+const serializers: readonly ChainSerializer[] = [stockOperationSerializer, payrollRunSerializer];
 
 const auditOf = (
   { db }: Pick<AppParts, 'db'>,
@@ -114,6 +133,12 @@ function onServer(parts: AppParts, server: ServerIdentity) {
   return { audit, entitlements, local: entitlements.local };
 }
 
+/** What every new company starts with. */
+const provisionCompany: ProvisionCompany = async (tx, company) => {
+  await provisionCatalog(tx, company);
+  await provisionInventory(tx, company);
+};
+
 /** The one place where modules meet. Nothing connects before `start`. */
 export function createApp(parts: AppParts): App {
   const { config, db, cache } = parts;
@@ -149,6 +174,14 @@ export function createApp(parts: AppParts): App {
         })),
     });
     const { files } = storage;
+    const stock = createInventory({ db, audit: audit.calls, fiscal: fiscalDz });
+    const products = createCatalog({
+      db,
+      stock: stock.stock,
+      clients: clientTerms,
+      tva: tvaRatesFrom(fiscalDz),
+    });
+    const sales = createSales({ db, audit: audit.calls, partners: createPartners({}) });
     return {
       modules: [
         entitlements.module,
@@ -156,6 +189,17 @@ export function createApp(parts: AppParts): App {
         storage.module,
         createCompany({ db, files }),
         audit.module,
+        products.module,
+        stock.module,
+        sales.module,
+        createPayrollHr({ db, files, audit: audit.calls, fiscal: fiscalDz }),
+        createCustomFields({
+          db,
+          company: companyPrintSource(files),
+          // Each module that owns a document adds its source here.
+          sources: {},
+          renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
+        }),
       ],
       sessions: auth.sessions,
       snapshots: entitlements.snapshots,
@@ -173,13 +217,23 @@ export function createApp(parts: AppParts): App {
       ...localParts(parts),
       identity: parts.server,
       entitlements: local,
+      provisionCompany: async (tx, company) =>
+        provisionCompany(tx, {
+          ...company,
+          snapshot: await entitlements.snapshots.current(company.tenantId, company.now),
+        }),
     });
     return { ...app, modules: [...app.modules, node] };
   }
 
   const { cloudNode, licenseSigning } = config;
   if (!cloudNode || !licenseSigning) throw new Error('The cloud needs its signing keys');
-  const entitlements = createEntitlements({ config, db, cache });
+  const entitlements = createEntitlements({
+    config,
+    db,
+    cache,
+    preflightChecks: [payrollPreflight],
+  });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
   const audit = auditOf(parts, { kind: 'CLOUD' }, cloudNode.privateKey, () =>
     db.withPlatform(async (tx) => {
@@ -200,6 +254,7 @@ export function createApp(parts: AppParts): App {
     cache,
     entitlements: entitlements.cloud,
     auth: app.auth,
+    provisionCompany,
   });
   const nodes = createCloudNodes({
     db,

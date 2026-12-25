@@ -25,7 +25,7 @@ import {
 } from '../repository/tenants.js';
 import { currentRights } from '../rights.js';
 import { unitOfWork } from '../unit-of-work.js';
-import { addCompany } from './open-account.js';
+import { addCompany, homeNode } from './open-account.js';
 
 type UpdateBody = z.output<typeof platform.tenants.update.body>;
 type StatusBody = z.output<typeof platform.tenants.suspend.body>;
@@ -139,12 +139,14 @@ export async function addDossier(
     if (!OPEN_STATUSES.has(tenant.status))
       throw new AppError('resource.invalid_state', { params: { state: tenant.status } });
     await deps.db.setTenant(tx, tenantId);
-    await consumeQuota(tx, {
-      snapshot: await currentRights(tx, tenantId, ctx.now),
-      key: 'max_dossiers',
-      fiscalDate: ctx.fiscalDate,
-    });
+    const snapshot = await currentRights(tx, tenantId, ctx.now);
+    await consumeQuota(tx, { snapshot, key: 'max_dossiers', fiscalDate: ctx.fiscalDate });
     const id = await addCompany(tx, deps, ctx, { tenantId, dossier, isDefault: false });
+    // A customer's own server prepares the company itself, when it receives it.
+    const home = await homeNode(tx, tenantId);
+    if (home?.kind !== 'LOCAL_SERVER') {
+      await deps.provisionCompany(tx, { tenantId, dossierId: id, snapshot, now: ctx.now });
+    }
     return readDossier(tx, tenantId, id);
   });
 }

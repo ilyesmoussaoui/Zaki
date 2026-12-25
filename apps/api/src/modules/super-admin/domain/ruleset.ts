@@ -50,6 +50,7 @@ const PARAMETERS: Readonly<Record<string, ParameterKind>> = {
   irg_occasional_rate: 'NUMBER',
   irg_deductible_schemes: 'SCHEMES',
   annual_leave_days_per_month: 'NUMBER',
+  social_due_days: 'NUMBER',
 };
 
 const SETTLEMENT_MODES = ['CASH', 'CHECK', 'DRAFT', 'BANK_TRANSFER', 'CARD', 'CASH_BANK_DEPOSIT'];

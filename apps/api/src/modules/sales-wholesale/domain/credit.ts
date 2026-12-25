@@ -1,10 +1,12 @@
-import { D, max, text4, ZERO, type Money } from './money.js';
+import { text4, ZERO, type Money } from './money.js';
 
-/** The figures kept in `partner_balances`, under one row lock. */
+/** The figures of `partner_balances`. */
 export interface Balance {
-  /** Sum of the ledger. Negative when we owe the client. */
+  /** Unpaid invoices less unallocated payments. */
   readonly balance: Money;
+  /** Delivered, not invoiced yet. */
   readonly uninvoiced: Money;
+  /** Checks and drafts received but not cashed. */
   readonly checks: Money;
 }
 export const NO_BALANCE: Balance = { balance: ZERO, uninvoiced: ZERO, checks: ZERO };
@@ -67,5 +69,3 @@ export function decideCredit(
     isExceeded: policy !== 'UNLIMITED' && added.gt(ZERO) && after.gt(terms.creditLimit),
   };
 }
-
-export const atLeastZero = (value: Money): Money => max(value, D('0'));

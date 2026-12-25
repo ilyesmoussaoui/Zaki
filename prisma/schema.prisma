@@ -3479,6 +3479,9 @@ model SalesDocumentTax {
   tvaRate         Decimal  @map("tva_rate") @db.Decimal(9, 4)
   baseHt          Decimal  @map("base_ht") @db.Decimal(18, 4)
   tvaAmount       Decimal  @map("tva_amount") @db.Decimal(18, 4)
+  /// Part of the base that belongs to services. Its TVA falls due when the client pays
+  serviceHt       Decimal  @default(0) @map("service_ht") @db.Decimal(18, 4)
+  serviceTva      Decimal  @default(0) @map("service_tva") @db.Decimal(18, 4)
   exemptionReason String?  @map("exemption_reason") @db.Text
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -4232,6 +4235,8 @@ model TreasuryTransaction {
   reversesId      String?                 @map("reverses_id") @db.Uuid
   reference       String?                 @db.VarChar(120)
   label           String                  @db.VarChar(240)
+  /// What it settled when it was recorded, as hashed. Later matches are not added
+  settles         Json                    @default("[]") @db.JsonB
   createdById     String?                 @map("created_by_id") @db.Uuid
   /// Set when the row is validated
   chainId         String?                 @map("chain_id") @db.Uuid
@@ -4259,6 +4264,7 @@ model TreasuryTransaction {
   @@unique([tenantId, dossierId, id])
   @@unique([tenantId, dossierId, chainId, sequenceNo])
   @@index([tenantId, dossierId, accountId, occurredAt])
+  @@index([tenantId, dossierId, accountId, sequenceNo])
   @@index([tenantId, dossierId, paymentId])
   @@index([tenantId, dossierId, instrumentId])
   @@index([tenantId, dossierId, sessionId])

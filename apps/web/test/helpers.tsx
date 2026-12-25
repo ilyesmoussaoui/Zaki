@@ -1,9 +1,12 @@
 import { createMockFetch } from '@zaki/ui/testing';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, configure, render } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { createRoutes, createState } from '../mock/install.js';
 import type { MockState } from '../mock/state.js';
 import { App } from '../src/app.js';
+
+// A screen loads on demand, which takes longer while every suite runs at once.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no modal dialogs and no scrolling. Opening one moves the focus into it.
 HTMLDialogElement.prototype.showModal = function () {

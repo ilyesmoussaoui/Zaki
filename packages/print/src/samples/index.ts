@@ -438,6 +438,34 @@ export const sampleCheckReceipt: PaymentReceiptPrintInput = {
   stampDuty: '0',
   total: '49260.5',
 };
+/** Cash given back to a client, with the stamp duty. */
+export const sampleRefund: PaymentReceiptPrintInput = {
+  ...samplePaymentReceipt,
+  direction: 'REFUNDED',
+  number: 'REM-2027-000004',
+  label: 'Retour de marchandises',
+  amount: '6979.7',
+  stampDuty: '0',
+  stampCredit: '70',
+  total: '7049.7',
+  allocations: [{ number: 'AVO-2027-000002', issueDate: '2027-02-09', amount: '6979.7' }],
+  unallocated: '0',
+  balanceAfter: null,
+};
+/** An expense whose beneficiary is not in the files. */
+export const sampleExpense: PaymentReceiptPrintInput = {
+  ...samplePaymentReceipt,
+  direction: 'PAID',
+  number: 'DEP-2027-000011',
+  partner: null,
+  label: 'Carburant, camion 00123-126-16',
+  amount: '4200',
+  stampDuty: '0',
+  total: '4200',
+  allocations: [],
+  unallocated: '0',
+  balanceAfter: null,
+};
 
 export const samplePurchaseOrder: PurchaseDocumentPrintInput = {
   type: 'PURCHASE_DOCUMENT',
@@ -634,7 +662,9 @@ export const sampleZClosing: ZClosingPrintInput = {
     stampDuty: '4312.5',
     refunds: '6979.7',
     expenses: '8500',
-    transfers: '-200000',
+    supplierPayments: '12000',
+    transfers: '-188500',
+    other: '500',
     expected: '95132.8',
     counted: '95130',
     difference: '-2.8',
@@ -681,6 +711,8 @@ export const SAMPLES = {
   brouillon: sampleDraft,
   'recu-especes': samplePaymentReceipt,
   'recu-cheque': sampleCheckReceipt,
+  remboursement: sampleRefund,
+  depense: sampleExpense,
   'commande-fournisseur': samplePurchaseOrder,
   'bon-reception': sampleGoodsReceipt,
   chargement: sampleLoading,
