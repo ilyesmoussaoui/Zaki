@@ -25,6 +25,11 @@ export interface Files {
   stage(file: FileAnswer & { readonly tenantId: string; readonly now: Date }): Promise<StagedFile>;
   /** Creates the row, in the transaction of the record that needs the file. */
   register(tx: TenantTx, staged: StagedFile, userId: string | null): Promise<string>;
+  /**
+   * Whether this person added the file. Ask before a record takes a file id from a request: once
+   * attached, everybody who may see the record may read the file.
+   */
+  isFrom(tx: TenantTx, ctx: TenantContext, fileId: string): Promise<boolean>;
   /** The caller has checked the right to see it. Throws `resource.not_found`. */
   read(tx: TenantTx, tenantId: string, fileId: string): Promise<FileAnswer>;
 }
@@ -60,6 +65,11 @@ export function createFiles(deps: { db: Database; store: ObjectStore; takeSpace:
         },
       });
       return row.id;
+    },
+    async isFrom(tx, ctx, fileId) {
+      const { tenantId, identity } = ctx;
+      const where = { tenantId, id: fileId, uploadedById: identity.userId, deletedAt: null };
+      return (await tx.storedFile.count({ where })) > 0;
     },
     async read(tx, tenantId, fileId) {
       const row = await tx.storedFile.findFirst({
@@ -102,10 +112,7 @@ export function createFiles(deps: { db: Database; store: ObjectStore; takeSpace:
       }),
       route(api.read, ({ params }, ctx) =>
         db.withTenant(ctx, async (tx) => {
-          const own = await tx.storedFile.count({
-            where: { tenantId: ctx.tenantId, id: params.id, uploadedById: ctx.identity.userId },
-          });
-          if (own === 0) throw new AppError('resource.not_found');
+          if (!(await files.isFrom(tx, ctx, params.id))) throw new AppError('resource.not_found');
           return files.read(tx, ctx.tenantId, params.id);
         }),
       ),

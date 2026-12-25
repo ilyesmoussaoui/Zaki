@@ -2,7 +2,12 @@ import type { api } from '@zaki/contracts';
 import { checkSupplierCash, D, roundMoney, ruleset as legal, toAmount } from '@zaki/fiscal-engine';
 import type { z } from 'zod';
 import { recordAudit, type TenantTx } from '../../../platform/database/index.js';
-import { AppError, inDossier, type TenantContext } from '../../../platform/kernel/index.js';
+import {
+  AppError,
+  inDossier,
+  type DossierContext,
+  type TenantContext,
+} from '../../../platform/kernel/index.js';
 import { fiscalInput, invalidField, notFound, onConstraint } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';
 import { newId, toDb, toDbDate } from '../repository/convert.js';
@@ -28,6 +33,9 @@ export async function createExpense(
     where: { id: body.categoryId, archivedAt: null },
   });
   if (!category) throw invalidField('categoryId', 'unknown');
+  if (body.receiptFileId && !(await deps.files.isFrom(tx, request, body.receiptFileId))) {
+    throw invalidField('receiptFileId', 'unknown');
+  }
   const partner = body.partnerId ? await partnerFor(deps, tx, body.partnerId, 'SUPPLIER') : null;
   const ruleset = await deps.fiscalDz.rulesetOn(tx, v.fiscalDate);
   requireReference(ruleset, mode, reference, 'reference');
@@ -121,6 +129,21 @@ export async function createExpense(
     ]);
   }
   return readExpense(tx, ctx, deps.partners, id);
+}
+
+/** For everybody who may see the expense, whoever added the file. */
+export async function readReceipt(
+  deps: Pick<TreasuryDeps, 'files'>,
+  tx: TenantTx,
+  ctx: DossierContext,
+  id: string,
+) {
+  const row = await tx.expense.findFirst({
+    where: { id, dossierId: ctx.dossierId, status: 'VALIDATED' },
+    select: { receiptFileId: true },
+  });
+  if (!row?.receiptFileId) throw notFound();
+  return deps.files.read(tx, ctx.tenantId, row.receiptFileId);
 }
 
 type Category = z.output<typeof api.expenseCategories.create.body>;

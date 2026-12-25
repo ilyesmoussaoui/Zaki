@@ -337,6 +337,28 @@ describe('an expense', () => {
     await w.verifyBooks();
   });
 
+  it('shows its receipt to a colleague, and takes only a file of the person who records it', async () => {
+    const png = Buffer.from('89504e470d0a1a0a0102', 'hex');
+    const colleague = {
+      as: { ...w.current(), userId: randomUUID() },
+      without: ['treasury.expense.create'] as const,
+    };
+    const file = await w.upload('recu.png', png);
+    const params = { id: (await spend({ ...byCard, receiptFileId: file })).body.id };
+    const answer = await w.call(api.expenses.receipt, { params }, colleague);
+    expect([answer.status, answer.body]).toEqual([200, png]);
+    expect((await w.call(api.files.read, { params: { id: file } }, colleague)).status).toBe(404);
+    const reader = { without: ['treasury.expense.read'] as const };
+    expect((await w.call(api.expenses.receipt, { params }, reader)).status).toBe(403);
+
+    const bare = (await spend(byCard)).body;
+    expect((await w.call(api.expenses.receipt, { params: { id: bare.id } })).status).toBe(404);
+    await w.t.sql('UPDATE stored_files SET uploaded_by_id = NULL WHERE id = $1', [file]);
+    expect((await spend({ ...byCard, receiptFileId: file })).problem.fields).toEqual([
+      { path: 'receiptFileId', code: 'unknown' },
+    ]);
+  });
+
   it('refuses a deduction without a supplier, and an amount that does not fit the rate', async () => {
     const field = async (more: object) => (await spend(more)).problem.fields?.[0];
     expect(await field({ ...byCard, tva })).toEqual({
