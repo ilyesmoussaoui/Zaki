@@ -266,7 +266,7 @@ export function DocumentView({
             )}
           </Notice>
         )}
-        <RefusalNotice validation={validation} />
+        <RefusalNotice validation={validation} clientId={document.clientId} />
         {isDraft && !validation.refusal && (
           <Blockers blockers={document.blockers} clientId={document.clientId} />
         )}

@@ -35,6 +35,11 @@ export abstract class AutosaveStore<Doc, State extends Saved<Doc>> {
   /** What the answer changes besides `document`. `current`: nothing newer was typed. */
   protected abstract absorb(answer: Doc, sent: State, current: boolean): Partial<State>;
   protected abstract saved(document: Doc): void;
+  /**
+   * What to change after a refusal so that the rest can be saved at once. Null: the person has
+   * to see the error.
+   */
+  protected mend?(error: unknown, sent: State): Partial<State> | null;
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
@@ -85,6 +90,11 @@ export abstract class AutosaveStore<Doc, State extends Saved<Doc>> {
       } as Partial<State>);
       this.saved(document);
     } catch (error) {
+      const mended = this.mend?.(error, sent);
+      if (mended) {
+        this.#set(mended);
+        return;
+      }
       this.#set({ error } as Partial<State>);
       const reachable = error instanceof ApiError && error.problem.code !== 'server.unavailable';
       if (!reachable && !this.#closed) this.#schedule(RETRY_AFTER_MS);

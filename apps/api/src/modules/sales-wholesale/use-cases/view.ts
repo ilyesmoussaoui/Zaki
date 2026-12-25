@@ -173,6 +173,7 @@ export function viewUseCases(deps: SalesDeps) {
       sku: line.product?.sku ?? null,
       packagingId: line.packagingId,
       packagingLabel: line.packagingLabel,
+      packagingLabelAr: line.packaging?.nameAr ?? null,
       description: line.description,
       descriptionAr: line.descriptionAr,
       quantity: line.packagingQuantity.toFixed(4),

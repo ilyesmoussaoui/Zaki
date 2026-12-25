@@ -1,4 +1,15 @@
-import { Amount, AmountField, Box, Button, cx, DateField, Line, Rate, TextField } from '@zaki/ui';
+import {
+  allows,
+  Amount,
+  AmountField,
+  Box,
+  Button,
+  cx,
+  DateField,
+  Line,
+  Rate,
+  TextField,
+} from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
 import { algiersDate, parseDecimalInput } from '@zaki/i18n';
 import { useId, type ReactNode, type Ref } from 'react';
@@ -76,6 +87,8 @@ export type Mode = (typeof MODES)[number];
 export const modeOf = (terms: SalesDocument['paymentTerms']): Mode =>
   MODES.find((mode) => mode === terms) ?? 'ON_CREDIT';
 
+type Holder = Pick<api.TreasuryAccount, 'id' | 'kind' | 'name' | 'nameAr'>;
+
 const HOLDS: Record<Exclude<Mode, 'ON_CREDIT'>, readonly string[]> = {
   CASH: ['CASHBOX'],
   CHECK: ['CHECK_PORTFOLIO', 'BANK'],
@@ -105,14 +118,23 @@ export const NO_PAYMENT: PaymentDraft = {
 
 /** The money taken with this invoice: what it owes, the stamp duty on cash, the change. */
 export function usePayment(document: SalesDocument | null, mode: Mode, draft: PaymentDraft) {
-  const { can } = useSession();
+  const t = useT();
+  const { access, can } = useSession();
   const possible = can(api.payments.receive) && can(api.treasuryAccounts.list);
   const accounts = useApi(api.treasuryAccounts.list, { query: {} }, { enabled: possible });
+  const holders: Holder[] = (accounts.data?.items ?? []).filter(({ archived }) => !archived);
+  // The server opens the portfolio with the first check, so it may not be in the list yet.
+  if (!holders.some(({ kind }) => kind === 'CHECK_PORTFOLIO')) {
+    holders.push({ id: '', kind: 'CHECK_PORTFOLIO', name: t('payment.portfolio'), nameAr: null });
+  }
+  const keepsChecks = allows({ flag: 'enable_check_portfolio' }, access);
   const choices =
     mode === 'ON_CREDIT'
       ? []
       : HOLDS[mode].flatMap((kind) =>
-          (accounts.data?.items ?? []).filter((item) => item.kind === kind && !item.archived),
+          kind === 'CHECK_PORTFOLIO' && !keepsChecks
+            ? []
+            : holders.filter((item) => item.kind === kind),
         );
   const account = choices.find(({ id }) => id === draft.accountId) ?? choices[0];
   const ttc = document?.totals.ttc ?? '0';
@@ -138,6 +160,9 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
   return {
     /** Whether money can be recorded here at all. Otherwise only the terms are chosen. */
     active,
+    /** Money is to be taken, and there is no account to put it in. */
+    homeless:
+      possible && mode !== 'ON_CREDIT' && accounts.data !== undefined && account === undefined,
     choices,
     account,
     amount,
@@ -262,6 +287,11 @@ export function PaymentBox({
         ))}
       </div>
       {children}
+      {payment.homeless && (
+        <p role="status" className="mt-2 text-label text-warn">
+          {t(mode === 'CASH' ? 'payment.noCashbox' : 'payment.noBank')}
+        </p>
+      )}
       {payment.active && mode === 'CASH' && (
         <Line label={t('payment.stamp')}>
           <Amount value={payment.stampDuty} />

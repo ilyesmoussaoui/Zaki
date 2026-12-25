@@ -105,19 +105,19 @@ export function DocumentList({ type }: { type: DocumentType }) {
     {
       key: 'number',
       header: t('list.number'),
-      share: 1.5,
+      share: 1.7,
       cell: (row) => <Figure>{row.number ?? row.draftRef}</Figure>,
     },
     {
       key: 'date',
       header: t('head.date'),
-      share: 1,
+      share: 1.2,
       cell: (row) => <DateText value={row.issueDate} />,
     },
     {
       key: 'client',
       header: t('key.client'),
-      share: 3,
+      share: 2.6,
       cell: (row) => <bdi>{name(row.clientName, row.clientNameAr)}</bdi>,
     },
     ...(type === 'FACTURE'
@@ -125,7 +125,7 @@ export function DocumentList({ type }: { type: DocumentType }) {
           {
             key: 'due',
             header: t('head.due'),
-            share: 1,
+            share: 1.2,
             cell: (row: Summary) => row.dueDate && <DateText value={row.dueDate} />,
           },
         ]
@@ -174,7 +174,7 @@ export function DocumentList({ type }: { type: DocumentType }) {
         <ErrorNotice error={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <DataTable
-          minWidth={820}
+          minWidth={910}
           label={t(`list.${type}`)}
           columns={columns}
           rows={list.items}

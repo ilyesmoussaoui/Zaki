@@ -261,16 +261,18 @@ describe('Phase 1, end to end', () => {
     expect(snapshot.modules.batch_fefo).toBe(false);
   });
 
-  it('opens an account with units, price tiers and a warehouse', async () => {
+  it('opens an account with units, price tiers, a warehouse and a cashbox', async () => {
     const [ready] = await t.sql(
       `SELECT (SELECT count(*)::int FROM units WHERE tenant_id = $1) AS units,
               (SELECT count(*)::int FROM price_tiers WHERE tenant_id = $1) AS tiers,
               (SELECT count(*)::int FROM warehouses WHERE tenant_id = $1 AND is_default) AS warehouses,
+              (SELECT count(*)::int FROM treasury_accounts
+                WHERE tenant_id = $1 AND kind = 'CASHBOX') AS cashboxes,
               (SELECT used::int FROM quota_usages
                 WHERE tenant_id = $1 AND quota_key = 'max_warehouses') AS counted`,
       [tenantId],
     );
-    expect(ready).toEqual({ units: 4, tiers: 4, warehouses: 1, counted: 1 });
+    expect(ready).toEqual({ units: 4, tiers: 4, warehouses: 1, cashboxes: 1, counted: 1 });
   });
 
   it('keeps a logo added on one server and shows it on the other', async () => {

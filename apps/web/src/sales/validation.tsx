@@ -108,10 +108,60 @@ export function useValidation(onDone: (answer: Answer) => void) {
 }
 export type Validation = ReturnType<typeof useValidation>;
 
+/** Opens the client's file and comes back to this paper when it is closed. */
+function OpenClient({ id }: { id: string }) {
+  const t = useT();
+  const [location, navigate] = useLocation();
+  return (
+    <Button
+      onClick={() => {
+        navigate(`/clients/directory/${id}?back=${encodeURIComponent(location)}`);
+      }}
+    >
+      {t('blocker.openClient')}
+    </Button>
+  );
+}
+
+const IDENTITY = [
+  'legalName',
+  'legalForm',
+  'activityLabel',
+  'address',
+  'rc',
+  'nif',
+  'nis',
+] as const;
+
+/** Names what the law asks for and the client's file does not have. */
+function IdentityGap({ fields }: { fields: readonly string[] }) {
+  const t = useT();
+  const names = IDENTITY.filter((field) => fields.includes(field)).map((field) =>
+    t(`identity.${field}`),
+  );
+  if (names.length === 0) return t('blocker.CLIENT_IDENTITY_INCOMPLETE');
+  return t('blocker.identity', { fields: names.join(t('identity.and')) });
+}
+
 /** Why the paper was refused, above its lines. */
-export function RefusalNotice({ validation }: { validation: Validation }) {
+export function RefusalNotice({
+  validation,
+  clientId,
+}: {
+  validation: Validation;
+  clientId: string | undefined;
+}) {
   const { refusal, again } = validation;
-  if (!refusal || problemOf(refusal.error).approvable) return null;
+  if (!refusal) return null;
+  const { approvable, code, params } = problemOf(refusal.error);
+  if (approvable) return null;
+  if (clientId && code === 'sales.client_identity_incomplete') {
+    return (
+      <Notice tone="bad" action={<OpenClient id={clientId} />}>
+        <IdentityGap fields={String(params?.missing ?? '').split(',')} />
+      </Notice>
+    );
+  }
   return (
     <ErrorNotice
       error={refusal.error}
@@ -160,32 +210,27 @@ export function RefusalApproval({ validation }: { validation: Validation }) {
 export function Blockers({
   blockers,
   clientId,
+  missing = [],
 }: {
   blockers: SalesDocument['blockers'];
   clientId: string;
+  /** The fields that the client's file lacks, when it could be read. */
+  missing?: readonly string[];
 }) {
   const t = useT();
   const [first] = blockers;
-  const [, navigate] = useLocation();
   if (!first) return null;
   const aboutClient = first.startsWith('CLIENT_');
   return (
-    <Notice
-      tone="warn"
-      action={
-        aboutClient && (
-          <Button
-            onClick={() => {
-              navigate(`/clients/directory/${clientId}`);
-            }}
-          >
-            {t('blocker.openClient')}
-          </Button>
-        )
-      }
-    >
+    <Notice tone="warn" action={aboutClient && <OpenClient id={clientId} />}>
       {blockers.map((item) => (
-        <p key={item}>{t(`blocker.${item}`)}</p>
+        <p key={item}>
+          {item === 'CLIENT_IDENTITY_INCOMPLETE' ? (
+            <IdentityGap fields={missing} />
+          ) : (
+            t(`blocker.${item}`)
+          )}
+        </p>
       ))}
     </Notice>
   );

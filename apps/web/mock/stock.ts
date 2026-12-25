@@ -216,6 +216,7 @@ const transferLines = (lines: TransferLines): api.StockTransfer['lines'] =>
       quantity: multiply(line.quantity, pack.baseQuantity),
       receivedQuantity: '0',
       discrepancyReason: null,
+      lot: null,
     };
   });
 const newTransfer = (
@@ -393,6 +394,7 @@ export const stock: MockArea = () => [
           return {
             id: line.product.id,
             ...refOf(line.product),
+            lot: null,
             expectedQuantity: line.expected,
             countedQuantity: line.counted,
             difference,

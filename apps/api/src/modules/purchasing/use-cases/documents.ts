@@ -63,6 +63,7 @@ const summary = (row: HeaderRow): Summary => ({
   expectedOn: dateOrNull(row.expectedOn),
   supplierId: row.partnerId,
   supplierName: row.supplierLegalName ?? row.partner.legalName,
+  supplierNameAr: row.partner.legalNameAr,
   warehouseId: row.warehouseId,
   currencyCode: row.currencyCode,
   totalHt: row.totalHt.toFixed(4),
@@ -111,6 +112,7 @@ export async function view(
       packagingNameFr: line.packaging?.nameFr ?? null,
       packagingNameAr: line.packaging?.nameAr ?? null,
       description: line.description,
+      descriptionAr: line.product?.nameAr ?? null,
       packagingQuantity: line.packagingQuantity.toFixed(4),
       quantity: line.quantity.toFixed(4),
       unitPriceHt: line.unitPriceHt.toFixed(4),
@@ -198,7 +200,8 @@ async function warningsOf(
       warnings.push({ code: 'lot_expires_soon', params: { lineNo, expiryDate: ends } });
     }
     const last = known.get(`${line.productId} ${line.packagingId ?? ''}`);
-    if (last && !last.eq(netPrice(line))) {
+    // A delivery note without prices leaves zero behind: nothing to compare with.
+    if (last && !last.isZero() && !last.eq(netPrice(line))) {
       warnings.push({ code: 'price_changed', params: { lineNo, lastPriceHt: last.toFixed(4) } });
     }
     const source = sources.get(line.purchaseLineLinksAsTargetLine[0]?.sourceLineId ?? '');

@@ -13,7 +13,7 @@ import { compare, isPositive, isZero, typing } from '../decimal.js';
 import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import type { SalesLine } from './documents.js';
-import type { DraftLine } from './draft.js';
+import { lacksPrice, type DraftLine } from './draft.js';
 import { useT } from './messages.js';
 
 /** One line of the paper: what was typed, and what the server made of it. */
@@ -30,6 +30,7 @@ export interface LineActions {
 }
 
 export function toneOf(row: LineRow): RowTone | undefined {
+  if (lacksPrice(row)) return 'warn';
   const warnings = row.figures?.warnings ?? [];
   if (warnings.includes('BELOW_COST') || warnings.includes('LOT_EXPIRED')) return 'bad';
   if (warnings.includes('MARGIN_BELOW_MINIMUM') || warnings.includes('STOCK_SHORT')) return 'warn';
@@ -60,6 +61,7 @@ export function useLineColumns({
     if (!actions) return null;
     if (row.productId !== null && shortages?.has(row.productId))
       return <b className="font-semibold text-stamp">{t('line.stockShort')}</b>;
+    if (lacksPrice(row)) return <b className="font-semibold text-warn">{t('line.noPrice')}</b>;
     const warnings = row.figures?.warnings ?? [];
     if (warnings.includes('LOT_EXPIRED'))
       return <b className="font-semibold text-stamp">{t('line.lotExpired')}</b>;
@@ -86,7 +88,7 @@ export function useLineColumns({
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.65,
+      share: 0.75,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
@@ -98,7 +100,7 @@ export function useLineColumns({
     {
       key: 'name',
       header: t('column.name'),
-      share: 3.35,
+      share: 3.2,
       cell: (row) => (
         <span className="flex gap-2.5">
           <span className="truncate">{name(row.name, row.nameAr)}</span>
@@ -111,7 +113,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 2.0,
+            share: 1.95,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -133,7 +135,7 @@ export function useLineColumns({
           {
             key: 'warehouse',
             header: t('column.warehouse'),
-            share: 0.8,
+            share: 1.15,
             cell: (row: LineRow) => (
               <bdi>{warehouses.get(row.warehouseId ?? row.figures?.warehouseId ?? '')}</bdi>
             ),
@@ -156,7 +158,7 @@ export function useLineColumns({
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">
-            <span className="truncate">{row.packagingLabel}</span>
+            <span className="truncate">{name(row.packagingLabel, row.packagingLabelAr)}</span>
             {compare(row.unitFactor, '1') !== 0 && (
               <Figure className="text-ink2">× {typing(row.unitFactor)}</Figure>
             )}

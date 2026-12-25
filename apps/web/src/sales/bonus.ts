@@ -46,6 +46,7 @@ export async function followBonus(call: ApiClient, store: DraftStore, key: strin
       nameAr: product ? product.nameAr : now.nameAr,
       packagingId: free.packagingId,
       packagingLabel: pack?.nameFr ?? now.packagingLabel,
+      packagingLabelAr: pack ? pack.nameAr : now.packagingLabelAr,
       unitFactor: pack?.baseQuantity ?? now.unitFactor,
       quantity: free.quantity,
       warehouseId: now.warehouseId,

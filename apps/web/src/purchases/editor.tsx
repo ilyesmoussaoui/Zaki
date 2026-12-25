@@ -14,7 +14,7 @@ import {
   Workspace,
 } from '@zaki/ui';
 import { api, type api as Api } from '@zaki/contracts';
-import { algiersDate, formatAmount } from '@zaki/i18n';
+import { algiersDate, formatAmount, formatRate } from '@zaki/i18n';
 import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -39,6 +39,12 @@ import { useT } from './messages.js';
 import { LinkStrip, PurchaseTotals, SupplierBlock } from './parts.js';
 
 /** Everything else that shows purchase figures, to be asked again after a validation. */
+/** Three ways to buy without TVA, which the books keep apart. */
+const EXEMPT: Partial<Record<string, 'tva.franchise' | 'tva.flat'>> = {
+  FRANCHISE: 'tva.franchise',
+  IFU_NONE: 'tva.flat',
+};
+
 const TOUCHED = [
   api.purchaseDocuments.list,
   api.purchaseDocuments.get,
@@ -607,7 +613,7 @@ export function PurchaseEditor({
           current={lines.find(({ key }) => key === tvaOf)?.tvaCode}
           choices={tvaRates.map((rate) => ({
             key: rate.code,
-            label: rate.isExempt ? t('tva.exempt') : `${rate.rate} %`,
+            label: rate.isExempt ? t(EXEMPT[rate.code] ?? 'tva.exempt') : formatRate(rate.rate),
           }))}
           onChoose={(tvaCode) => {
             store.update(tvaOf, { tvaCode });
