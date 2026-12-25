@@ -39,7 +39,7 @@ beforeAll(async () => {
     createFiscalDz({
       db: t.db,
       chain: isca.calls,
-      probes: [() => Promise.resolve(warnings)],
+      probes: [isca.declarationCheck, () => Promise.resolve(warnings)],
       clients: () => Promise.resolve(new Map()),
     }),
   );
@@ -214,6 +214,11 @@ describe('the G50 of January 2027', () => {
     const verify = caller(t, isca.module);
     const report = await verify(api.integrity.verify, ctx);
     expect(report).toMatchObject({ reports: [{ result: 'VALID', findings: [] }] });
+
+    const checked = (now: Date) =>
+      t.db.withTenant(c, (tx) => isca.declarationCheck(tx, { dossierId: c.dossierId, now }));
+    expect(await checked(FEBRUARY)).toMatchObject([{ code: 'CHAIN_VERIFIED', severity: 'OK' }]);
+    expect(await checked(MARCH)).toMatchObject([{ code: 'CHAIN_NOT_VERIFIED' }]);
 
     // Nobody can change it, and what comes later goes to the next month.
     await expect(ready(c, '2027-01')).rejects.toMatchObject({ code: 'fiscal.period_filed' });

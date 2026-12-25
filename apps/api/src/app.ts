@@ -15,7 +15,13 @@ import {
   type AuditIsca,
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
-import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
+import {
+  createFiscalDz,
+  fiscalDz,
+  g50Serializer,
+  rulesetDefects,
+  type DeclarationProbe,
+} from './modules/fiscal-dz/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -24,6 +30,7 @@ import {
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
 import { createPdfRenderer } from '@zaki/print/node';
+import { openCashDaysProbe } from './modules/treasury/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
   ApiModule,
@@ -97,7 +104,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
   const { files } = storage;
   if (!config.cloudNode) throw new Error('The cloud needs its node key');
   /** Each module that validates records adds the function that rebuilds them from its rows. */
-  const serializers: ChainSerializer[] = [];
+  const serializers: ChainSerializer[] = [g50Serializer];
   const auditIsca = createAuditIsca({
     db,
     own: { kind: 'CLOUD' },
@@ -122,6 +129,16 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
   });
   const sales = createSales({ db, audit, partners: createPartners({}) });
   serializers.push(...stock.serializers, payrollRunSerializer);
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [auditIsca.declarationCheck, openCashDaysProbe];
+  const taxes = createFiscalDz({
+    db,
+    chain: auditIsca.calls,
+    probes,
+    // Without the client directory a statement uses the identity printed on the last invoice,
+    // and says that it was never verified.
+    clients: () => Promise.resolve(new Map()),
+  });
   return {
     modules: [
       entitlements.module,
@@ -141,6 +158,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
         sources: {},
         renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
       }),
+      taxes,
     ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,

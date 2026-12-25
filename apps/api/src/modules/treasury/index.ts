@@ -3,10 +3,11 @@ import type { ApiModule } from '../../platform/kernel/index.js';
 import type { ChainSerializer } from '../audit-isca/index.js';
 import type { PrintSources } from '../custom-fields/index.js';
 import type { PreflightCheck } from '../entitlements/index.js';
+import type { DeclarationProbe } from '../fiscal-dz/index.js';
 import type { Treasury } from './contract.js';
 import type { TreasuryDeps } from './ports.js';
 import { portfolioAccount } from './repository/accounts.js';
-import { closingPayloads } from './repository/closings.js';
+import { closingPayloads, openCashDays } from './repository/closings.js';
 import { printSources } from './repository/prints.js';
 import { transactionPayloads } from './repository/transactions.js';
 import { treasuryRoutes } from './routes.js';
@@ -28,6 +29,13 @@ export const checkPortfolioPreflight: PreflightCheck = {
     const code = 'preflight.enable_check_portfolio.checks_waiting';
     return { blockers: waiting > 0 ? [{ code, count: waiting }] : [], warnings: [] };
   },
+};
+
+/** Shown before a return is filed: cash of the period that no Z closing covers yet. */
+export const openCashDaysProbe: DeclarationProbe = async (tx, { dossierId, from, to }) => {
+  const count = await openCashDays(tx, dossierId, { from, to });
+  if (count === 0) return [];
+  return [{ code: 'CASHBOX_NOT_CLOSED', severity: 'WARNING', count, params: {} }];
 };
 
 export interface TreasuryModule {
