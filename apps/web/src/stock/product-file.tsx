@@ -40,7 +40,7 @@ import {
   type ProductDraft,
 } from './product-draft.js';
 import { PRODUCTS } from './paths.js';
-import { ProductStatus } from './status.js';
+import { ProductStatus } from './product-status.js';
 import { NameDialog } from './name-dialog.js';
 
 export function ProductFile({ id }: { id: string }) {

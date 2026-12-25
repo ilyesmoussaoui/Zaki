@@ -11,7 +11,7 @@ import { useT } from './messages.js';
 import { PackChain } from './packs.js';
 import { PRODUCTS } from './paths.js';
 import { ProductFile } from './product-file.js';
-import type { Status } from './status.js';
+import type { Status } from './product-status.js';
 
 export function Products() {
   const [, params] = useRoute(`${PRODUCTS}/:id`);

@@ -39,9 +39,9 @@ import { useNames } from '../shared/names.js';
 import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell, lineOf, packFields, useGoodsColumns, type GoodsLine } from './goods.js';
+import { InForce } from './in-force.js';
 import { useT } from './messages.js';
 import { codeFrom } from './name-dialog.js';
-import { InForce } from './status.js';
 import { PromotionDialog, PromotionTable } from './promotions.js';
 
 const PRICES = '/stock/price-lists';
@@ -109,7 +109,6 @@ function useTierNames() {
   return new Map(tiers.data?.items.map((tier) => [tier.id, name(tier.nameFr, tier.nameAr)]));
 }
 
-/** A list is in force today, will be, or was. */
 function PriceLists({ kind }: { kind: 'TIER' | 'CLIENT' }) {
   const t = useT();
   const tierOf = useTierNames();

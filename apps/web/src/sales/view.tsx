@@ -20,7 +20,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { useCustomFacts } from '../custom-fields/form.js';
-import { add, isPositive, isZero, subtract } from '../decimal.js';
+import { isPositive, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
@@ -100,10 +100,7 @@ export function DocumentView({
     document.type === 'FACTURE' &&
     document.cancellationStatus !== 'CANCELLED' &&
     can(api.salesDocuments.creditNote);
-  const left = subtract(
-    subtract(document.totalTtc, document.creditedAmount),
-    document.settledAmount,
-  );
+  const left = leftOf(document);
   const owes = !isDraft && document.type === 'FACTURE' && isPositive(left);
 
   const keys: Shortcut[] = [
@@ -154,14 +151,15 @@ export function DocumentView({
             </Box>
             {!isDraft && document.type === 'FACTURE' && (
               <Box title={t('settlement.title')} action={<DocumentStatus document={document} />}>
-                <Line label={t('settlement.paid')}>
+                <Line
+                  label={t(
+                    isZero(document.creditedAmount)
+                      ? 'settlement.paid'
+                      : 'settlement.paidWithCredits',
+                  )}
+                >
                   <Amount value={document.settledAmount} />
                 </Line>
-                {!isZero(document.creditedAmount) && (
-                  <Line label={t('settlement.credited')}>
-                    <Amount value={document.creditedAmount} />
-                  </Line>
-                )}
                 <Line label={t('settlement.left')} strong ruled>
                   <Amount value={isPositive(left) ? left : '0'} />
                 </Line>
@@ -393,5 +391,6 @@ function CloseOrderDialog({ document, onClose }: { document: SalesDocument; onCl
 }
 
 export type Summary = Api.SalesDocumentSummary;
+/** What was settled already counts the avoirs set against the invoice. */
 export const leftOf = (document: Summary): string =>
-  subtract(document.totalTtc, add(document.settledAmount, document.creditedAmount));
+  subtract(document.owedAmount, document.settledAmount);

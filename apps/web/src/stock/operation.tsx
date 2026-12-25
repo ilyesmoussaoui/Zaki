@@ -21,9 +21,9 @@ import { useNames } from '../shared/names.js';
 import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell, lineOf, packFields, useGoodsColumns, type GoodsLine } from './goods.js';
+import { useT } from './messages.js';
 import { LEVELS } from './paths.js';
 import { useWarehouses } from './use-warehouses.js';
-import { useT } from './messages.js';
 
 type Kind = 'ADJUSTMENT' | 'LOSS' | 'OPENING';
 interface Row extends GoodsLine {

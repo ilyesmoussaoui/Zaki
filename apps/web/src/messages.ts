@@ -128,6 +128,8 @@ const fr = {
   'roles.remove': 'Supprimer le rôle',
   'roles.removed': 'Rôle supprimé.',
 
+  'file.choose': 'Choisir un fichier',
+
   'period.label': 'Période',
   'period.any': 'Toutes les dates',
   'period.today': 'Aujourd’hui',
@@ -261,6 +263,7 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'roles.saved': 'حُفظ الدور.',
   'roles.remove': 'حذف الدور',
   'roles.removed': 'حُذف الدور.',
+  'file.choose': 'اختيار ملف',
 
   'period.label': 'الفترة',
   'period.any': 'كل التواريخ',

@@ -122,6 +122,9 @@ function priced(doc: Doc, input: Input): Doc {
       tvaRate: TVA[tvaCode] ?? '0',
       sourceLineId: line.sourceLineId ?? null,
       remainingQuantity: quantity,
+      lotNumber: null,
+      productionDate: null,
+      expiryDate: null,
     };
   });
   const net = sum(lines.map(({ lineHt }) => lineHt));
@@ -232,6 +235,8 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   returnsGoods: false,
   notes: null,
   lines: [],
+  packagingDeposits: [],
+  packagingDepositTotal: '0',
   taxes: [],
   links: [],
   warnings: [],
