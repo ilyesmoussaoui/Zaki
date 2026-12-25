@@ -259,6 +259,8 @@ export interface PaymentEntry {
 }
 export interface PaymentMatch {
   readonly counterpartEntryId: string;
+  /** Date of the invoice, avoir or refund on the other side. */
+  readonly counterpartDate: string;
   readonly salesDocumentId: string | null;
   readonly purchaseDocumentId: string | null;
   readonly reference: string | null;

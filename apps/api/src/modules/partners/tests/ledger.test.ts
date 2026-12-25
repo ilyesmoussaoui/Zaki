@@ -265,6 +265,7 @@ describe('payments', () => {
     const read = () => work((tx) => ledger.paymentEntries(tx, v, { paymentIds: [paymentId] }));
     const settled = {
       counterpartEntryId: a.entryId,
+      counterpartDate: '2027-03-01',
       salesDocumentId: a.documentId,
       reference: 'F1',
       amount: '400.0000',

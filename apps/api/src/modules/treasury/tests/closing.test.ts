@@ -214,3 +214,38 @@ describe('accounts', () => {
     expect([renamed.name, renamed.version]).toEqual(['Caisse principale', account.version + 1]);
   });
 });
+
+describe('printing', () => {
+  it('gives receipts and closings whose sums agree', async () => {
+    await w.invoice('CUSTOMER', client, '10000', 'F1');
+    const [receipt] = (await receive('4000')).body.payments;
+    const { expected, businessDate } = await preview();
+    const { body } = await close({ businessDate, expected, counts: { 1000: 9, 20: 2 } });
+    const { prints } = w.treasury;
+    const [paper, z] = await w.validate(async (tx, v) => [
+      await prints.payment(tx, v, receipt?.id ?? ''),
+      await prints.dailyClosing(tx, v, body.id),
+    ]);
+    expect(paper).toMatchObject({
+      direction: 'RECEIVED',
+      amount: '4000.0000',
+      total: '4040.0000',
+      allocations: [{ number: 'F1', issueDate: '2027-03-01', amount: '4000.0000' }],
+      unallocated: '0.0000',
+      cashier: 'Tenant Owner',
+    });
+    expect(z?.cash).toMatchObject({
+      opening: '0.0000',
+      receipts: '4000.0000',
+      stampDuty: '40.0000',
+      other: '5000.0000',
+      expected: '9040.0000',
+    });
+    expect(z?.denominations).toEqual([
+      { value: '1000', count: 9 },
+      { value: '20', count: 2 },
+    ]);
+    const none = await w.validate((tx, v) => prints.dailyClosing(tx, v, client));
+    expect(none).toBeNull();
+  });
+});
