@@ -36,6 +36,8 @@ export const tourCompany = legalParty.extend({
   vanIssueMode: z.enum(['BL_THEN_FACTURE', 'DIRECT_FACTURE']),
 });
 
+export type TourCompany = z.infer<typeof tourCompany>;
+
 export const vanDocumentType = z.enum(['BL', 'FACTURE', 'PAYMENT_RECEIPT', 'STOCK_OPERATION']);
 export type VanDocumentType = z.infer<typeof vanDocumentType>;
 
@@ -61,6 +63,8 @@ export const tourDevice = z.object({
   /** This year's series, and next year's when the tour may last past 31 December. */
   series: z.array(deviceSeries),
 });
+
+export type TourDevice = z.infer<typeof tourDevice>;
 
 export const legalRulesetData = z.object({
   id: uuid,
@@ -148,35 +152,41 @@ export type TourProduct = z.infer<typeof tourProduct>;
 /** The prices of one group of clients. Clients who pay the same share one tariff. */
 export const tariff = z.object({
   id: z.string(),
-  prices: z.array(
+  products: z.array(
     z.object({
-      packagingId: uuid,
-      /** Rising quantities of that packaging. The last row reached applies. */
-      steps: z
-        .array(
-          z.object({
-            minQuantity: positiveDecimalString,
-            unitPriceHt: positiveDecimalString,
-            discountRate: z.string(),
-            priceListItemId: uuid.nullable(),
-          }),
-        )
-        .min(1),
-    }),
-  ),
-  promotions: z.array(
-    z.object({
-      id: uuid,
-      kind: z.enum(['FREE_UNITS', 'PERCENT_DISCOUNT', 'AMOUNT_DISCOUNT']),
       productId: uuid,
-      /** Packaging that is counted. Null: base units. */
-      packagingId: uuid.nullable(),
-      buyQuantity: positiveDecimalString,
-      freeProductId: uuid.nullable(),
-      freePackagingId: uuid.nullable(),
-      freeQuantity: positiveDecimalString.nullable(),
-      discountValue: positiveDecimalString.nullable(),
-      isRepeatable: z.boolean(),
+      /** Negotiated prices, then the client's tier, then the base list. The first match wins. */
+      sources: z.array(
+        z.object({
+          rule: z.enum(['CLIENT', 'TIER', 'BASE']),
+          priceListId: uuid,
+          rows: z.array(
+            z.object({
+              id: uuid,
+              packagingId: uuid,
+              /** In units of that packaging. */
+              minQuantity: positiveDecimalString,
+              unitPriceHt: positiveDecimalString,
+              discountRate: z.string(),
+            }),
+          ),
+        }),
+      ),
+      /** Promotions already known to concern this product, these clients and this day. */
+      offers: z.array(
+        z.object({
+          promotionId: uuid,
+          kind: z.enum(['FREE_UNITS', 'PERCENT_DISCOUNT', 'AMOUNT_DISCOUNT']),
+          /** Packaging that is counted. Null: base units. */
+          countedPackagingId: uuid.nullable(),
+          buyQuantity: positiveDecimalString,
+          isRepeatable: z.boolean(),
+          discountValue: positiveDecimalString.nullable(),
+          free: z
+            .object({ productId: uuid, packagingId: uuid, quantity: positiveDecimalString })
+            .nullable(),
+        }),
+      ),
     }),
   ),
 });
@@ -206,8 +216,10 @@ export const tourClient = legalParty.extend({
   /** Null: no ceiling. */
   creditLimit: decimalString.nullable(),
   blocksOnCreditLimit: z.boolean(),
-  /** Invoices, uninvoiced BLs and cheques not yet cashed, less payments, at loading. */
-  exposure: decimalString,
+  /** Invoices and uninvoiced BLs, less payments, at loading. */
+  owed: decimalString,
+  /** Checks and drafts received but not yet cashed. They still count against the ceiling. */
+  pendingInstruments: positiveDecimalString,
   openItems: z.array(openItem),
   /** Place in the tour. Null: known client, not on today's route. */
   position: z.int().nullable(),
@@ -248,6 +260,8 @@ export const tourPlan = z.object({
   route: z.object({ id: uuid, name: z.string() }).nullable(),
   driver: z.object({
     id: uuid,
+    /** The account every action of this tour is recorded under. */
+    userId: uuid,
     fullName: z.string(),
     /** Printed on a BL that stands in for an invoice (decree 05-468, art. 15). */
     idNumber: nullableText,
@@ -263,6 +277,8 @@ export const tourPlan = z.object({
     lastClosedOn: fiscalDate.nullable(),
     cumulativeSalesTtc: decimalString,
   }),
+  /** Where checks go. They never enter the cashbox. Null: this company takes no checks. */
+  checkPortfolio: z.object({ id: uuid, code: z.string() }).nullable(),
   /** The slip that travels with the goods: `BT-2027-000012`. */
   loadingSlip: z.object({ transferId: uuid, number: z.string(), date: fiscalDate }),
   load: z.array(loadLine),
