@@ -76,6 +76,8 @@ export interface SlipFacts {
   readonly children: number;
   readonly time: MonthTime;
   readonly rubriques: readonly AppliedRubrique[];
+  /** Commissions to pay with this slip. */
+  readonly commissions: Decimal;
   readonly advances: readonly AdvanceDue[];
   /** A correction keeps what was taken from advances, whatever the new net is. */
   readonly keepAdvances?: boolean;
@@ -87,6 +89,8 @@ export interface Slip {
   readonly paidDays: Decimal;
   readonly workedHours: Decimal;
   readonly variables: Readonly<Record<string, string>>;
+  /** False when no rubrique of the slip pays the commissions: they stay due. */
+  readonly paysCommissions: boolean;
   readonly issues: readonly SlipIssue[];
 }
 
@@ -145,6 +149,9 @@ function evaluateRubrique(
   }
 }
 
+const readsCommissions = (formula: string | null): boolean =>
+  /\bCOMMISSIONS\b/i.test(formula ?? '');
+
 export function buildSlip(facts: SlipFacts): Slip {
   const { ruleset, time } = facts;
   const issues: SlipIssue[] = [];
@@ -168,6 +175,7 @@ export function buildSlip(facts: SlipFacts): Slip {
     ANCIENNETE: count(facts.seniorityYears),
     ENFANTS: count(facts.children),
     SNMG: minimum,
+    COMMISSIONS: facts.commissions,
   };
 
   const lines: SlipLine[] = [];
@@ -203,6 +211,20 @@ export function buildSlip(facts: SlipFacts): Slip {
         params: { rubrique: item.code, reason: error.code },
       });
     }
+  }
+
+  const paysCommissions =
+    facts.commissions.isZero() ||
+    applied.some(
+      ({ item, amount }) =>
+        item.kind === 'EARNING' && !amount.isZero() && readsCommissions(item.formula),
+    );
+  if (!paysCommissions && !facts.keepAdvances) {
+    issues.push({
+      severity: 'WARNING',
+      code: 'commissions_unpaid',
+      params: { amount: toAmount(facts.commissions) },
+    });
   }
 
   const amounts = (kind: RubriqueKind) =>
@@ -329,8 +351,12 @@ export function buildSlip(facts: SlipFacts): Slip {
     result,
     paidDays: time.paidDays,
     workedHours: time.workedHours,
+    paysCommissions,
+    // A correction reads them back: it must not find commissions this slip did not pay.
     variables: Object.fromEntries(
-      Object.entries(fixed).map(([name, value]) => [name, toAmount(value)]),
+      Object.entries({ ...fixed, COMMISSIONS: paysCommissions ? facts.commissions : ZERO }).map(
+        ([name, value]) => [name, toAmount(value)],
+      ),
     ),
     issues,
   };
