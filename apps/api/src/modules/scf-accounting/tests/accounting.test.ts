@@ -1,5 +1,6 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { accountingPreflight } from '../preflight.js';
 import { cash, createWorld, purchase, sale, stock, type Company, type World } from './world.js';
 
 let w: World;
@@ -579,6 +580,24 @@ describe('periods and years', () => {
     const step = { params: { id: january!.id }, body: { version: 1 } };
     expect(await c.refused(api.accountingPeriods.close, step)).toBe('accounting.period_not_ready');
     expect(await c.refused(api.accountingPeriods.lock, step)).toBe('accounting.period_not_ready');
+  });
+
+  it('warns before the module is switched off', async () => {
+    const c = await w.company();
+    const { tenantId } = c;
+    const check = () =>
+      w.db.withPlatform(async (tx) => {
+        await w.db.setTenant(tx, tenantId);
+        return accountingPreflight.run(tx, tenantId);
+      });
+    await open(c);
+    expect(await check()).toEqual({ blockers: [], warnings: [] });
+    await c.publish('inventory.operation.validated.v1', stock('OPENING', '10.0000'));
+    await w.deliver();
+    expect(await check()).toEqual({
+      blockers: [],
+      warnings: [{ code: 'preflight.scf_accounting.open_period', count: 1 }],
+    });
   });
 });
 

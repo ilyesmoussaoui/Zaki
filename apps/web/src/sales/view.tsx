@@ -393,4 +393,4 @@ function CloseOrderDialog({ document, onClose }: { document: SalesDocument; onCl
 export type Summary = Api.SalesDocumentSummary;
 /** What was settled already counts the avoirs set against the invoice. */
 export const leftOf = (document: Summary): string =>
-  subtract(document.totalTtc, document.settledAmount);
+  subtract(document.owedAmount, document.settledAmount);

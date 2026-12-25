@@ -10,4 +10,5 @@ docker/secrets/
 backups/
 *.tsbuildinfo
 apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
 .data/

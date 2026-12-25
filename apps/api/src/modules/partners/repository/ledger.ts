@@ -333,6 +333,20 @@ export async function refreshOldestDueDate(
   });
 }
 
+/** Everything written up to the end of a day, for one side of the company. */
+export async function sideBalanceOn(
+  tx: TenantTx,
+  c: Company,
+  side: $Enums.LedgerSide,
+  asOf: IsoDate,
+): Promise<string> {
+  const { _sum } = await tx.partnerLedgerEntry.aggregate({
+    where: { dossierId: c.dossierId, side, entryDate: { lte: toDbDate(asOf) } },
+    _sum: { amount: true },
+  });
+  return text4(D(_sum.amount ?? '0'));
+}
+
 export async function readStatement(
   tx: TenantTx,
   c: Company,

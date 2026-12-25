@@ -502,7 +502,7 @@ export const trialBalance = {
       /** Movements of the journals over the same dates. Equal to the movement columns. */
       journals: z.object({ debit: decimalString, credit: decimalString }),
       balanced: z.boolean(),
-      /** Some period is still open, or operations are waiting. */
+      /** Some period is not locked yet, or operations are waiting. */
       provisional: z.boolean(),
     }),
   }),

@@ -88,7 +88,7 @@ export async function startWorld() {
     });
   };
 
-  async function vendorCall(method: 'GET' | 'POST', path: string, body?: object | Buffer) {
+  async function vendorCall(method: 'GET' | 'POST' | 'PUT', path: string, body?: object | Buffer) {
     const response = await cloud.inject({
       method,
       url: `/platform/v1${path}`,

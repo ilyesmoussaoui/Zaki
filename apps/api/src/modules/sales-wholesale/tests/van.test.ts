@@ -141,6 +141,39 @@ describe('sales made on a van', () => {
     });
   });
 
+  it('gives the office invoice of a van BL the cost that stock found later', async () => {
+    const c = await w.company();
+    const [van, client, water] = [await enrol(c), await c.client(), await c.product()];
+    const record = await sell(c, van, 'BL', client.id, water.id);
+    await send(c, van, record);
+    const [line] = record.lines;
+    if (!line) throw new Error('The van sold nothing');
+    await c.validating((tx, v) =>
+      w.inventory.issueSale(tx, v, {
+        salesDocumentId: record.id,
+        date: record.issueDate,
+        lines: [
+          {
+            salesLineId: line.id,
+            productId: water.id,
+            warehouseId: c.depotId,
+            quantity: '10.0000',
+            packagingId: null,
+            packagingQuantity: null,
+            reservedLineId: null,
+          },
+        ],
+      }),
+    );
+    const invoice = ok(
+      await c.call(api.salesDocuments.convert, {
+        params: { id: record.id },
+        body: { to: 'FACTURE' },
+      }),
+    );
+    expect(ok(await c.validate(invoice)).document.marginTotal).toBe('400.0000');
+  });
+
   it('refuses a number that is not the next one of the van', async () => {
     const c = await w.company();
     const [van, client, water] = [await enrol(c), await c.client(), await c.product()];

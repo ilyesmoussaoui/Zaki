@@ -27,7 +27,7 @@ import {
   stockTransferPrint,
   stockValueOn,
 } from './modules/inventory/index.js';
-import { createPartners } from './modules/partners/index.js';
+import { createPartners, customerBalanceOn, supplierBalanceOn } from './modules/partners/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -62,8 +62,12 @@ import {
   uninvoicedDeliveries,
   type SalesDeps,
 } from './modules/sales-wholesale/index.js';
+import {
+  accountingPreflight,
+  createScfAccounting,
+  periodLockSerializer,
+} from './modules/scf-accounting/index.js';
 import { createReportsExports } from './modules/reports-exports/index.js';
-import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Cache } from './platform/cache/index.js';
 import type { Database } from './platform/database/index.js';
@@ -90,6 +94,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   checkPortfolioPreflight,
   payrollPreflight,
   cashVanPreflight,
+  accountingPreflight,
   commissionsPreflight,
 ];
 
@@ -123,7 +128,6 @@ export function createErp(parts: {
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
-  /** Of the running software, printed in the export pack. */
   readonly version: string;
 }): ApiModule[] {
   const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
@@ -168,6 +172,7 @@ export function createErp(parts: {
     partners,
     catalog: catalog.catalog,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
     fiscal: fiscalDz,
     quota: {
       take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
@@ -228,14 +233,19 @@ export function createErp(parts: {
       snapshots,
       auditIsca: audit,
       partners,
-      subLedgers: { stockValue: stockValueOn, treasury: treasuryBalancesOn },
+      subLedgers: {
+        customers: customerBalanceOn,
+        suppliers: supplierBalanceOn,
+        stockValue: stockValueOn,
+        treasury: treasuryBalancesOn,
+      },
     }),
     createCustomFields({
       db,
       company: companyPrintSource(files),
       sources: {
         ...treasury.prints,
-        ...salesPrintSources({ partners }),
+        ...salesPrintSources({ partners, deposits: packaging.deposits }),
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
