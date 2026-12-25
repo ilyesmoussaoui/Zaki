@@ -144,7 +144,7 @@ export const loadingSlip = (tx: TenantTx, tourId: string) =>
     include: {
       fromWarehouse: { select: { id: true, code: true, name: true } },
       stockTransferLines: {
-        include: { ...goods, packaging: { select: { nameFr: true } } },
+        include: { ...goods, packaging: { select: { nameFr: true, nameAr: true } } },
         orderBy: { lineNo: 'asc' },
       },
     },
@@ -163,10 +163,13 @@ async function loadingOf(tx: TenantTx, tourId: string): Promise<TourDetail['load
       sku: l.product.sku,
       nameFr: l.product.nameFr,
       nameAr: l.product.nameAr,
+      packagingId: l.packagingId,
       packaging: l.packaging.nameFr,
+      packagingAr: l.packaging.nameAr,
       packagingQuantity: text4(D(l.packagingQuantity)),
       quantity: text4(D(l.quantity)),
       received: isChecked ? text4(D(l.receivedQuantity)) : null,
+      lotId: l.lotId,
       lotNumber: l.lot?.lotNumber ?? null,
     })),
   };

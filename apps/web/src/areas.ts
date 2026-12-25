@@ -13,6 +13,7 @@ import { purchases } from './purchases/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
+import { tours } from './tours/index.js';
 import { treasury } from './treasury/index.js';
 
 const settings: AreaScreens = {
@@ -42,6 +43,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...treasury,
   ...clients,
   ...accounting,
+  ...tours,
   ...fiscal,
   ...customFields,
   ...printTemplates,

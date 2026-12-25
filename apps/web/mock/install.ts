@@ -22,6 +22,7 @@ import { sales } from './sales.js';
 import { server } from './server.js';
 import { salesReps } from './sales-reps.js';
 import { stock } from './stock.js';
+import { tours } from './tours.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
 import type { MockState } from './state.js';
@@ -93,6 +94,7 @@ const AREAS: readonly MockArea[] = [
   stock,
   treasury,
   fiscal,
+  tours,
   payroll,
   accounting,
   server,

@@ -125,6 +125,9 @@ function priced(doc: Doc, input: Input): Doc {
       productionDate: line.productionDate ?? null,
       expiryDate: line.expiryDate ?? null,
       remainingQuantity: quantity,
+      lotNumber: line.lotNumber ?? null,
+      productionDate: line.productionDate ?? null,
+      expiryDate: line.expiryDate ?? null,
     };
   });
   const net = sum(lines.map(({ lineHt }) => lineHt));
@@ -224,6 +227,9 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   totalTtc: '0',
   netPayable: '0',
   settledAmount: '0',
+  netPayable: '0',
+  packagingDeposits: [],
+  packagingDepositTotal: '0',
   settlementStatus: 'UNPAID',
   fulfilmentStatus: type === 'BON_COMMANDE' || type === 'BON_RECEPTION' ? 'OPEN' : 'NOT_APPLICABLE',
   cancellationStatus: 'NONE',
