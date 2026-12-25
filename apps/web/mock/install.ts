@@ -7,6 +7,7 @@ import {
 import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
+import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { clients } from './clients.js';
 import { sales } from './sales.js';
@@ -50,12 +51,17 @@ const PLANS: Record<string, EntitlementSnapshot> = {
       'payroll_hr',
       'scf_accounting',
     ],
-    flags: ['enable_check_portfolio', 'enable_promo_free_units'],
+    flags: [
+      'enable_check_portfolio',
+      'enable_promo_free_units',
+      'enable_auto_scf_posting',
+      'enable_accountant_portal',
+    ],
   }),
 };
 
 /** One line per area, from `mock/<area>.ts`. */
-const AREAS: readonly MockArea[] = [catalog, clients, sales, treasury];
+const AREAS: readonly MockArea[] = [catalog, clients, sales, treasury, accounting];
 
 export function createState(): MockState {
   const system = Object.entries(SYSTEM_ROLES).map(([code, role]): Role => ({
@@ -125,7 +131,7 @@ export function createState(): MockState {
       legalName: 'EURL Tell Blida',
       legalNameAr: 'م.ذ.ش.و تل البليدة',
       isDefault: false,
-      permissions: ['company.dossier.read'],
+      permissions: ['company.dossier.read', 'accounting.entry.read', 'accounting.portal.read'],
     },
   ];
   return {
