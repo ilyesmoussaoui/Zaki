@@ -1,5 +1,6 @@
 import { lazy, type ComponentType } from 'react';
 import { clients } from './clients/index.js';
+import { payroll } from './payroll/index.js';
 import { sales } from './sales/index.js';
 
 /**
@@ -28,5 +29,6 @@ const settings: AreaScreens = {
 export const SCREENS: Readonly<Partial<Record<string, ComponentType>>> = {
   ...settings,
   ...sales,
+  ...payroll,
   ...clients,
 };
