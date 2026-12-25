@@ -48,6 +48,7 @@ import {
   closingSerializer,
   createTreasury,
   openCashDaysProbe,
+  provisionTreasury,
   transactionSerializer,
   treasuryBalancesOn,
 } from './modules/treasury/index.js';
@@ -104,6 +105,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
 export const provisionCompany: ProvisionCompany = async (tx, company) => {
   await provisionCatalog(tx, company);
   await provisionInventory(tx, company);
+  await provisionTreasury(tx, company);
 };
 
 const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
