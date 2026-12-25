@@ -283,7 +283,7 @@ const partBase = {
   /** Puts a `CHECK` or `DRAFT` in the portfolio. */
   instrument: gated(instrumentInput.optional(), portfolio),
 };
-const receiptPart = z.strictObject({
+export const receiptPart = z.strictObject({
   ...partBase,
   /** What comes off the debt. Exactly one of `amount` and `tendered`. */
   amount: cashAmount.optional(),

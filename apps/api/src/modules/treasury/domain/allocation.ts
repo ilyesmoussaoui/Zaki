@@ -23,9 +23,6 @@ export function settleInOrder(amount: Decimal, items: readonly Owed[]): Share[] 
   return shares;
 }
 
-export const total = (amounts: readonly Decimal[]): Decimal =>
-  amounts.reduce((sum, amount) => sum.plus(amount), D(0));
-
 /**
  * A split payment is several receipts, and the ledger matches each of them. The first part
  * pays the first items, the next part continues where it stopped. Money left over stays with
