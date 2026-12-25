@@ -73,19 +73,35 @@ async function take(
   };
 }
 
-export const numbering: Pick<FiscalDz, 'allocateNumber' | 'openDeviceSeries' | 'importNumber'> = {
-  allocateNumber: (tx, v, { documentType, issueDate }) =>
-    take(
-      tx,
-      v,
-      {
-        dossierId: v.dossierId,
-        documentType,
-        fiscalYear: yearOf(issueDate),
-        seriesCode: 'MAIN',
-      },
-      issueDate,
-    ),
+/** The main series if it is free or ours, otherwise one that carries this machine's code. */
+async function officeSeries(tx: TenantTx, v: ValidationScope, key: Omit<SeriesKey, 'seriesCode'>) {
+  const main = await tx.numberingSeries.findFirst({
+    where: { ...key, seriesCode: 'MAIN' },
+    select: { ownerNodeId: true },
+  });
+  if (!main || main.ownerNodeId === v.nodeId) return 'MAIN';
+  const node = await tx.syncNode.findFirstOrThrow({
+    where: { id: v.nodeId },
+    select: { code: true },
+  });
+  return node.code;
+}
+
+export const numbering: Pick<
+  FiscalDz,
+  'allocateNumber' | 'closeSeries' | 'openDeviceSeries' | 'importNumber'
+> = {
+  async allocateNumber(tx, v, { documentType, issueDate }) {
+    const key = { dossierId: v.dossierId, documentType, fiscalYear: yearOf(issueDate) };
+    return take(tx, v, { ...key, seriesCode: await officeSeries(tx, v, key) }, issueDate);
+  },
+
+  async closeSeries(tx, ctx, nodeId, reason) {
+    await tx.numberingSeries.updateMany({
+      where: { dossierId: ctx.dossierId, ownerNodeId: nodeId, status: 'OPEN' },
+      data: { status: 'CLOSED', closedAt: ctx.now, closedReason: reason },
+    });
+  },
 
   async openDeviceSeries(tx, ctx, { nodeId, documentType, fiscalYear, seriesCode }) {
     if (seriesCode === 'MAIN') throw new Error('A device never writes in the main series');

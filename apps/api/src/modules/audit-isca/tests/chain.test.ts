@@ -1,4 +1,3 @@
-import { generateKeyPairSync } from 'node:crypto';
 import { canonicalize, chainGenesis, nextEntry } from '@zaki/fiscal-engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TenantTx } from '../../../platform/database/index.js';
@@ -12,7 +11,8 @@ import {
   type TestDatabase,
   type TestTenant,
 } from '../../../testing/index.js';
-import { createAuditIsca } from '../index.js';
+import { createAuditIsca, type OwnNode } from '../index.js';
+import { testDeps } from '../testing/deps.js';
 
 const NOW = new Date('2027-01-04T08:15:30.120Z');
 const later = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
@@ -23,7 +23,8 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-const cloud = () => createAuditIsca({ db: t.db, own: { kind: 'CLOUD' } });
+const server = (own: OwnNode) => createAuditIsca(testDeps(t, { own }));
+const cloud = () => server({ kind: 'CLOUD' });
 
 async function company(): Promise<TestTenant & { nodeId: string }> {
   const tenant = await createTenant(t);
@@ -31,31 +32,13 @@ async function company(): Promise<TestTenant & { nodeId: string }> {
 }
 
 /** A chain event is the smallest record that can be chained. */
-async function event(tx: TenantTx, v: ValidationScope, calls = cloud().calls) {
-  const id = await newId(t);
-  const reason = 'Test';
-  const stamp = await calls.append(tx, v, {
-    type: 'CHAIN_EVENT',
-    id,
-    documentNumber: null,
-    payload: { schema: 'chain_event.v1', id, reason },
+const event = async (tx: TenantTx, v: ValidationScope, calls = cloud().calls) =>
+  calls.recordEvent(tx, v, {
+    id: await newId(t),
+    kind: 'RESTORE',
+    details: { backup: '2027-01-03' },
+    reason: 'Test',
   });
-  await tx.iscaChainEvent.create({
-    data: {
-      tenantId: v.tenantId,
-      dossierId: v.dossierId,
-      id,
-      kind: 'RESTORE',
-      details: {},
-      reason,
-      chainId: stamp.chainId,
-      sequenceNo: stamp.sequenceNo,
-      prevHash: stamp.prevHash,
-      recordHash: stamp.recordHash,
-    },
-  });
-  return stamp;
-}
 const validate = (ctx: DossierContext, module = cloud()) =>
   t.db.withTenant(ctx, async (tx) => event(tx, await module.calls.begin(tx, ctx), module.calls));
 
@@ -139,9 +122,6 @@ describe('begin and append', () => {
 });
 
 describe('which server may validate', () => {
-  const pem = () =>
-    generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString();
-
   it('refuses a company without a node, or closed for good', async () => {
     const tenant = await createTenant(t);
     const ctx = dossierContext(tenant, NOW);
@@ -155,20 +135,54 @@ describe('which server may validate', () => {
   });
 
   it('lets a local server validate its own companies and no others', async () => {
-    const key = pem();
     const tenant = await createTenant(t);
-    await giveHomeNode(t, tenant, { kind: 'LOCAL_SERVER', publicKeyPem: key });
+    const key = await giveHomeNode(t, tenant, { kind: 'LOCAL_SERVER' });
     const ctx = dossierContext(tenant, NOW);
-    const server = (publicKeyPem: string) =>
-      createAuditIsca({ db: t.db, own: { kind: 'LOCAL_SERVER', publicKeyPem } });
+    const local = (nodeId: string) => server({ kind: 'LOCAL_SERVER', nodeId });
     await expect(validate(ctx)).rejects.toMatchObject({ code: 'fiscal.wrong_node' });
-    await expect(validate(ctx, server(pem()))).rejects.toMatchObject({ code: 'fiscal.wrong_node' });
-    expect((await validate(ctx, server(key))).sequenceNo).toBe(1n);
+    await expect(validate(ctx, local(await newId(t)))).rejects.toMatchObject({
+      code: 'fiscal.wrong_node',
+    });
+    expect((await validate(ctx, local(key))).sequenceNo).toBe(1n);
 
     const back = dossierContext(tenant, later(-3600));
-    await expect(validate(back, server(key))).rejects.toMatchObject({ code: 'audit.clock_behind' });
+    await expect(validate(back, local(key))).rejects.toMatchObject({ code: 'audit.clock_behind' });
     // Two requests that crossed on their way.
-    await validate(dossierContext(tenant, later(-1)), server(key));
+    await validate(dossierContext(tenant, later(-1)), local(key));
+  });
+});
+
+describe('a company that moves to another server', () => {
+  it('closes the old chain and names its end in the new one', async () => {
+    const tenant = await company();
+    const ctx = dossierContext(tenant, NOW);
+    const old = await validate(ctx);
+    await t.sql(`UPDATE sync_nodes SET status = 'RETIRED', code = 'OLD' WHERE id = $1`, [
+      tenant.nodeId,
+    ]);
+    const nodeId = await giveHomeNode(t, tenant, { kind: 'LOCAL_SERVER' });
+    const { calls } = server({ kind: 'LOCAL_SERVER', nodeId });
+    const stamp = await t.db.withTenant(ctx, (tx) =>
+      calls.takeOver(tx, ctx, { nodeId: tenant.nodeId, reason: 'RESTORED' }),
+    );
+    expect(stamp.sequenceNo).toBe(1n);
+    const [row] = await t.sql<{ canonical_text: string }>(
+      'SELECT canonical_text FROM isca_chain_entries WHERE chain_id = $1',
+      [stamp.chainId],
+    );
+    expect(JSON.parse(row?.canonical_text ?? '')).toMatchObject({
+      kind: 'RESTORE',
+      details: {
+        previous_node_id: tenant.nodeId,
+        previous_chain: {
+          chain_id: old.chainId,
+          sequence_no: '1',
+          record_hash: old.recordHash,
+        },
+      },
+    });
+    const [chain] = await t.sql('SELECT status FROM isca_chains WHERE id = $1', [old.chainId]);
+    expect(chain?.status).toBe('CLOSED');
   });
 });
 
