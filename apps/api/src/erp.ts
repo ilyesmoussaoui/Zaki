@@ -105,7 +105,6 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   commissionsPreflight,
   cashVanPreflight,
   importPreflight,
-  ownerAlertsPreflight,
 ];
 
 /** What a new company starts with. */

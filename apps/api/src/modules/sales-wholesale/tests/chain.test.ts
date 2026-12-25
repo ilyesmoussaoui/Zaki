@@ -88,6 +88,13 @@ describe('a draft', () => {
       ['20.0000', false, '2000.0000'],
       ['2.0000', true, '0.0000'],
     ]);
+    const other = await c.product();
+    const two = await c.draft('FACTURE', client.id, [
+      { productId: water.id, quantity: '20' },
+      { productId: other.id, quantity: '1' },
+    ]);
+    // The free goods stand under the line that earned them.
+    expect(two.lines.map((l) => l.productId)).toEqual([water.id, water.id, other.id]);
     const saved = ok(
       await c.call(api.salesDocuments.save, {
         params: { id: draft.id },

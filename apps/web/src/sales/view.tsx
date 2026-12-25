@@ -82,7 +82,10 @@ export function DocumentView({
       document.lines.map((line) => ({ ...lineFrom(line, line.id), figures: line, fresh: true })),
     [document],
   );
-  const columns = useLineColumns({ warehouses: depots });
+  const columns = useLineColumns({
+    warehouses: depots,
+    movesStock: document.type !== 'DEVIS' && document.type !== 'BC',
+  });
   const convert = useAction(api.salesDocuments.convert, {
     refresh: [api.salesDocuments.list, api.salesDocuments.get],
     onDone: (next) => {

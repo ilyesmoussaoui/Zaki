@@ -35,3 +35,8 @@
     }
   }
 }
+
+/* The bar of keys covers the foot of the page: the field being typed must stop above it. */
+html {
+  scroll-padding-bottom: 104px;
+}

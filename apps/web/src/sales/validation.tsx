@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { call } from '../api.js';
 import { ApprovalDialog, approvableBy } from '../shared/approval.js';
+import { InView } from '../shared/in-view.js';
 import { isAway, sure } from '../shared/sure.js';
 import type { SalesDocument } from './documents.js';
 import { useT } from './messages.js';
@@ -144,22 +145,26 @@ export function RefusalNotice({
   if (approvable) return null;
   if (clientId && code === 'sales.client_identity_incomplete') {
     return (
-      <Notice tone="bad" action={<OpenClient id={clientId} />}>
-        <IdentityGap fields={String(params?.missing ?? '').split(',')} />
-      </Notice>
+      <InView key={refusal.attempt.key}>
+        <Notice tone="bad" action={<OpenClient id={clientId} />}>
+          <IdentityGap fields={String(params?.missing ?? '').split(',')} />
+        </Notice>
+      </InView>
     );
   }
   return (
-    <ErrorNotice
-      error={refusal.error}
-      {...(again
-        ? {
-            onRetry: () => {
-              void again();
-            },
-          }
-        : {})}
-    />
+    <InView key={refusal.attempt.key}>
+      <ErrorNotice
+        error={refusal.error}
+        {...(again
+          ? {
+              onRetry: () => {
+                void again();
+              },
+            }
+          : {})}
+      />
+    </InView>
   );
 }
 
