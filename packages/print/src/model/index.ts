@@ -19,6 +19,7 @@ export {
   printProof,
   printTransport,
   type DocumentRef,
+  type PrintLot,
   type PaymentMode,
   type PrintParty,
   type PrintProof,

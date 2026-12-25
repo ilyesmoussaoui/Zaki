@@ -71,10 +71,17 @@ const scopeOf = (ctx: DossierContext, head: Head): ValidationScope => ({
   chainId: head.id,
 });
 
-export type ChainCalls = Pick<
+export interface ChainCalls extends Pick<
   AuditIsca,
   'begin' | 'append' | 'importEntry' | 'openDeviceChain' | 'deviceScope' | 'position'
->;
+> {
+  /** Ends the chain of a machine for good. Null when it never recorded anything. */
+  closeChain(
+    tx: TenantTx,
+    ctx: DossierContext,
+    nodeId: string,
+  ): Promise<{ chainId: string; sequenceNo: bigint; recordHash: string } | null>;
+}
 
 export function chainCalls(own: OwnNode): ChainCalls {
   /** The machine that validates for this company, once it is known to be this one. */
@@ -82,7 +89,7 @@ export function chainCalls(own: OwnNode): ChainCalls {
     const dossier = await tx.dossier.findFirst({
       where: { id: dossierId },
       select: {
-        homeNode: { select: { id: true, kind: true, status: true, publicKey: true } },
+        homeNode: { select: { id: true, kind: true, status: true } },
       },
     });
     if (!dossier) throw new AppError('resource.not_found');
@@ -91,7 +98,7 @@ export function chainCalls(own: OwnNode): ChainCalls {
     const isThis =
       node.kind === own.kind &&
       node.status === 'ACTIVE' &&
-      (own.kind === 'CLOUD' || node.publicKey.trim() === own.publicKeyPem.trim());
+      (own.kind === 'CLOUD' || node.id === own.nodeId);
     if (!isThis) throw new AppError('fiscal.wrong_node');
     return node.id;
   }
@@ -222,6 +229,18 @@ export function chainCalls(own: OwnNode): ChainCalls {
         now: occurredAt,
         fiscalDate: fiscalDateOf(occurredAt),
       };
+    },
+
+    async closeChain(tx, ctx, nodeId) {
+      const head = await lockChain(tx, ctx.tenantId, { dossierId: ctx.dossierId, nodeId });
+      if (!head) return null;
+      if (head.status !== 'CLOSED') {
+        await tx.iscaChain.updateMany({
+          where: { id: head.id },
+          data: { status: 'CLOSED', closedAt: ctx.now },
+        });
+      }
+      return { chainId: head.id, sequenceNo: head.head_sequence_no, recordHash: head.head_hash };
     },
 
     async position(tx, v, before) {

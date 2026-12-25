@@ -16,6 +16,20 @@ export interface AuditIsca {
    */
   append(tx: TenantTx, v: ValidationScope, record: ChainRecord): Promise<ChainStamp>;
 
+  /** Adds a chain event: a restore, a retired device, or documents recovered from paper. */
+  recordEvent(tx: TenantTx, v: ValidationScope, event: NewChainEvent): Promise<ChainStamp>;
+
+  /**
+   * Run once by the new home node of a company, in the transaction that names it. Closes the
+   * chain of the old node and opens the new one with an event that states where the old one
+   * ended, so the two are tied together. Close the old series with `fiscalDz.closeSeries`.
+   */
+  takeOver(
+    tx: TenantTx,
+    ctx: DossierContext,
+    from: { readonly nodeId: string; readonly reason: 'RESTORED' | 'MOVED' },
+  ): Promise<ChainStamp>;
+
   /**
    * Stores an entry that a device made in its own chain, unchanged. `device` comes from
    * `deviceScope`. Refuses with `audit.link_broken` anything that does not extend the chain.
@@ -37,6 +51,15 @@ export interface AuditIsca {
 
   /** Last sequence number, or the last one before `before`. 0 for an empty chain. */
   position(tx: TenantTx, v: ValidationScope, before?: Date): Promise<bigint>;
+}
+
+export interface NewChainEvent {
+  /** Chosen by the caller, a UUIDv7. */
+  readonly id: string;
+  readonly kind: $Enums.ChainEventKind;
+  /** Plain JSON without numbers: write them as text. */
+  readonly details: { readonly [key: string]: CanonicalValue };
+  readonly reason: string;
 }
 
 /** An entry as a device hashed and signed it. The same shape as in packages/contracts. */
