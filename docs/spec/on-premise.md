@@ -48,7 +48,7 @@ A new table joins by itself. Its primary key must start with `tenant_id`. A tabl
 
 ## 4. Backup and restore
 
-`zaki.sh backup`, and every night: the database, the files and their SHA-256. The key and position of the server are deliberately not part of it. At start, the server compares them with its database. If they disagree, because a backup was put back or the disk was replaced, it asks for a new activation code.
+`zaki.sh backup`, and every night: the database, the files and their SHA-256. The key of the server, its position and the identity of the database it was activated with are deliberately not part of it. At start, the server compares them with its database. Every restore makes another database, so even a backup made a minute ago asks for a new activation code: a document printed since then would otherwise lend its number to a second one.
 
 At that activation the cloud says up to which batch it knows the old machine:
 
@@ -62,7 +62,7 @@ Work that was neither sent nor backed up is lost with the machine. With internet
 
 ## 5. Updates
 
-`zaki.sh update <folder>` loads the new images, stops the application, makes a backup, migrates and starts. If the new version is not healthy within five minutes, it puts back the old version and the backup. Nobody worked in between, so nothing is lost and the server keeps its identity.
+`zaki.sh update <folder>` loads the new images, stops the application, makes a backup, migrates and starts. If the new version is not healthy within five minutes, it puts back the old version and the backup. Nobody worked in between, so nothing is lost and the server keeps its identity. This is the only restore that does.
 
 ## 6. Vendor keys
 

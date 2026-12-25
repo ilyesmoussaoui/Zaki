@@ -229,9 +229,14 @@ describe('a customer who moves from the cloud to their own server', () => {
       await running.sync();
       w.internet.isUp = true;
 
-      const { nextKey } = server.folder;
-      await nextKey();
-      await server.folder.adoptNextKey();
+      expect((await server.open()).state).toBe('READY');
+      // The same content and the same position, in another database: a backup put back at once.
+      const [here] = await server.t.sql<{ id: string }>(
+        `SELECT oid::text AS id FROM pg_database WHERE datname = current_database()`,
+      );
+      const activatedWith = await server.folder.database();
+      expect(activatedWith).toMatch(new RegExp(`^\\d+/${here!.id}$`));
+      await server.folder.adoptNextKey(`${activatedWith!}0`);
       expect(await server.open()).toEqual({ state: 'RESTORED' });
       const { code } = await w.register(who.tenantId);
       expect(await server.activate({ code })).toBeNull();
