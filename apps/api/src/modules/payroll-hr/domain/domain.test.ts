@@ -158,6 +158,7 @@ const facts = (over: Partial<SlipFacts> = {}): SlipFacts => ({
   children: 2,
   time: month(),
   rubriques: standard,
+  commissions: D('0'),
   advances: [],
   ...over,
 });
@@ -208,6 +209,21 @@ describe('a payslip', () => {
         code: 'formula_error',
         params: { rubrique: '900', reason: 'division_by_zero' },
       },
+    ]);
+  });
+
+  it('pays commissions with the salary, or says that they stay due', () => {
+    const owed = { commissions: D('8500') };
+    const paid = buildSlip(facts(owed));
+    expect(line(paid, '240')).toBe('8500.00');
+    expect(paid.paysCommissions).toBe(true);
+    const left = buildSlip(
+      facts({ ...owed, rubriques: standard.filter(({ code }) => code !== '240') }),
+    );
+    expect(left.paysCommissions).toBe(false);
+    expect(left.variables.COMMISSIONS).toBe('0.0000');
+    expect(left.issues).toEqual([
+      { severity: 'WARNING', code: 'commissions_unpaid', params: { amount: '8500.0000' } },
     ]);
   });
 

@@ -172,7 +172,7 @@ export function createErp(parts: {
     }),
     treasury.module,
     commissions.module,
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    createPayrollHr({ db, files, audit, fiscal: fiscalDz, commissions: commissions.source }),
     createScfAccounting({
       db,
       snapshots,
