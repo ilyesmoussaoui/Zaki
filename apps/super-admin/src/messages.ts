@@ -1409,4 +1409,7 @@ export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
   'preflight.scf_accounting.open_period',
+  'preflight.batch_fefo.blocked_lots_in_stock',
+  'preflight.batch_fefo.lots_hidden',
+  'preflight.packaging_deposits.balances_open',
 ] as const;
