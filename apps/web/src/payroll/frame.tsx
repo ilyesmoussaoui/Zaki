@@ -40,7 +40,7 @@ export function PayrollDesk({ children }: { children: ReactNode }) {
 }
 
 const ARROW =
-  'grid size-8 place-items-center text-[19px] leading-none hover:bg-well disabled:text-rule rtl:-scale-x-100';
+  'grid size-8 place-items-center text-[19px] leading-none hover:bg-well disabled:text-rule';
 
 /** Something with a before and an after: a month, a year. */
 export function Stepper({
