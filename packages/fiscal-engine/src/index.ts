@@ -12,6 +12,8 @@ export * from './identifiers.js';
 export * from './numbering.js';
 export * from './pricing.js';
 export * from './payloads/treasury.js';
+export * from './payloads/ruleset-stamp.js';
+export * from './payloads/sales-document.js';
 export * from './payroll.js';
 export * from './payslip.js';
 export * from './payloads/payroll-run.js';
