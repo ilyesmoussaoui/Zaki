@@ -1,9 +1,11 @@
+import type { CustomFieldValues } from '@zaki/contracts';
 import type { LegalRuleset } from '@zaki/fiscal-engine';
 import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import { AppError, type DossierContext } from '../../../platform/kernel/index.js';
 import type { ProductFacts } from '../../catalog-colisage/index.js';
+import { customFieldsToSave, readCustomFields } from '../../custom-fields/index.js';
 import { addDays, fromDbDate, fromNullableDate, toDbDate } from '../domain/calendar.js';
 import { invalidField } from '../domain/errors.js';
 import { canBecome, linkKindOf, type SalesType } from '../domain/flow.js';
@@ -55,6 +57,7 @@ export interface DraftHeader {
   readonly salesRepId: string | null;
   readonly paymentMode: NonNullable<DraftInput['paymentTerms']>;
   readonly discount: { readonly rate: string } | { readonly amount: string } | undefined;
+  readonly customFields: CustomFieldValues;
   readonly customerOrderRef: string | null;
   readonly deliveryAddress: string | null;
   readonly vehiclePlate: string | null;
@@ -113,6 +116,7 @@ export function draftingUseCases(deps: SalesDeps) {
     client: ClientRow,
     before: DocumentRow | null,
     warehouseId: string | null,
+    customFields: CustomFieldValues,
   ): DraftHeader {
     if (input.globalDiscountRate !== undefined && input.globalDiscountAmount !== undefined) {
       throw invalidField('globalDiscountAmount', 'rate_or_amount');
@@ -150,6 +154,7 @@ export function draftingUseCases(deps: SalesDeps) {
           : input.globalDiscountAmount !== undefined
             ? { amount: input.globalDiscountAmount }
             : undefined,
+      customFields,
       customerOrderRef: input.customerOrderRef ?? null,
       deliveryAddress: input.deliveryAddress ?? null,
       vehiclePlate: input.vehiclePlate ?? null,
@@ -347,6 +352,7 @@ export function draftingUseCases(deps: SalesDeps) {
         priceTierId: header.priceTierId,
         salesRepId: header.salesRepId,
         paymentMode: header.paymentMode,
+        customFields: header.customFields,
         customerOrderRef: header.customerOrderRef,
         deliveryAddress: header.deliveryAddress,
         vehiclePlate: header.vehiclePlate,
@@ -436,7 +442,13 @@ export function draftingUseCases(deps: SalesDeps) {
       }
       const warehouseId =
         input.warehouseId ?? before?.warehouseId ?? (await defaultWarehouse(tx, d));
-      const header = headerOf(d, type, input, client, before, warehouseId);
+      const customFields = await customFieldsToSave(tx, d, {
+        entity: 'SALES_DOCUMENT',
+        input: input.customFields,
+        previous: before?.customFields ?? null,
+        isDraft: true,
+      });
+      const header = headerOf(d, type, input, client, before, warehouseId, customFields);
       await requireWarehouses(
         tx,
         d,
@@ -541,6 +553,7 @@ export function headerFrom(
     discount: D(source.globalDiscountRate).gt(ZERO)
       ? { rate: source.globalDiscountRate.toFixed(4) }
       : undefined,
+    customFields: readCustomFields(source.customFields),
     customerOrderRef: source.customerOrderRef,
     deliveryAddress: source.deliveryAddress,
     vehiclePlate: source.vehiclePlate,

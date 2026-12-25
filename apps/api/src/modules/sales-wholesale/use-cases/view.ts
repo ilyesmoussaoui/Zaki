@@ -9,6 +9,7 @@ import {
   type DossierContext,
   type TenantContext,
 } from '../../../platform/kernel/index.js';
+import { readCustomFields } from '../../custom-fields/index.js';
 import { fromDbDate, fromNullableDate, toDbDate } from '../domain/calendar.js';
 import { exposureView } from '../domain/credit.js';
 import { D, sum, text4, ZERO, type Money } from '../domain/money.js';
@@ -277,6 +278,7 @@ export function viewUseCases(deps: SalesDeps) {
         paymentTerms: row.paymentMode,
         globalDiscountRate: row.globalDiscountRate.toFixed(4),
         salesRepId: row.salesRepId,
+        customFields: readCustomFields(row.customFields),
         customerOrderRef: row.customerOrderRef,
         deliveryAddress: row.deliveryAddress,
         vehiclePlate: row.vehiclePlate,

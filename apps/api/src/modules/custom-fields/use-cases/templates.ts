@@ -10,7 +10,7 @@ import {
 import type { z } from 'zod';
 import { recordAudit, type Database, type TenantTx } from '../../../platform/database/index.js';
 import { AppError, inDossier, type TenantContext } from '../../../platform/kernel/index.js';
-import { clearDefault, listTemplates, printedDefinitions, readTemplate } from '../repository.js';
+import { activeFields, clearDefault, listTemplates, readTemplate } from '../repository.js';
 
 type Contract = typeof api.printTemplates;
 type Detail = z.input<Contract['get']['response']>;
@@ -25,11 +25,12 @@ function supported(kind: Kind, paper: PaperName) {
 }
 
 const customKeys = async (tx: TenantTx, tenantId: string): Promise<CustomKey[]> =>
-  (await printedDefinitions(tx, tenantId)).map(({ key, labelFr, labelAr }) => ({
-    key,
-    labelFr,
-    labelAr,
-  }));
+  [
+    ...(await activeFields(tx, tenantId, 'SALES_DOCUMENT')),
+    ...(await activeFields(tx, tenantId, 'PARTNER')),
+  ]
+    .filter((field) => field.showOnPrint)
+    .map(({ key, labelFr, labelAr }) => ({ key, labelFr, labelAr }));
 
 type Row = Awaited<ReturnType<typeof listTemplates>>[number];
 const summary = (row: Omit<Row, 'printTemplateVersions'>, versionNo: number) => ({

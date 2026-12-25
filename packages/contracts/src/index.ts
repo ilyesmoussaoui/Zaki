@@ -16,6 +16,19 @@ export * as nodes from './nodes.js';
 export * as api from './api.js';
 export { DENOMINATIONS } from './treasury.js';
 export {
+  CUSTOM_FIELD_ENTITIES,
+  CUSTOM_FIELD_TYPES,
+  customFieldsInput,
+  customFieldsOutput,
+  MAX_CUSTOM_FIELDS,
+  type CustomField,
+  type CustomFieldEntity,
+  type CustomFieldOption,
+  type CustomFieldType,
+  type CustomFieldValue,
+  type CustomFieldValues,
+} from './custom-fields.js';
+export {
   PAPERS,
   TEMPLATE_ISSUES,
   TEMPLATE_KINDS,

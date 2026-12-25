@@ -22,7 +22,7 @@ import {
   stockOperationSerializer,
   stockTransferPrint,
 } from './modules/inventory/index.js';
-import { createPartners } from './modules/partners/index.js';
+import { createPartners, customerBalanceOn, supplierBalanceOn } from './modules/partners/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -175,7 +175,13 @@ export function createErp(parts: {
       fonts: embeddedFontCss,
       version,
     }),
-    createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
+    createScfAccounting({
+      db,
+      snapshots,
+      auditIsca: audit,
+      partners,
+      subLedgers: { customers: customerBalanceOn, suppliers: supplierBalanceOn },
+    }),
     createCustomFields({
       db,
       company: companyPrintSource(files),

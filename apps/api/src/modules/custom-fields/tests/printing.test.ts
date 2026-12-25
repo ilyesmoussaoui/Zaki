@@ -1,14 +1,4 @@
-import {
-  api,
-  createClient,
-  FLAG_KEYS,
-  MODULE_KEYS,
-  PERMISSION_KEYS,
-  QUOTA_KEYS,
-  type ApiError,
-  type EntitlementSnapshot,
-  type PermissionKey,
-} from '@zaki/contracts';
+import { api } from '@zaki/contracts';
 import { RendererError, type PdfRenderer } from '@zaki/print/node';
 import {
   sampleFacture,
@@ -16,36 +6,20 @@ import {
   sampleStatement,
   sampleZClosing,
 } from '@zaki/print/samples';
-import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createMemoryCache } from '../../../platform/cache/index.js';
-import { buildServer } from '../../../platform/http/index.js';
-import type { TenantIdentity } from '../../../platform/kernel/index.js';
-import {
-  createTenant,
-  createTestDatabase,
-  newId,
-  type TestDatabase,
-  type TestTenant,
-} from '../../../testing/index.js';
-import { createCustomFields } from '../index.js';
+import { newId, type TestDatabase, type TestTenant } from '../../../testing/index.js';
+import { codeOf, createHarness, type Harness } from './harness.js';
 
-const NOW = new Date('2027-02-10T09:00:00Z');
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 
+let h: Harness;
 let t: TestDatabase;
-let app: FastifyInstance;
 let tenants: [TestTenant, TestTenant];
+let caller: Harness['caller'];
+let call: Harness['call'];
 let documentId: string;
 let paymentId: string;
 
-/** Who is calling, and what their company bought. Each test may change it. */
-const caller = {
-  tenant: undefined as unknown as TestTenant,
-  permissions: new Set<PermissionKey>(),
-  flags: new Set<string>(),
-  lifecycle: 'ACTIVE' as EntitlementSnapshot['lifecycle'],
-};
 /** What the PDF service was asked to print. */
 let pages: string[] = [];
 let isRendererDown = false;
@@ -61,33 +35,25 @@ const renderer: PdfRenderer = {
   ticket: async () => ({ width: 8, height: 1, data: new Uint8Array(32) }),
 };
 
-const call = createClient({
-  baseUrl: 'http://zaki.test',
-  fetch: async (url, init) => {
-    const headers = Object.fromEntries(new Headers(init?.headers));
-    const response = await app.inject({
-      method: init?.method as 'GET',
-      url: String(url).replace('http://zaki.test', ''),
-      headers,
-      ...(init?.body ? { payload: init.body as string } : {}),
-    });
-    const answer = new Headers();
-    for (const [name, value] of Object.entries(response.headers)) answer.set(name, String(value));
-    return new Response(response.statusCode === 204 ? null : new Uint8Array(response.rawPayload), {
-      status: response.statusCode,
-      headers: answer,
-    });
-  },
-});
-const codeOf = (work: Promise<unknown>) =>
-  work.then(
-    () => 'accepted',
-    (error: ApiError) => error.problem.code,
-  );
-
 beforeAll(async () => {
-  t = await createTestDatabase();
-  tenants = [await createTenant(t), await createTenant(t)];
+  h = await createHarness({
+    company: async () => ({ party: sampleFacture.seller, logo: PNG }),
+    renderer,
+    sources: {
+      salesDocument: async (_tx, ctx, id) =>
+        id === documentId && ctx.dossierId === tenants[0].dossierId
+          ? {
+              ...sampleFacture,
+              customFields,
+              ...(isDraft ? { number: null, proof: null } : {}),
+            }
+          : null,
+      payment: async (_tx, _ctx, id) => (id === paymentId ? samplePaymentReceipt : null),
+      dailyClosing: async () => ({ ...sampleZClosing, number: 'Z-1' }),
+      clientStatement: async (_tx, _ctx, { from, to }) => ({ ...sampleStatement, from, to }),
+    },
+  });
+  ({ t, tenants, caller, call } = h);
   const [{ tenantId, dossierId }] = tenants;
   const partner = await t.insert('partners', {
     id: await newId(t),
@@ -107,75 +73,10 @@ beforeAll(async () => {
     partner_id: partner.id,
     issue_date: '2027-02-10',
   });
-  const identity = (): TenantIdentity => ({
-    tenantId: caller.tenant.tenantId,
-    userId: caller.tenant.userId,
-    username: 'owner',
-    sessionId: 'session',
-    locale: 'fr',
-    isTenantOwner: true,
-    mustChangePassword: false,
-    dossiers: new Map([[caller.tenant.dossierId, caller.permissions]]),
-    defaultDossierId: caller.tenant.dossierId,
-    impersonation: null,
-  });
-  const fill = <K extends string, V>(keys: readonly K[], value: (key: K) => V) =>
-    Object.fromEntries(keys.map((key) => [key, value(key)])) as Record<K, V>;
-  app = await buildServer({
-    config: {
-      publicUrl: 'https://zaki.test',
-      trustedProxies: ['loopback'],
-      logLevel: 'silent',
-      key: () => Buffer.alloc(32, 1),
-    },
-    db: t.db,
-    cache: createMemoryCache(),
-    clock: () => NOW,
-    sessions: { readTenant: async () => identity(), readPlatform: async () => null },
-    snapshots: {
-      current: async () => ({
-        tenantId: caller.tenant.tenantId,
-        version: 1,
-        revision: [...caller.flags].join(),
-        lifecycle: caller.lifecycle,
-        preset: null,
-        modules: fill(MODULE_KEYS, () => true),
-        flags: fill(FLAG_KEYS, (key) => caller.flags.has(key)),
-        quotas: fill(QUOTA_KEYS, () => null),
-        resolvedAt: NOW.toISOString(),
-      }),
-    },
-    modules: [
-      createCustomFields({
-        db: t.db,
-        company: async () => ({ party: sampleFacture.seller, logo: PNG }),
-        renderer,
-        sources: {
-          salesDocument: async (_tx, ctx, id) =>
-            id === documentId && ctx.dossierId === tenants[0].dossierId
-              ? {
-                  ...sampleFacture,
-                  customFields,
-                  ...(isDraft ? { number: null, proof: null } : {}),
-                }
-              : null,
-          payment: async (_tx, _ctx, id) => (id === paymentId ? samplePaymentReceipt : null),
-          dailyClosing: async () => ({ ...sampleZClosing, number: 'Z-1' }),
-          clientStatement: async (_tx, _ctx, { from, to }) => ({ ...sampleStatement, from, to }),
-        },
-      }),
-    ],
-  });
 }, 60_000);
-afterAll(async () => {
-  await app.close();
-  await t.close();
-});
+afterAll(() => h.close());
 beforeEach(() => {
-  caller.tenant = tenants[0];
-  caller.permissions = new Set(PERMISSION_KEYS);
-  caller.flags = new Set(['enable_custom_print_templates', 'enable_custom_fields']);
-  caller.lifecycle = 'ACTIVE';
+  h.reset();
   pages = [];
   isRendererDown = false;
   isDraft = false;
