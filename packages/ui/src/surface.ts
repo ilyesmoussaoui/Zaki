@@ -114,11 +114,13 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'periods' },
   ]),
   // Compliance has no switch: these two sections are never gated by a module.
-  section('fiscal', {}, 3, [
-    { key: 'g50' },
-    { key: 'etat-104' },
-    { key: 'integrity' },
-    { key: 'dgi-export' },
+  section('fiscal', {}, null, [
+    { key: 'g50', permission: ['fiscal.declaration.read'] },
+    { key: 'etat-104', permission: ['fiscal.declaration.read'] },
+    { key: 'statements', permission: ['fiscal.declaration.read'] },
+    { key: 'rates' },
+    { key: 'integrity', permission: ['audit.chain.read'] },
+    { key: 'dgi-export', permission: ['audit.pack.export'] },
   ]),
   section('reports', { module: 'wholesale_core' }, 3, [{ key: 'sales' }, { key: 'margins' }]),
   section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),

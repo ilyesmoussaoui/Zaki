@@ -6,6 +6,7 @@ import {
   type BodyOf,
   type Endpoint,
   type ErrorCode,
+  type FileAnswer,
   type Problem,
   type ResponseOf,
 } from '@zaki/contracts';
@@ -114,6 +115,16 @@ export function createMockFetch(
           rawBody,
           approval: new Headers(init?.headers).get(HEADERS.approval),
         } as MockRequest<Endpoint>);
+        if (endpoint.download) {
+          const file = answerSchema.parse(answer) as FileAnswer;
+          return new Response(new Blob([file.bytes as Uint8Array<ArrayBuffer>]), {
+            headers: {
+              'content-type': file.mimeType,
+              'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+              ...headers?.(),
+            },
+          });
+        }
         return json(endpoint.status, answerSchema.parse(answer), headers?.());
       } catch (error) {
         if (error instanceof MockProblem) return problemResponse(error.code, error.extra);

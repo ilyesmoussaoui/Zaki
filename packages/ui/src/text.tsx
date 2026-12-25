@@ -58,6 +58,8 @@ const KEY_NAMES: Record<string, { fr: string; en: string }> = {
   Shift: { fr: 'Maj', en: 'Shift' },
   ArrowUp: { fr: '↑', en: '↑' },
   ArrowDown: { fr: '↓', en: '↓' },
+  ArrowLeft: { fr: '←', en: '←' },
+  ArrowRight: { fr: '→', en: '→' },
 };
 
 /**

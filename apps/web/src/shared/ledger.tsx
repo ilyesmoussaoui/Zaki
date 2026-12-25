@@ -51,9 +51,11 @@ export function PagedTable<Row>({
   label: string;
   columns: readonly Column<Row>[];
   rowKey: (row: Row) => string;
-  rowHref?: (row: Row) => string;
+  rowHref?: (row: Row) => string | undefined;
+  rowTone?: (row: Row) => 'bad' | 'warn' | undefined;
   empty: ReactNode;
   minWidth?: number;
+  flush?: boolean;
 }) {
   const t = useT();
   if (pages.error) return <ErrorNotice error={pages.error} onRetry={() => void pages.refetch()} />;
@@ -62,7 +64,7 @@ export function PagedTable<Row>({
       <DataTable {...table} rows={pages.items} loading={pages.isFetching} />
       {pages.hasNextPage && (
         <Button
-          className="mt-4"
+          className={table.flush ? 'ms-6 mt-4' : 'mt-4'}
           busy={pages.isFetchingNextPage}
           onClick={() => void pages.fetchNextPage()}
         >
