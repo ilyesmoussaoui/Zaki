@@ -1391,8 +1391,9 @@ model User {
   idempotencyKeys                       IdempotencyKey[]
   supervisorApprovalsAsRequestedBy      SupervisorApproval[]       @relation("SupervisorApproval_requestedBy")
   supervisorApprovalsAsApprovedBy       SupervisorApproval[]       @relation("SupervisorApproval_approvedBy")
-  importCostings                        ImportCosting[]
   commissionStatements                  CommissionStatement[]
+  vanDeviceInvitations                  VanDeviceInvitation[]
+  importCostings                        ImportCosting[]
 
   @@id([tenantId, id])
   @@unique([tenantId, username])
@@ -1529,20 +1530,21 @@ model SyncNode {
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   license License? @relation(fields: [tenantId, licenseId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  dossiers           Dossier[]
-  userSessions       UserSession[]
-  auditLogs          AuditLog[]
-  dailyClosings      DailyClosing[]
-  numberingSerieses  NumberingSeries[]
-  iscaChains         IscaChain[]
-  iscaTenantSeals    IscaTenantSeal[]
-  vehicles           Vehicle[]
-  vanTours           VanTour[]
-  syncEnvelopes      SyncEnvelope[]
-  syncCursors        SyncCursor[]
-  replicationTenants ReplicationTenant[]
-  replicationBatches ReplicationBatch[]
-  nodeEnrollments    NodeEnrollment[]
+  dossiers             Dossier[]
+  userSessions         UserSession[]
+  auditLogs            AuditLog[]
+  dailyClosings        DailyClosing[]
+  numberingSerieses    NumberingSeries[]
+  iscaChains           IscaChain[]
+  iscaTenantSeals      IscaTenantSeal[]
+  vehicles             Vehicle[]
+  vanTours             VanTour[]
+  syncEnvelopes        SyncEnvelope[]
+  syncCursors          SyncCursor[]
+  replicationTenants   ReplicationTenant[]
+  replicationBatches   ReplicationBatch[]
+  nodeEnrollments      NodeEnrollment[]
+  vanDeviceInvitations VanDeviceInvitation[]
 
   @@id([tenantId, id])
   @@unique([tenantId, code])
@@ -5617,6 +5619,8 @@ model CommissionAccrual {
 
   @@id([tenantId, id])
   /// uq_commission_accruals_once, in SQL, keeps a row from being counted twice
+  /// NULLS NOT DISTINCT in the database: a sale without a family also counts once.
+  @@unique([tenantId, dossierId, allocationId, planId, salesDocumentId, familyId], map: "uq_commission_accruals_once")
   @@index([tenantId, dossierId, allocationId])
   @@index([tenantId, familyId])
   @@index([tenantId, dossierId, salesRepId, collectedOn])
@@ -7000,18 +7004,23 @@ enum DeliveryStatus {
 }
 
 model AlertChannel {
-  tenantId   String           @map("tenant_id") @db.Uuid
-  id         String           @default(uuid(7)) @db.Uuid
-  userId     String?          @map("user_id") @db.Uuid
-  kind       AlertChannelKind
-  label      String           @db.VarChar(120)
+  tenantId      String           @map("tenant_id") @db.Uuid
+  id            String           @default(uuid(7)) @db.Uuid
+  userId        String?          @map("user_id") @db.Uuid
+  kind          AlertChannelKind
+  label         String           @db.VarChar(120)
   /// Chat id, phone or URL
-  target     String           @db.VarChar(400)
-  secretEnc  String?          @map("secret_enc") @db.Text
-  verifiedAt DateTime?        @map("verified_at") @db.Timestamptz(3)
-  isActive   Boolean          @default(true) @map("is_active")
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  target        String           @db.VarChar(400)
+  secretEnc     String?          @map("secret_enc") @db.Text
+  verifiedAt    DateTime?        @map("verified_at") @db.Timestamptz(3)
+  /// SHA-256 of the code that confirms the target. Cleared once used
+  linkCodeHash  String?          @map("link_code_hash") @db.Char(64)
+  linkExpiresAt DateTime?        @map("link_expires_at") @db.Timestamptz(3)
+  linkAttempts  Int              @default(0) @map("link_attempts")
+  /// False once removed. The row stays for its past deliveries
+  isActive      Boolean          @default(true) @map("is_active")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user   User?  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -7046,6 +7055,7 @@ model AlertRule {
   alertEvents       AlertEvent[]
 
   @@id([tenantId, id])
+  @@unique([tenantId, scopeDossierId, code])
   @@index([tenantId, code])
   @@index([tenantId, scopeDossierId])
   @@map("alert_rules")
@@ -7077,6 +7087,8 @@ model AlertEvent {
   entityType     String?       @map("entity_type") @db.VarChar(80)
   entityId       String?       @map("entity_id") @db.Uuid
   payload        Json          @db.JsonB
+  /// The same fact is told once, however often its event is delivered
+  dedupeKey      String?       @map("dedupe_key") @db.VarChar(200)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -7086,6 +7098,7 @@ model AlertEvent {
   alertDeliveries AlertDelivery[]
 
   @@id([tenantId, id])
+  @@unique([tenantId, ruleId, dedupeKey])
   @@index([tenantId, createdAt])
   @@index([tenantId, ruleId])
   @@map("alert_events")
@@ -7099,6 +7112,8 @@ model AlertDelivery {
   status    DeliveryStatus @default(PENDING)
   attempts  Int            @default(0)
   lastError String?        @map("last_error") @db.Text
+  /// Moved forward before each attempt, so a worker that dies does not lose the message
+  dueAt     DateTime       @default(now()) @map("due_at") @db.Timestamptz(3)
   sentAt    DateTime?      @map("sent_at") @db.Timestamptz(3)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -7109,6 +7124,7 @@ model AlertDelivery {
   @@id([tenantId, id])
   @@unique([tenantId, eventId, channelId])
   @@index([tenantId, channelId])
+  @@index([status, dueAt])
   @@map("alert_deliveries")
 }
 
@@ -7205,6 +7221,28 @@ enum ChangeOperation {
   DELETE
 
   @@map("change_operation")
+}
+
+/// The code that turns a phone into the terminal of one van
+model VanDeviceInvitation {
+  tenantId    String    @map("tenant_id") @db.Uuid
+  id          String    @default(uuid(7)) @db.Uuid
+  nodeId      String    @map("node_id") @db.Uuid
+  codeHash    String    @map("code_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  node      SyncNode @relation(fields: [tenantId, nodeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User     @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@unique([tenantId, codeHash])
+  @@index([tenantId, nodeId])
+  @@index([tenantId, createdById])
+  @@map("van_device_invitations")
 }
 
 /// Signed facts received from a node. (node_id, node_seq) makes the receiver idempotent.

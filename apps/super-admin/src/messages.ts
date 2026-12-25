@@ -251,6 +251,10 @@ const fr = {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
   },
+  'preflight.owner_alerts.channels': {
+    one: '{count} destinataire ne recevra plus les alertes ni le résumé du soir',
+    other: '{count} destinataires ne recevront plus les alertes ni le résumé du soir',
+  },
   'preflight.scf_accounting.open_period': {
     one: '{count} mois comptable n’est pas verrouillé.',
     other: '{count} mois comptables ne sont pas verrouillés.',
@@ -891,13 +895,6 @@ const app: Catalogs<typeof fr> = {
       many: '{count} جولة لم تُقفل.',
       other: '{count} جولة لم تُقفل.',
     },
-    'preflight.import_d10.open_file': {
-      one: 'ملف استيراد واحد لم يُقفل. مصاريفه القادمة لن تُرحّل إلى المخزون.',
-      two: 'ملفا استيراد لم يُقفلا. مصاريفهما القادمة لن تُرحّل إلى المخزون.',
-      few: '{count} ملفات استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
-      many: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
-      other: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
-    },
     'preflight.sales_commissions.unpaid': {
       one: 'عمولة واحدة مصادق عليها لم تُدفع بعد.',
       two: 'عمولتان مصادق عليهما لم تُدفعا بعد.',
@@ -905,12 +902,26 @@ const app: Catalogs<typeof fr> = {
       many: '{count} عمولة مصادق عليها لم تُدفع بعد.',
       other: '{count} عمولة مصادق عليها لم تُدفع بعد.',
     },
+    'preflight.import_d10.open_file': {
+      one: 'ملف استيراد واحد لم يُقفل. مصاريفه القادمة لن تُرحّل إلى المخزون.',
+      two: 'ملفا استيراد لم يُقفلا. مصاريفهما القادمة لن تُرحّل إلى المخزون.',
+      few: '{count} ملفات استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+      many: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+      other: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+    },
     'preflight.enable_check_portfolio.checks_waiting': {
       one: 'صك أو سفتجة واحدة لم تُحصّل ولم تُرجع بعد.',
       two: 'صكّان أو سفتجتان لم تُحصّلا ولم تُرجعا بعد.',
       few: '{count} صكوك أو سفاتج لم تُحصّل ولم تُرجع بعد.',
       many: '{count} صكا أو سفتجة لم تُحصّل ولم تُرجع بعد.',
       other: '{count} صك أو سفتجة لم تُحصّل ولم تُرجع بعد.',
+    },
+    'preflight.owner_alerts.channels': {
+      one: 'مستقبل واحد لن تصله التنبيهات ولا ملخص المساء',
+      two: 'مستقبلان لن تصلهما التنبيهات ولا ملخص المساء',
+      few: '{count} مستقبلين لن تصلهم التنبيهات ولا ملخص المساء',
+      many: '{count} مستقبلا لن تصلهم التنبيهات ولا ملخص المساء',
+      other: '{count} مستقبل لن تصلهم التنبيهات ولا ملخص المساء',
     },
     'preflight.scf_accounting.open_period': {
       one: 'شهر محاسبي واحد غير مؤمّن.',
@@ -1518,9 +1529,10 @@ export const useT = createUseT(messages);
 export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
-  'preflight.import_d10.open_file',
+  'preflight.owner_alerts.channels',
   'preflight.scf_accounting.open_period',
   'preflight.sales_commissions.unpaid',
+  'preflight.import_d10.open_file',
   'preflight.batch_fefo.blocked_lots_in_stock',
   'preflight.batch_fefo.lots_hidden',
   'preflight.packaging_deposits.balances_open',

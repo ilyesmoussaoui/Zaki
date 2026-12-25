@@ -70,7 +70,8 @@ export async function recordMovement(
   if (m.account.archivedAt && !imported) throw invalidState('ARCHIVED');
   const position = await positionOf(tx, m.account);
   let date = imported?.date ?? m.date ?? v.fiscalDate;
-  if (date > v.fiscalDate) throw invalidField('date', 'in_future');
+  // After a van closes its day, its next movements belong to tomorrow, as in any cashbox.
+  if (date > v.fiscalDate && !imported) throw invalidField('date', 'in_future');
   if (m.closingDay) {
     date = m.closingDay;
   } else if (isCashbox(m.account) && !imported) {

@@ -24,6 +24,12 @@ for name in db_superuser_password db_owner_password db_app_password \
   # Compose mounts file secrets with host permissions; the containers are not root.
   chmod 0444 "$dir/$name"
 done
+# Tokens given by Telegram and Meta. Empty until someone pastes them in: that service is then
+# simply not offered. See apps/api/src/modules/reports-exports/owner/README.md.
+for name in telegram_bot_token whatsapp_token; do
+  [ -e "$dir/$name" ] || : > "$dir/$name"
+  chmod 0444 "$dir/$name"
+done
 # The cloud also signs: licences, and the documents of its own node. A customer's server
 # must never hold these keys, so they are created only with: generate-secrets.sh cloud
 if [ "${1:-}" = cloud ]; then

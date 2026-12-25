@@ -99,7 +99,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'expenses' },
     { key: 'closings' },
   ]),
-  section('tours', { module: 'cash_van_dsd' }, 4, [
+  section('tours', { module: 'cash_van_dsd' }, null, [
     { key: 'today' },
     { key: 'loadings' },
     { key: 'reconciliations' },
@@ -142,7 +142,10 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'dgi-export', permission: ['audit.pack.export'] },
   ]),
   section('reports', { module: 'wholesale_core' }, 3, [{ key: 'sales' }, { key: 'margins' }]),
-  section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
+  section('owner', { module: 'owner_alerts' }, null, [
+    { key: 'dashboard', permission: ['owner.dashboard.read'] },
+    { key: 'alerts', permission: ['owner.alert.read', 'owner.alert.manage'] },
+  ]),
 ];
 
 /** The customer's own fields, on every form that has some. */

@@ -11,17 +11,19 @@ import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
-import { payroll } from './payroll.js';
-import { company } from './company.js';
-import { customFields } from './custom-fields.js';
-import { fiscal } from './fiscal.js';
 import { imports } from './imports.js';
+import { owner } from './owner.js';
+import { payroll } from './payroll.js';
+import { customFields } from './custom-fields.js';
+import { company } from './company.js';
+import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
-import { salesReps } from './sales-reps.js';
 import { server } from './server.js';
+import { salesReps } from './sales-reps.js';
 import { stock } from './stock.js';
+import { tours } from './tours.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
 import type { MockState } from './state.js';
@@ -48,6 +50,8 @@ const PRO = makeSnapshot({
     'enable_check_portfolio',
     'enable_promo_free_units',
     'block_expired_batches',
+    'enable_telegram_owner_alerts',
+    'enable_whatsapp_owner_alerts',
     'enable_custom_fields',
     'enable_custom_print_templates',
   ],
@@ -71,6 +75,8 @@ const PLANS: Record<string, EntitlementSnapshot> = {
     flags: [
       'enable_check_portfolio',
       'enable_promo_free_units',
+      'enable_telegram_owner_alerts',
+      'enable_whatsapp_owner_alerts',
       'enable_auto_scf_posting',
       'enable_accountant_portal',
       'enable_custom_fields',
@@ -83,20 +89,22 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
-  company,
-  sales,
-  salesReps,
   customFields,
   printTemplates,
+  sales,
+  company,
+  salesReps,
   purchasing,
   imports,
   stock,
   treasury,
   fiscal,
-  commissions,
+  tours,
   payroll,
   accounting,
   server,
+  commissions,
+  owner,
 ];
 
 export function createState(): MockState {

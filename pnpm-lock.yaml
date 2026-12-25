@@ -222,6 +222,22 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4))
 
+  apps/acceptance:
+    dependencies:
+      '@zaki/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@zaki/fiscal-engine':
+        specifier: workspace:*
+        version: link:../../packages/fiscal-engine
+    devDependencies:
+      '@zaki/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      fake-indexeddb:
+        specifier: ^6.2.2
+        version: 6.2.9
+
   apps/api:
     dependencies:
       '@fastify/cookie':
@@ -239,6 +255,9 @@ importers:
       '@zaki/fiscal-engine':
         specifier: workspace:*
         version: link:../../packages/fiscal-engine
+      '@zaki/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@zaki/print':
         specifier: workspace:*
         version: link:../../packages/print
@@ -510,6 +529,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
       wouter:
         specifier: 3.13.0
         version: 3.13.0(react@19.3.1)
@@ -579,6 +601,9 @@ importers:
 
   packages/i18n:
     devDependencies:
+      '@zaki/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@zaki/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

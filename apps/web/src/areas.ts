@@ -2,17 +2,19 @@ import { lazy } from 'react';
 import { accounting } from './accounting/index.js';
 import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
+import { owner } from './owner/index.js';
+import { payroll } from './payroll/index.js';
 import { fiscal } from './fiscal/index.js';
-import { commissions } from './commissions/index.js';
-import { company } from './company/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
-import { purchases } from './purchases/index.js';
-import { payroll } from './payroll/index.js';
+import { commissions } from './commissions/index.js';
+import { company } from './company/index.js';
 import { imports } from './imports/index.js';
+import { purchases } from './purchases/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
+import { tours } from './tours/index.js';
 import { treasury } from './treasury/index.js';
 
 const settings: AreaScreens = {
@@ -34,17 +36,19 @@ const settings: AreaScreens = {
 export const SCREENS: Partial<AreaScreens> = {
   ...settings,
   ...sales,
+  ...payroll,
   ...commissions,
   ...purchases,
   ...imports,
   ...stock,
   ...treasury,
-  ...payroll,
   ...clients,
+  ...owner,
   ...accounting,
+  ...tours,
   ...fiscal,
-  ...company,
-  ...salesReps,
   ...customFields,
   ...printTemplates,
+  ...company,
+  ...salesReps,
 };

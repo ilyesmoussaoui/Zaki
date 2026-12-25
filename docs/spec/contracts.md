@@ -131,13 +131,13 @@ Every validated printout carries a QR code with dossier NIF, number, date, total
 
 ## 8. Sync
 
-- Devices send **facts, not state**: each validated aggregate is one immutable signed envelope with `(node_id, node_seq)`. The receiver is idempotent on that pair.
+- Devices send **facts, not state**. One envelope is one action of the driver, such as a sale with its goods, its receipt and its visit. It holds every hashed record of that action, is signed, never changes, and has its place `(node_id, node_seq)`. All of it is saved or none of it, and the receiver is idempotent on that pair.
 - A correctly signed, correctly chained fact is **never rejected**. If it breaks a business rule (credit ceiling, negative stock), it is stored and raises a `sync_anomalies` row for a human. The goods have already left the truck.
-- A broken signature or hash quarantines the node's stream from that point.
+- A broken signature or hash, or a record that does not belong to the phone's tour, quarantines the node's stream from that point. The phone goes on selling. The office lets it try again, or withdraws it.
 - Master data flows down only (catalog, prices, rulesets, entitlements). A van may propose a new client; the home node accepts or merges it.
 - A van is a stock location (`warehouses.kind = VAN`) and a cashbox. During an open tour, the device is the only writer to both.
 - A device never receives cost or PMP. Its stock movements are hashed with `unit_cost = null`. On receipt, the home node appends its own zero-quantity `COST_ASSIGNMENT` operation, so the device's hashed rows are never changed. The assignment names each movement it costs. A movement is costed once; a correction is a new assignment naming the one it replaces. Margin and stock value read the latest assignment and list movements not yet costed.
-- A van belonging to a `HYBRID_LOCAL` tenant syncs through a cloud relay that stores its envelopes until the local server collects them.
+- A van belonging to a `HYBRID_LOCAL` tenant syncs with the local server itself, on the depot's network. A cloud relay that keeps its envelopes until the local server collects them is planned and not built: such a van sends its day when it is back.
 
 ## 9. Entitlements
 
@@ -218,7 +218,7 @@ The 15 modules from the brief, plus three additions:
 - **`partners`** (clients and suppliers as legal persons, and the ledger of what each owes). One firm can be both client and supplier, and bounced checks, allocations and balances work the same in both directions. Without it, sales and purchasing would each write the same ledger.
 - **`company`** (the settings a customer changes itself: contacts, delivery-note authorisation, employer numbers, logo).
 
-A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables.
+A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables. One exception: `reports-exports` reads them, in its `repository` folder only, because a figure over sales, stock and treasury has no other home. It never writes them.
 
 One exception, agreed in Phase 1: `super-admin` writes the vendor's configuration (presets, tenant overrides, legal rulesets) and a new customer's first company, establishment and cloud node, because only the control plane edits or creates them. `entitlements` and `fiscal-dz` own the meaning of those tables and only read them.
 
@@ -244,7 +244,7 @@ Fiscal arithmetic lives in `packages/fiscal-engine`, pure and dependency-free, b
 ## 11. API and event conventions
 
 - `/api/v1` client ERP, `/platform/v1` control plane, `/sync/v1` devices and local nodes. Separate auth audiences; a tenant token is never accepted on `/platform`.
-- Errors: RFC 9457 `application/problem+json` with a stable `code` and translation parameters. The server never sends translated prose.
+- Errors: RFC 9457 `application/problem+json` with a stable `code` and translation parameters. The server never sends translated prose; the messages of owner alerts are the exception, since no screen of ours shows them.
 - A route behind a disabled module or flag answers `404`, as if it did not exist. Gated response fields are omitted; gated request fields are rejected as unknown.
 - Every tenant response carries `X-Entitlements-Version`, an opaque revision. A client that sees a different value refetches its snapshot.
 - A malformed body sent to a closed route also gets the plain `404`: the body is read after the entitlement check.

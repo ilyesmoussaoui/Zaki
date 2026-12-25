@@ -1,6 +1,6 @@
 # reports-exports
 
-The DGI export pack ([fiscal-dz.md](../../../../../docs/spec/fiscal-dz.md), section 11.3). Dashboards, owner alerts and digests come later.
+The DGI export pack ([fiscal-dz.md](../../../../../docs/spec/fiscal-dz.md), section 11.3). The owner's dashboard, alerts and digest are in [owner/](owner/README.md).
 
 | | |
 |---|---|
