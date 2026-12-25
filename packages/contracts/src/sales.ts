@@ -156,7 +156,7 @@ export const salesLine = z.object({
     { module: 'batch_fefo' },
   ),
   warnings: z.array(lineWarning),
-  /** Both absent without `sales.margin.read`. Null while a van movement awaits its cost. */
+  /** Both absent without `inventory.cost.read`. Null while a van movement awaits its cost. */
   unitCost: decimalString.nullable().optional(),
   marginRate: z.string().nullable().optional(),
 });
@@ -269,7 +269,7 @@ export const salesDocument = salesDocumentSummary.extend({
   /** Null once validated. */
   credit: creditEffect.nullable(),
   blockers: z.array(validationBlocker),
-  /** Absent without `sales.margin.read`. */
+  /** Absent without `inventory.cost.read`. */
   costTotal: decimalString.nullable().optional(),
   marginTotal: decimalString.nullable().optional(),
   integrity: z.object({ sequenceNo: z.string(), recordHash: z.string() }).nullable(),
