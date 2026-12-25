@@ -21,7 +21,8 @@ export interface RulesetIssue {
   readonly params?: Readonly<Record<string, string>>;
 }
 
-type ParameterKind = 'NUMBER' | 'NUMBER_OR_NONE' | 'BOOLEAN' | 'FRACTION' | readonly string[];
+type ParameterKind =
+  'NUMBER' | 'NUMBER_OR_NONE' | 'BOOLEAN' | 'FRACTION' | 'SCHEMES' | readonly string[];
 
 /** Every parameter the engine reads. A ruleset without one of them would fail on a customer. */
 const PARAMETERS: Readonly<Record<string, ParameterKind>> = {
@@ -46,6 +47,9 @@ const PARAMETERS: Readonly<Record<string, ParameterKind>> = {
   irg_reduced_smoothing_up_to: 'NUMBER',
   irg_reduced_smoothing_factor: 'FRACTION',
   irg_reduced_smoothing_offset: 'FRACTION',
+  irg_occasional_rate: 'NUMBER',
+  irg_deductible_schemes: 'SCHEMES',
+  annual_leave_days_per_month: 'NUMBER',
 };
 
 const SETTLEMENT_MODES = ['CASH', 'CHECK', 'DRAFT', 'BANK_TRANSFER', 'CARD', 'CASH_BANK_DEPOSIT'];
@@ -82,6 +86,7 @@ function parameterFits(kind: ParameterKind, numeric: string | null, text: string
     return text === null && (numeric === null || !new Decimal(numeric).isNeg());
   if (numeric !== null || text === null) return false;
   if (kind === 'BOOLEAN') return text === 'true' || text === 'false';
+  if (kind === 'SCHEMES') return /^[A-Z_]+(,[A-Z_]+)*$/.test(text);
   if (kind === 'FRACTION') return /^\d+\/[1-9]\d*$/.test(text);
   return kind.includes(text);
 }

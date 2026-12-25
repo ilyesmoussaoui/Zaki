@@ -7,6 +7,7 @@ import {
   QUOTA_KEYS,
   restrict,
   type EntitlementSnapshot,
+  type FileAnswer,
   type PermissionKey,
 } from '@zaki/contracts';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -30,7 +31,8 @@ import {
   type TenantIdentity,
 } from '../kernel/index.js';
 import { createDeviceReader } from '../sync/index.js';
-import { parseBody, readBody, readText } from './body.js';
+import { sendFile } from './files.js';
+import { parseBody, readBody, readBytes, readText } from './body.js';
 import { authenticateDevice } from './device.js';
 import { invalidInput, toAppError } from './errors.js';
 import { KEY_FORMAT, requestHash, runOnce } from './idempotency.js';
@@ -174,9 +176,12 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
     route: Route,
     req: FastifyRequest,
     snapshot: EntitlementSnapshot,
-    readJson: () => unknown = () => readBody(req),
+    read: () => unknown = () => {
+      const { upload } = route.endpoint;
+      return upload === undefined ? readBody(req) : readBytes(req, upload);
+    },
   ) => {
-    const source = { params: req.params, query: req.query, body: await readJson() };
+    const source = { params: req.params, query: req.query, body: await read() };
     const result: Record<string, unknown> = {};
     for (const part of ['params', 'query', 'body'] as const) {
       const schema = restrict(route.endpoint[part], snapshot, 'input');
@@ -202,6 +207,7 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
   ) => {
     reply.header('cache-control', 'no-store').status(route.endpoint.status);
     if (route.endpoint.status === 204) return reply.send();
+    if (route.endpoint.download) return sendFile(reply, value as FileAnswer);
     // A mismatch here is our bug, so it is not reported as invalid input.
     const body = restrict(route.endpoint.response, snapshot, 'output').parse(value);
     return reply.send(body);

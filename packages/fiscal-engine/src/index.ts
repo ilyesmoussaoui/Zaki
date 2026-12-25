@@ -13,6 +13,8 @@ export * from './numbering.js';
 export * from './pricing.js';
 export * from './payloads/treasury.js';
 export * from './payroll.js';
+export * from './payslip.js';
+export * from './payloads/payroll-run.js';
 export * as ruleset from './ruleset.js';
 export {
   rulesetHash,

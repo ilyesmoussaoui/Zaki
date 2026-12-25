@@ -6,6 +6,7 @@ export * from './errors.js';
 export * from './permissions.js';
 export * from './endpoint.js';
 export * from './events.js';
+export * from './files.js';
 export * from './client.js';
 export * from './sync.js';
 export * from './tour.js';
