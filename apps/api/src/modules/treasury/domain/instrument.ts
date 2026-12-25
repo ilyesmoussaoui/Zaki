@@ -1,4 +1,6 @@
-import type { InstrumentStatus } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
+
+type InstrumentStatus = api.InstrumentStatus;
 
 export type InstrumentDirection = 'RECEIVED' | 'ISSUED';
 
