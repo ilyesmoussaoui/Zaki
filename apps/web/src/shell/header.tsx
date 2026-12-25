@@ -20,6 +20,9 @@ export function Header({
     (locale === 'ar' && item.legalNameAr) || item.legalName;
   const current = (key: string) => location === `/${key}` || location.startsWith(`/${key}/`);
 
+  /** A company with every module still gets one row of menu on a 1366 px screen. */
+  const many = sections.length > 10;
+
   return (
     <header className="on-dark flex flex-wrap items-center gap-x-5 bg-carbon-deep px-4 text-sheet">
       <Link
@@ -42,7 +45,8 @@ export function Header({
             href={`/${section.key}`}
             aria-current={current(section.key) ? 'page' : undefined}
             className={cx(
-              'px-2.5 py-3',
+              'py-3',
+              many ? 'px-1.5 min-[1500px]:px-2.5' : 'px-2.5',
               current(section.key)
                 ? 'font-semibold shadow-[inset_0_-3px_var(--bl)]'
                 : 'text-carbon-wash hover:text-sheet',

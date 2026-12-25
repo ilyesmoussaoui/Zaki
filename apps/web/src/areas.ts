@@ -7,7 +7,10 @@ import { payroll } from './payroll/index.js';
 import { reports } from './reports/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
+import { commissions } from './commissions/index.js';
+import { company } from './company/index.js';
 import { sales } from './sales/index.js';
+import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
 import { treasury } from './treasury/index.js';
 
@@ -37,6 +40,9 @@ export const SCREENS: Partial<AreaScreens> = {
   ...reports,
   ...treasury,
   ...accounting,
+  ...commissions,
+  ...company,
+  ...salesReps,
   ...customFields,
   ...printTemplates,
 };

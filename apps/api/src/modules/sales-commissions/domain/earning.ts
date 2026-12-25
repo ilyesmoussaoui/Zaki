@@ -1,4 +1,4 @@
-import { D, round4, sum, ZERO, type Decimal } from '@zaki/fiscal-engine';
+import { D, roundMoney, sum, ZERO, type Decimal } from '@zaki/fiscal-engine';
 import type { CommissionFigures } from '../../sales-wholesale/index.js';
 import type { CustomerMatch } from '../../partners/index.js';
 import type { IsoDate } from './month.js';
@@ -77,8 +77,8 @@ export function sharesOf(
   if (whole === null) return null;
   const owed = D(document.totalTtc).plus(document.packagingDeposit);
   if (owed.isZero()) return [];
-  const collected = round4(amount.times(document.totalTtc).div(owed));
-  const base = round4(amount.times(whole).div(owed));
+  const collected = roundMoney(amount.times(document.totalTtc).div(owed));
+  const base = roundMoney(amount.times(whole).div(owed));
 
   const weights = new Map<string | null | undefined, Decimal>();
   for (const { productId, ht } of document.products) {
@@ -89,8 +89,8 @@ export function sharesOf(
   if (total.isZero()) return [];
   const parts = [...weights].map(([ladder, weight]) => ({
     ladder,
-    collected: round4(collected.times(weight).div(total)),
-    base: round4(base.times(weight).div(total)),
+    collected: roundMoney(collected.times(weight).div(total)),
+    base: roundMoney(base.times(weight).div(total)),
   }));
   // The last part takes the rest, so the parts always add up to the whole.
   const last = parts.at(-1);

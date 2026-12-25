@@ -1,18 +1,19 @@
 import { api } from '@zaki/contracts';
 import { route } from '@zaki/ui/testing';
 import { defaultPack } from './catalog.js';
-import { found, uuid, type MockArea } from './kit.js';
+import { found, type MockArea } from './kit.js';
+import { LOTFI, RYM, SAMIR } from './sales-reps.js';
 import { DOCUMENTS } from './sales.js';
 import { CLIENTS, FAMILIES, PRODUCTS, TODAY, TVA, WAREHOUSES } from './world.js';
 import { lastDayOf, monthsOf, shiftMonth, weekdayOf } from '../src/shared/calendar.js';
 
 /** Two years of invented sales, always the same ones. Sums are in centimes. */
 
-const REPS = ['Mourad Selmi', 'Lynda Kaci', 'Réda Ferhat'].map((name, index) => ({
-  id: uuid(),
-  code: `R${index + 1}`,
-  name,
-  nameAr: found(['مراد سلمي', 'ليندة قاسي', 'رضا فرحات'][index]),
+const REPS = [SAMIR, LOTFI, RYM].map(({ id, code, fullName }) => ({
+  id,
+  code,
+  name: fullName,
+  nameAr: null,
 }));
 
 interface Sold {

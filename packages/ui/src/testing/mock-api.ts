@@ -82,7 +82,13 @@ export function createMockFetch(
     for (const { endpoint, pattern, handle } of routes) {
       const match = endpoint.method === method ? pattern.exec(url.pathname) : null;
       if (!match) continue;
-      const rawBody: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      const sent = init?.body;
+      const rawBody: unknown =
+        typeof sent === 'string'
+          ? JSON.parse(sent)
+          : sent instanceof Blob
+            ? new Uint8Array(await new Response(sent).arrayBuffer())
+            : undefined;
       const query = Object.fromEntries(url.searchParams);
       const snapshot = rights?.();
       const bodySchema = snapshot ? restrict(endpoint.body, snapshot, 'input') : endpoint.body;

@@ -76,13 +76,15 @@ describe('rights', () => {
 
   it('follows permission, account state and support access', () => {
     const all = new Set(['auth.user.manage', 'auth.user.read'] as const);
-    const active = { lifecycle: 'ACTIVE' } as const;
+    const active = makeSnapshot();
     expect(permits(users.create, active, all, false)).toBe(true);
     expect(permits(roles.create, active, all, false)).toBe(false);
-    expect(permits(users.create, { lifecycle: 'READ_ONLY' }, all, false)).toBe(false);
-    expect(permits(users.list, { lifecycle: 'READ_ONLY' }, all, false)).toBe(true);
+    expect(permits(users.create, { ...active, lifecycle: 'READ_ONLY' }, all, false)).toBe(false);
+    expect(permits(users.list, { ...active, lifecycle: 'READ_ONLY' }, all, false)).toBe(true);
     expect(permits(users.create, active, all, true)).toBe(false);
-    expect(permits(session.changePassword, { lifecycle: 'ARCHIVED' }, all, false)).toBe(true);
+    expect(permits(session.changePassword, { ...active, lifecycle: 'ARCHIVED' }, all, false)).toBe(
+      true,
+    );
   });
 });
 

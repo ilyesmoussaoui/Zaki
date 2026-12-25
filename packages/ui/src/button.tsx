@@ -48,6 +48,7 @@ export function Button({
       aria-busy={busy || undefined}
       className={buttonClass(variant, cx(busy && 'cursor-progress!', 'relative', className))}
       {...rest}
+      data-autofocus={rest.autoFocus || undefined}
     >
       {combo && <Kbd combo={combo} />}
       {children}

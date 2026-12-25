@@ -29,8 +29,12 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // The browser goes to the first control, which is often the way out. A button that asked for
+    // the focus could not take it while the dialog was still closed.
+    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    return () => dialog.close();
   }, []);
 
   return createPortal(

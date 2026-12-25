@@ -4,7 +4,7 @@ import { useT } from '../messages.js';
 import { FIRST_YEAR, monthsOf, thisMonth, useCalendar, yearOf } from './calendar.js';
 
 const ARROW =
-  'grid size-8 place-items-center text-[19px] leading-none hover:bg-well disabled:text-rule rtl:-scale-x-100';
+  'grid size-8 place-items-center text-[19px] leading-none hover:bg-well disabled:text-rule';
 
 /** Something with a before and an after: a month, a year. */
 export function Stepper({
