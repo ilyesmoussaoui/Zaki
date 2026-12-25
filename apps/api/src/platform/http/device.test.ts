@@ -234,7 +234,9 @@ describe('a request signed by a device', () => {
     ).toMatchObject(refused);
     const request = await sign(van, 'GET', '/sync/v1/van');
     for (const name of Object.keys(request.headers)) {
-      const { [name]: _, ...rest } = request.headers as Record<string, string>;
+      const rest = Object.fromEntries(
+        Object.entries(request.headers).filter(([other]) => other !== name),
+      );
       expect(await inject({ ...request, headers: rest } as never), name).toMatchObject(refused);
       expect(
         await inject({ ...request, headers: { ...request.headers, [name]: 'x' } } as never),
