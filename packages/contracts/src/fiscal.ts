@@ -178,6 +178,8 @@ export const declarationCheck = z.object({
     'G50_NOT_FILED',
     'RECONCILIATION_GAP',
     'YEAR_NOT_OVER',
+    /** The entries behind a filed statement moved after it was filed. */
+    'FIGURES_CHANGED',
   ]),
   severity: checkSeverity,
   /** How many documents, clients or months are concerned. */
@@ -514,8 +516,8 @@ export const etat104 = {
     response: pageOf(statementRow),
   }),
   /**
-   * Excel with the seven legal columns. Refused while a check is a BLOCKER. Once filed, always
-   * the same file.
+   * Excel with the seven legal columns. Refused while a client has a BLOCKER, or the chain is
+   * broken. Marked as provisional until the statement is filed, then always the same file.
    */
   export: endpoint({
     id: 'etat104.export',
