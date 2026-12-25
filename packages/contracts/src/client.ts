@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { Endpoint, ResponseOf } from './endpoint.js';
+import type { FileAnswer } from './files.js';
 import { HEADERS, problem, type Problem } from './errors.js';
 
 type Part<K extends string, S extends z.ZodType> =
@@ -39,6 +40,16 @@ export type ApiClient = <E extends Endpoint>(
   options?: CallOptions,
 ) => Promise<ResponseOf<E>>;
 
+async function readFile(response: Response): Promise<FileAnswer> {
+  const [, name] =
+    /filename\*=UTF-8''([^;]+)/.exec(response.headers.get('content-disposition') ?? '') ?? [];
+  return {
+    name: name ? decodeURIComponent(name) : '',
+    mimeType: response.headers.get('content-type') ?? 'application/octet-stream',
+    bytes: new Uint8Array(await response.arrayBuffer()),
+  };
+}
+
 /** Sessions are cookies, so nothing secret passes through here. */
 export function createClient(config: ClientOptions = {}): ApiClient {
   return async (endpoint, input, options = {}) => {
@@ -57,7 +68,10 @@ export function createClient(config: ClientOptions = {}): ApiClient {
       if (value !== undefined) search.set(key, String(value));
     }
     const headers: Record<string, string> = { accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    const isFile = endpoint.upload !== undefined;
+    if (body !== undefined) {
+      headers['content-type'] = isFile ? 'application/octet-stream' : 'application/json';
+    }
     if (endpoint.idempotent) {
       headers[HEADERS.idempotencyKey] = options.idempotencyKey ?? crypto.randomUUID();
     }
@@ -71,13 +85,16 @@ export function createClient(config: ClientOptions = {}): ApiClient {
         method: endpoint.method,
         headers,
         credentials: 'same-origin',
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined
+          ? {}
+          : { body: isFile ? new Blob([body as Uint8Array<ArrayBuffer>]) : JSON.stringify(body) }),
         ...(options.signal ? { signal: options.signal } : {}),
       },
     );
     const seen = response.headers.get(HEADERS.entitlementsVersion);
     if (seen) config.onEntitlementsRevision?.(seen);
     if (response.status === 204) return null as never;
+    if (response.ok && endpoint.download) return (await readFile(response)) as never;
     const payload: unknown = await response.json().catch(() => undefined);
     if (response.ok) return payload as never;
     const parsed = problem.safeParse(payload);

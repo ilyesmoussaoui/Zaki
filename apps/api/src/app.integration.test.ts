@@ -7,6 +7,9 @@ import {
   type ApiClient,
   type EntitlementSnapshot,
 } from '@zaki/contracts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHmac, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,6 +39,7 @@ const probe: ApiModule = { name: 'probe', routes: [route(lots, async () => ({ ok
 const redis = new URL(process.env.TEST_REDIS_URL ?? 'redis://localhost:6379');
 const pem = (key: KeyObject) => key.export({ type: 'pkcs8', format: 'pem' }).toString();
 const licenseKey = generateKeyPairSync('ed25519');
+const storage = mkdtempSync(join(tmpdir(), 'zaki-app-'));
 const config = loadConfig({
   ZAKI_ROLE: 'cloud',
   ZAKI_PUBLIC_URL: 'https://zaki.test',
@@ -46,6 +50,7 @@ const config = loadConfig({
   LICENSE_SIGNING_KEY: pem(licenseKey.privateKey),
   CLOUD_NODE_KEY: pem(generateKeyPairSync('ed25519').privateKey),
   LOG_LEVEL: 'silent',
+  STORAGE_PATH: storage,
 });
 
 let t: TestDatabase;
@@ -159,6 +164,7 @@ afterAll(async () => {
     await cache.close();
   }
   await t?.close();
+  rmSync(storage, { recursive: true });
 });
 
 describe('Phase 1, end to end', () => {
@@ -253,6 +259,45 @@ describe('Phase 1, end to end', () => {
 
     const snapshot: EntitlementSnapshot = await elsewhere(api.session.entitlements, {});
     expect(snapshot.modules.batch_fefo).toBe(false);
+  });
+
+  it('keeps a logo added on one server and shows it on the other', async () => {
+    const call = customer.at(one);
+    const png = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3);
+    const { version, logoFileId } = await call(api.company.read, {});
+    expect(logoFileId).toBeNull();
+    expect(await failure(call(api.company.logo, {}))).toBe('404 resource.not_found');
+    const file = await call(api.files.upload, { query: { name: 'شعار.png' }, body: png });
+    expect(file).toMatchObject({ mimeType: 'image/png', sizeBytes: png.length });
+    const saved = await call(api.company.update, {
+      body: { version, logoFileId: file.id, website: 'elbaraka.example', phone: '' },
+    });
+    expect(saved).toMatchObject({ website: 'elbaraka.example', phone: null, version: version + 1 });
+    expect(await customer.at(two)(api.company.logo, {})).toEqual({
+      name: 'شعار.png',
+      mimeType: 'image/png',
+      bytes: png,
+    });
+    const used = await t.sql(
+      "SELECT used FROM quota_usages WHERE tenant_id = $1 AND quota_key = 'storage_mb'",
+      [tenantId],
+    );
+    expect(used).toEqual([{ used: String(png.length) }]);
+  });
+
+  it('refuses a stale change, half an authorisation and a page disguised as a file', async () => {
+    const call = customer.at(one);
+    const change = (body: object) =>
+      failure(call(api.company.update, { body: { version: 2, ...body } }));
+    expect(await change({ version: 1, phone: '021 00 00 00' })).toBe(
+      '409 resource.version_conflict',
+    );
+    expect(await change({ blAuthorizationNo: '14/2026' })).toBe('400 request.invalid');
+    expect(await change({ logoFileId: tenantId })).toBe('400 request.invalid');
+    const html = new TextEncoder().encode('<html><script>alert(1)</script>');
+    expect(await failure(call(api.files.upload, { query: { name: 'logo.png' }, body: html }))).toBe(
+      '400 request.invalid',
+    );
   });
 
   it('lets support look, visibly, and never write', async () => {

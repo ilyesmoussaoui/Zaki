@@ -177,3 +177,10 @@
     background: var(--carbon);
   }
 }
+
+/* On the chosen row of a search list everything turns white, except what was typed. */
+@utility on-pick {
+  & :not(mark) {
+    color: inherit;
+  }
+}

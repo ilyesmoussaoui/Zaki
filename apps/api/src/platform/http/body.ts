@@ -5,10 +5,9 @@ import { AppError } from '../kernel/index.js';
 export const DEFAULT_BODY_BYTES = 2 * 1024 * 1024;
 const invalid = (code: string) => new AppError('request.invalid', { fields: [{ path: '', code }] });
 
-/** The body as text. A device signs this text, so it is checked before it is parsed. */
-export async function readText(req: FastifyRequest, limit = DEFAULT_BODY_BYTES): Promise<string> {
+export async function readBytes(req: FastifyRequest, limit: number): Promise<Buffer> {
   const stream = req.body as Readable | null | undefined;
-  if (!stream) return '';
+  if (!stream) return Buffer.alloc(0);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of stream as AsyncIterable<Buffer>) {
@@ -16,8 +15,12 @@ export async function readText(req: FastifyRequest, limit = DEFAULT_BODY_BYTES):
     if (size > limit) throw invalid('too_large');
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
+
+/** The body as text. A device signs this text, so it is checked before it is parsed. */
+export const readText = async (req: FastifyRequest, limit = DEFAULT_BODY_BYTES): Promise<string> =>
+  (await readBytes(req, limit)).toString('utf8');
 
 /**
  * Reads the JSON body. The kernel calls this after the entitlement check, not Fastify

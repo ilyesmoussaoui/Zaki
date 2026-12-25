@@ -59,6 +59,9 @@ export function rulesetFixture(overrides: Partial<RulesetContent> = {}): Ruleset
       number('irg_reduced_smoothing_up_to', '42500'),
       text('irg_reduced_smoothing_factor', '93/61'),
       text('irg_reduced_smoothing_offset', '81213/41'),
+      number('irg_occasional_rate', '10'),
+      text('irg_deductible_schemes', 'CNAS'),
+      number('annual_leave_days_per_month', '2.5'),
     ],
     g50Lines: [
       {

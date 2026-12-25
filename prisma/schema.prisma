@@ -1217,6 +1217,7 @@ model Dossier {
   attendanceRecords         AttendanceRecord[]
   leaveRequests             LeaveRequest[]
   salaryAdvances            SalaryAdvance[]
+  payrollSettings           PayrollSettings[]
   payrollRuns               PayrollRun[]
   hrDeclarations            HrDeclaration[]
   glAccounts                GlAccount[]
@@ -5859,6 +5860,15 @@ enum PayItemMethod {
   @@map("pay_item_method")
 }
 
+enum PayItemIrgRule {
+  NONE
+  MONTHLY
+  OCCASIONAL
+  BACK_PAY
+
+  @@map("pay_item_irg_rule")
+}
+
 enum PayrollRunStatus {
   DRAFT
   CALCULATED
@@ -5899,39 +5909,51 @@ enum HrDeclarationKind {
 }
 
 model Employee {
-  tenantId          String           @map("tenant_id") @db.Uuid
-  dossierId         String           @map("dossier_id") @db.Uuid
-  id                String           @default(uuid(7)) @db.Uuid
-  code              String           @db.VarChar(30)
-  lastName          String           @map("last_name") @db.VarChar(120)
-  firstName         String           @map("first_name") @db.VarChar(120)
-  lastNameAr        String?          @map("last_name_ar") @db.VarChar(120)
-  firstNameAr       String?          @map("first_name_ar") @db.VarChar(120)
-  birthDate         DateTime?        @map("birth_date") @db.Date
-  birthPlace        String?          @map("birth_place") @db.VarChar(160)
-  nationalId        String?          @map("national_id") @db.VarChar(30)
-  socialSecurityNo  String?          @map("social_security_no") @db.VarChar(20)
-  maritalStatus     MaritalStatus?   @map("marital_status")
-  dependentChildren Int              @default(0) @map("dependent_children")
-  address           String?          @db.Text
-  phone             String?          @db.VarChar(60)
-  bankName          String?          @map("bank_name") @db.VarChar(120)
-  rib               String?          @db.VarChar(20)
-  department        String?          @db.VarChar(120)
-  jobTitle          String?          @map("job_title") @db.VarChar(160)
-  contributionFund  ContributionFund @default(CNAS) @map("contribution_fund")
+  tenantId           String           @map("tenant_id") @db.Uuid
+  dossierId          String           @map("dossier_id") @db.Uuid
+  id                 String           @default(uuid(7)) @db.Uuid
+  code               String           @db.VarChar(30)
+  lastName           String           @map("last_name") @db.VarChar(120)
+  firstName          String           @map("first_name") @db.VarChar(120)
+  lastNameAr         String?          @map("last_name_ar") @db.VarChar(120)
+  firstNameAr        String?          @map("first_name_ar") @db.VarChar(120)
+  birthDate          DateTime?        @map("birth_date") @db.Date
+  birthDatePresumed  Boolean          @default(false) @map("birth_date_presumed")
+  birthPlace         String?          @map("birth_place") @db.VarChar(160)
+  sex                String?          @db.Char(1)
+  /// Code of the CACOBATPH nationality list. 004 is Algeria
+  nationalityCode    String           @default("004") @map("nationality_code") @db.Char(3)
+  birthCertificateNo String?          @map("birth_certificate_no") @db.VarChar(10)
+  fatherFirstName    String?          @map("father_first_name") @db.VarChar(80)
+  motherLastName     String?          @map("mother_last_name") @db.VarChar(80)
+  motherFirstName    String?          @map("mother_first_name") @db.VarChar(80)
+  nationalId         String?          @map("national_id") @db.VarChar(30)
+  socialSecurityNo   String?          @map("social_security_no") @db.VarChar(20)
+  maritalStatus      MaritalStatus?   @map("marital_status")
+  dependentChildren  Int              @default(0) @map("dependent_children")
+  address            String?          @db.Text
+  city               String?          @db.VarChar(80)
+  postalCode         String?          @map("postal_code") @db.VarChar(5)
+  email              String?          @db.VarChar(254)
+  phone              String?          @db.VarChar(60)
+  bankName           String?          @map("bank_name") @db.VarChar(120)
+  rib                String?          @db.VarChar(20)
+  ccpAccount         String?          @map("ccp_account") @db.VarChar(20)
+  department         String?          @db.VarChar(120)
+  jobTitle           String?          @map("job_title") @db.VarChar(160)
+  contributionFund   ContributionFund @default(CNAS) @map("contribution_fund")
   /// Disabled worker or general-scheme pensioner
-  irgReducedRegime  Boolean          @default(false) @map("irg_reduced_regime")
-  hiredOn           DateTime         @map("hired_on") @db.Date
-  leftOn            DateTime?        @map("left_on") @db.Date
-  leaveReason       String?          @map("leave_reason") @db.VarChar(200)
+  irgReducedRegime   Boolean          @default(false) @map("irg_reduced_regime")
+  hiredOn            DateTime         @map("hired_on") @db.Date
+  leftOn             DateTime?        @map("left_on") @db.Date
+  leaveReason        String?          @map("leave_reason") @db.VarChar(200)
   /// Id in the attendance device CSV
-  biometricId       String?          @map("biometric_id") @db.VarChar(40)
-  customFields      Json             @default("{}") @map("custom_fields") @db.JsonB
+  biometricId        String?          @map("biometric_id") @db.VarChar(40)
+  customFields       Json             @default("{}") @map("custom_fields") @db.JsonB
   /// Optimistic lock, incremented on every update
-  version           Int              @default(1)
-  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int              @default(1)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -5980,29 +6002,32 @@ model EmploymentContract {
 
 /// Rubrique de paie.
 model PayItem {
-  tenantId       String        @map("tenant_id") @db.Uuid
-  dossierId      String        @map("dossier_id") @db.Uuid
-  id             String        @default(uuid(7)) @db.Uuid
-  code           String        @db.VarChar(20)
-  labelFr        String        @map("label_fr") @db.VarChar(160)
-  labelAr        String?       @map("label_ar") @db.VarChar(160)
+  tenantId       String         @map("tenant_id") @db.Uuid
+  dossierId      String         @map("dossier_id") @db.Uuid
+  id             String         @default(uuid(7)) @db.Uuid
+  code           String         @db.VarChar(20)
+  labelFr        String         @map("label_fr") @db.VarChar(160)
+  labelAr        String?        @map("label_ar") @db.VarChar(160)
   kind           PayItemKind
   method         PayItemMethod
-  defaultValue   Decimal?      @map("default_value") @db.Decimal(18, 4)
-  defaultRate    Decimal?      @map("default_rate") @db.Decimal(9, 4)
+  defaultValue   Decimal?       @map("default_value") @db.Decimal(18, 4)
+  defaultRate    Decimal?       @map("default_rate") @db.Decimal(9, 4)
   /// Whitelisted expression language, never evaluated as code
-  formula        String?       @db.Text
+  formula        String?        @db.Text
   /// Enters the CNAS base
-  isContributory Boolean       @map("is_contributory")
+  isContributory Boolean        @map("is_contributory")
   /// Enters the IRG base
-  isTaxable      Boolean       @map("is_taxable")
-  glAccountCode  String?       @map("gl_account_code") @db.VarChar(20)
-  position       Int           @default(0)
-  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(3)
+  isTaxable      Boolean        @map("is_taxable")
+  irgRule        PayItemIrgRule @default(NONE) @map("irg_rule")
+  /// Every employee gets it, without being assigned
+  appliesToAll   Boolean        @default(false) @map("applies_to_all")
+  glAccountCode  String?        @map("gl_account_code") @db.VarChar(20)
+  position       Int            @default(0)
+  archivedAt     DateTime?      @map("archived_at") @db.Timestamptz(3)
   /// Optimistic lock, incremented on every update
-  version        Int           @default(1)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -6023,6 +6048,8 @@ model EmployeePayItem {
   payItemId  String    @map("pay_item_id") @db.Uuid
   value      Decimal?  @db.Decimal(18, 4)
   rate       Decimal?  @db.Decimal(9, 4)
+  /// Quantity of the month, or months covered by arrears
+  units      Decimal?  @db.Decimal(18, 4)
   validFrom  DateTime  @map("valid_from") @db.Date
   validTo    DateTime? @map("valid_to") @db.Date
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -6079,6 +6106,8 @@ model AttendanceRecord {
   overtime100   Decimal   @default(0) @db.Decimal(18, 4)
   absenceHours  Decimal   @default(0) @map("absence_hours") @db.Decimal(18, 4)
   absenceReason String?   @map("absence_reason") @db.VarChar(120)
+  /// `MISSING_PUNCH`: one punch only. Paid in full until corrected
+  anomaly       String?   @db.VarChar(20)
   correctedById String?   @map("corrected_by_id") @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -6122,21 +6151,24 @@ model LeaveRequest {
 }
 
 model SalaryAdvance {
-  tenantId    String   @map("tenant_id") @db.Uuid
-  dossierId   String   @map("dossier_id") @db.Uuid
-  id          String   @default(uuid(7)) @db.Uuid
-  employeeId  String   @map("employee_id") @db.Uuid
-  grantedOn   DateTime @map("granted_on") @db.Date
-  amount      Decimal  @db.Decimal(18, 4)
-  instalments Int      @default(1)
-  paymentId   String?  @map("payment_id") @db.Uuid
-  note        String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenantId    String    @map("tenant_id") @db.Uuid
+  dossierId   String    @map("dossier_id") @db.Uuid
+  id          String    @default(uuid(7)) @db.Uuid
+  employeeId  String    @map("employee_id") @db.Uuid
+  grantedOn   DateTime  @map("granted_on") @db.Date
+  amount      Decimal   @db.Decimal(18, 4)
+  instalments Int       @default(1)
+  paymentId   String?   @map("payment_id") @db.Uuid
+  note        String?   @db.Text
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   dossier  Dossier  @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   employee Employee @relation(fields: [tenantId, dossierId, employeeId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
   payment  Payment? @relation(fields: [tenantId, dossierId, paymentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  payslipLines PayslipLine[]
 
   @@id([tenantId, id])
   @@index([tenantId, dossierId, employeeId])
@@ -6209,6 +6241,10 @@ model Payslip {
   otherDeductions       Decimal  @default(0) @map("other_deductions") @db.Decimal(18, 4)
   netPay                Decimal  @map("net_pay") @db.Decimal(18, 4)
   netPayInWordsFr       String?  @map("net_pay_in_words_fr") @db.Text
+  /// Name, code, social security number, job title and account on that day
+  identity              Json     @default("{}") @db.JsonB
+  /// Variables, contributions and steps of the tax
+  computation           Json     @default("{}") @db.JsonB
   paymentId             String?  @map("payment_id") @db.Uuid
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -6230,30 +6266,59 @@ model Payslip {
 }
 
 model PayslipLine {
-  tenantId  String      @map("tenant_id") @db.Uuid
-  dossierId String      @map("dossier_id") @db.Uuid
-  id        String      @default(uuid(7)) @db.Uuid
-  payslipId String      @map("payslip_id") @db.Uuid
-  payItemId String?     @map("pay_item_id") @db.Uuid
-  lineNo    Int         @map("line_no")
-  code      String      @db.VarChar(20)
-  label     String      @db.VarChar(200)
-  kind      PayItemKind
-  base      Decimal?    @db.Decimal(18, 4)
-  rate      Decimal?    @db.Decimal(9, 4)
-  units     Decimal?    @db.Decimal(18, 4)
-  amount    Decimal     @db.Decimal(18, 4)
-  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenantId        String      @map("tenant_id") @db.Uuid
+  dossierId       String      @map("dossier_id") @db.Uuid
+  id              String      @default(uuid(7)) @db.Uuid
+  payslipId       String      @map("payslip_id") @db.Uuid
+  payItemId       String?     @map("pay_item_id") @db.Uuid
+  lineNo          Int         @map("line_no")
+  code            String      @db.VarChar(20)
+  label           String      @db.VarChar(200)
+  labelAr         String?     @map("label_ar") @db.VarChar(200)
+  kind            PayItemKind
+  base            Decimal?    @db.Decimal(18, 4)
+  rate            Decimal?    @db.Decimal(9, 4)
+  units           Decimal?    @db.Decimal(18, 4)
+  amount          Decimal     @db.Decimal(18, 4)
+  salaryAdvanceId String?     @map("salary_advance_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   payslip Payslip  @relation(fields: [tenantId, dossierId, payslipId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
   payItem PayItem? @relation(fields: [tenantId, dossierId, payItemId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  salaryAdvance SalaryAdvance? @relation(fields: [tenantId, salaryAdvanceId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
   @@id([tenantId, id])
   @@unique([tenantId, payslipId, lineNo])
+  @@index([tenantId, salaryAdvanceId])
   @@index([tenantId, dossierId, payslipId])
   @@index([tenantId, dossierId, payItemId])
   @@map("payslip_lines")
+}
+
+/// How a company counts time, and what its declarations carry.
+model PayrollSettings {
+  tenantId             String     @map("tenant_id") @db.Uuid
+  dossierId            String     @map("dossier_id") @db.Uuid
+  /// ISO weekdays: 5 is Friday
+  restDays             Int[]      @default([5, 6]) @map("rest_days")
+  breakMinutes         Int        @default(60) @map("break_minutes")
+  lateToleranceMinutes Int        @default(10) @map("late_tolerance_minutes")
+  overtimeWeekday      Int        @default(50) @map("overtime_weekday")
+  overtimeNight        Int        @default(75) @map("overtime_night")
+  overtimeRestDay      Int        @default(100) @map("overtime_rest_day")
+  holidays             DateTime[] @default([]) @db.Date
+  cnasPaymentCentre    String?    @map("cnas_payment_centre") @db.VarChar(5)
+  attendanceLayout     Json?      @map("attendance_layout") @db.JsonB
+  version              Int        @default(1)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, dossierId])
+  @@map("payroll_settings")
 }
 
 /// ATS, DAS and monthly contribution exports, kept as produced.
