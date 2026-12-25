@@ -210,6 +210,7 @@ function ExpenseDialog({
     invoiceDate: '',
   });
   const [categoryId, setCategoryId] = useState('');
+  const [naming, setNaming] = useState(false);
   const [mode, setMode] = useState<(typeof METHODS)[number]>('CASH');
   const [placeId, setPlaceId] = useState('');
   const [tvaCode, setTvaCode] = useState('NONE');
@@ -302,7 +303,26 @@ function ExpenseDialog({
       }
     >
       {(create.error ?? rates.error) && <ErrorNotice error={create.error ?? rates.error} />}
-      {categories.length === 0 && <p className="text-stamp">{t('category.needOne')}</p>}
+      {categories.length === 0 && (
+        <p className="mb-3">
+          {t('category.needOne')}{' '}
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setNaming(true);
+            }}
+          >
+            {t('category.new')}
+          </Button>
+        </p>
+      )}
+      {naming && (
+        <CategoryDialog
+          onClose={() => {
+            setNaming(false);
+          }}
+        />
+      )}
       <div className="grid grid-cols-6 gap-x-4 gap-y-3">
         <TextField
           className="col-span-4"

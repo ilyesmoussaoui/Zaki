@@ -76,9 +76,13 @@ function AccountList() {
     query: archived ? { archived: 'true' as const } : {},
   });
   const rows = accounts.data?.items;
-  const mayTransfer = can(api.treasuryTransfers.create);
+  const mayCreate = can(api.treasuryAccounts.create);
+  const isFirst = rows?.length === 0 && mayCreate;
+  const mayTransfer =
+    can(api.treasuryTransfers.create) &&
+    (rows?.filter(({ kind }) => kind !== 'CHECK_PORTFOLIO').length ?? 0) > 1;
   useShortcuts(
-    can(api.treasuryAccounts.create)
+    mayCreate && !isFirst
       ? [
           {
             combo: 'F3',
@@ -170,7 +174,7 @@ function AccountList() {
         rowHref={(row) => `${CASHBOXES}/${row.id}`}
         empty={<EmptyState title={t('account.none')}>{t('account.noneHint')}</EmptyState>}
       />
-      {can(api.treasuryAccounts.create) && (
+      {mayCreate && !isFirst && (
         <Button
           className="mt-4"
           onClick={() => {
@@ -179,6 +183,16 @@ function AccountList() {
         >
           {t('account.new')}
         </Button>
+      )}
+      {isFirst && (
+        <PrimaryAction
+          combo="F3"
+          onRun={() => {
+            setOpen('new');
+          }}
+        >
+          {t('account.new')}
+        </PrimaryAction>
       )}
       {mayTransfer && (
         <PrimaryAction

@@ -77,7 +77,8 @@ export function PaymentForm() {
     search.has('supplier') ? 'SUPPLIER' : (sides[0] ?? 'CUSTOMER'),
   );
   const incoming = side === 'CUSTOMER';
-  const given = search.get(incoming ? 'client' : 'supplier');
+  // `?supplier` alone only says which side: the party is still to be chosen.
+  const given = search.get(incoming ? 'client' : 'supplier') || null;
   const [picked, setPicked] = useState<Party | null>(null);
   const [choosing, setChoosing] = useState(given === null);
   const partyId = picked?.id ?? given ?? '';

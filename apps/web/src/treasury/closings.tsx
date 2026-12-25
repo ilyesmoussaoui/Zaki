@@ -46,7 +46,7 @@ import { usePlaces } from '../shared/places.js';
 import { useSureAction } from '../shared/sure.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
-import { CLOSINGS, MONEY } from './paths.js';
+import { CASHBOXES, CLOSINGS, MONEY } from './paths.js';
 
 export function Closings() {
   const [, params] = useRoute(`${CLOSINGS}/:id`);
@@ -69,7 +69,7 @@ function ClosingList() {
   const [accountId, setAccountId] = useState('ALL');
   const [period, setPeriod] = useState<Period>('month');
   const [choosing, setChoosing] = useState(false);
-  const { accounts } = usePlaces();
+  const { accounts, ready } = usePlaces();
   const boxes = accounts.filter(({ kind }) => kind === 'CASHBOX');
   const late = boxes.filter(({ overdueClosing }) => overdueClosing !== null);
   const closings = useApiPages(api.dailyClosings.list, {
@@ -179,7 +179,17 @@ function ClosingList() {
         columns={columns}
         rowKey={(row) => row.id}
         rowHref={(row) => `${CLOSINGS}/${row.id}`}
-        empty={<EmptyState title={t('closing.none')}>{t('closing.noneHint')}</EmptyState>}
+        empty={
+          <EmptyState title={t('closing.none')}>
+            {boxes.length > 0 || !ready ? (
+              t('closing.noneHint')
+            ) : (
+              <>
+                {t('account.noneHint')} <GoLink href={CASHBOXES}>{t('account.title')}</GoLink>
+              </>
+            )}
+          </EmptyState>
+        }
       />
       {can(api.dailyClosings.close) && boxes[0] && (
         <PrimaryAction
