@@ -299,6 +299,9 @@ describe('tenant seals', () => {
     expect(await run(7300)).toEqual([1, 1]);
     expect(await run(day + 3600)).toEqual([2, 2]);
     expect(await run(2 * day + 3600)).toEqual([2, 2]);
+    // A quiet company is checked again after a week.
+    expect(await run(7 * day + 3600)).toEqual([2, 2]);
+    expect(await run(8 * day + 3600)).toEqual([2, 3]);
   });
 });
 

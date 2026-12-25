@@ -155,6 +155,7 @@ export function lookUp(
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 
 /** One customer whose data is damaged must not leave the others without their daily check. */
 async function forEachTenant(deps: Deps, work: (tenantId: string) => Promise<void>): Promise<void> {
@@ -182,7 +183,7 @@ export const sealDaily = (deps: Deps, now: Date): Promise<void> =>
     }),
   );
 
-/** Checks each company once a day, if it recorded something since the last check. */
+/** Checks each company once a day if it recorded something since the last check, else once a week. */
 export const verifyDaily = (deps: Deps, now: Date): Promise<void> =>
   forEachTenant(deps, async (tenantId) => {
     const due = await deps.db.withTenant({ tenantId }, async (tx) => {
@@ -197,7 +198,8 @@ export const verifyDaily = (deps: Deps, now: Date): Promise<void> =>
         if (headSequenceNo === 0n) return false;
         if (!last) return true;
         const age = now.getTime() - last.createdAt.getTime();
-        return age >= DAY_MS && last.toSequenceNo !== headSequenceNo;
+        // Old records can be changed without a new one, so a quiet company has its turn too.
+        return age >= (last.toSequenceNo === headSequenceNo ? WEEK_MS : DAY_MS);
       };
       const companies = await tx.dossier.findMany({ select: { id: true } });
       return companies

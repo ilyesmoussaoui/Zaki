@@ -10,7 +10,7 @@ The integrity chain of [fiscal-dz.md](../../../../../docs/spec/fiscal-dz.md), se
 
 - `calls.begin` is the first step of every validation, `append` the last. The entry and its row are written in the same transaction, and the database refuses one without the other.
 - Each module that validates records gives a `ChainSerializer`, which rebuilds the hashed text from its rows. That is how a changed amount is found, not only a changed hash.
-- The check also compares numbering, totals, rulesets, seals and signatures, and `tax_entries` and the partners' ledger with the hashed records they come from (`zaki_audit_derived`). A module that writes a new kind of tax entry adds its rule there. It never repairs anything. It runs every night, and publishes `audit.chain.broken.v1`.
+- The check also compares numbering, totals, rulesets, seals and signatures, and `tax_entries` and the partners' ledger with the hashed records they come from (`zaki_audit_derived`, `zaki_audit_returns`). A module that writes a new kind of tax entry adds its rule there. It never repairs anything. It runs every night for a company that recorded something and weekly for the others, and publishes `audit.chain.broken.v1`.
 - Seals are signed after each daily closing. Only a countersigned seal proves that a server's owner did not rewrite the whole chain.
 - `evidence` gives the export pack its proof.
 

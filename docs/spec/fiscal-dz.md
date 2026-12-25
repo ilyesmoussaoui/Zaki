@@ -189,7 +189,9 @@ It runs in the API, as a command, and offline inside the export pack.
 | `DATE_REGRESSION` | `issue_date` never decreases within a series |
 | `RULESET_MISMATCH` | The ruleset hash equals the published one |
 | `SEAL_MISMATCH`, `SIGNATURE_INVALID` | Seals and signatures are valid |
-| `TOTALS_MISMATCH` | Totals recomputed from the lines are equal. The tax entries and the partners' ledger, which are derived and not hashed, still say what the hashed records say |
+| `TOTALS_MISMATCH` | Totals recomputed from the lines are equal. The tax entries and the partners' ledger, which are derived and not hashed, still say what the hashed records say. A filed return still equals its entries, a late entry follows the filing of its own month, and TVA of services follows what is settled |
+
+It runs every night for a company that recorded something, and at least once a week for the others.
 
 The report names the first broken record and never repairs anything. A record whose parts are gone is a finding, not an error. Records without any chain refuse the check with `audit.chain_missing` and block the returns.
 
