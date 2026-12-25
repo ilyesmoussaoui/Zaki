@@ -64,7 +64,12 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'deliveries', paper: 'bl' },
     { key: 'invoices', paper: 'facture' },
     { key: 'credit-notes', paper: 'avoir' },
-    { key: 'commissions', module: 'sales_commissions', phase: 4 },
+    { key: 'reps', permission: ['sales.rep.read'] },
+    {
+      key: 'commissions',
+      module: 'sales_commissions',
+      permission: ['commissions.statement.read', 'commissions.own.read'],
+    },
   ]),
   section('purchases', { module: 'wholesale_core' }, null, [
     { key: 'orders' },
@@ -94,13 +99,16 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'expenses' },
     { key: 'closings' },
   ]),
-  section('tours', { module: 'cash_van_dsd' }, 4, [
+  section('tours', { module: 'cash_van_dsd' }, null, [
     { key: 'today' },
     { key: 'loadings' },
     { key: 'reconciliations' },
     { key: 'vans' },
   ]),
-  section('import', { module: 'import_d10' }, 5, [{ key: 'files' }, { key: 'landed-costs' }]),
+  section('import', { module: 'import_d10', permission: ['imports.file.read'] }, null, [
+    { key: 'files' },
+    { key: 'landed-costs' },
+  ]),
   section('payroll', { module: 'payroll_hr' }, null, [
     { key: 'payslips', permission: ['payroll.salary.read'] },
     { key: 'employees', permission: ['payroll.employee.read'] },
@@ -125,11 +133,13 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     },
   ]),
   // Compliance has no switch: these two sections are never gated by a module.
-  section('fiscal', {}, 3, [
-    { key: 'g50' },
-    { key: 'etat-104' },
-    { key: 'integrity' },
-    { key: 'dgi-export' },
+  section('fiscal', {}, null, [
+    { key: 'g50', permission: ['fiscal.declaration.read'] },
+    { key: 'etat-104', permission: ['fiscal.declaration.read'] },
+    { key: 'statements', permission: ['fiscal.declaration.read'] },
+    { key: 'rates' },
+    { key: 'integrity', permission: ['audit.chain.read'] },
+    { key: 'dgi-export', permission: ['audit.pack.export'] },
   ]),
   section('reports', { module: 'wholesale_core' }, 3, [{ key: 'sales' }, { key: 'margins' }]),
   section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
@@ -148,6 +158,7 @@ export const SETTINGS_SECTION: SurfaceSection = {
   pages: (
     [
       { key: 'account' },
+      { key: 'company', permission: ['company.dossier.read'] },
       { key: 'workstation' },
       { key: 'users', permission: ['auth.user.read'] },
       { key: 'roles', permission: ['auth.role.read'] },

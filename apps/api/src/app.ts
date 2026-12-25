@@ -155,6 +155,7 @@ export function createApp(parts: AppParts): App {
         storage.module,
         ...createErp({
           db,
+          cache,
           files,
           snapshots: entitlements.snapshots,
           tenants,

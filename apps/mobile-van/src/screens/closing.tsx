@@ -147,7 +147,7 @@ export function ClosingScreen() {
                     bad && 'bg-stamp-wash',
                   )}
                 >
-                  <td className="ps-4 pe-1 text-[14.5px] leading-tight">
+                  <td className="ps-4 pe-1 text-[14.5px] leading-tight text-balance">
                     {label}
                     {row.lotNumber && (
                       <small className="block text-[12px] text-ink2">
@@ -291,7 +291,7 @@ function CashCount({ counts, onChange }: { counts: Counts; onChange: (counts: Co
             <th scope="col" className="figure-cell w-[26%] px-1">
               {t('close.number')}
             </th>
-            <th scope="col" className="figure-cell pe-4">
+            <th scope="col" className="figure-cell px-4">
               {t('close.value')}
             </th>
           </tr>
@@ -316,7 +316,7 @@ function CashCount({ counts, onChange }: { counts: Counts; onChange: (counts: Co
                     }}
                   />
                 </td>
-                <td className="figure-cell pe-4">
+                <td className="figure-cell px-4">
                   <Figure className={cx('text-[16px]', count === 0 && 'text-ink3')}>
                     {formatAmount(D(note).times(count.toString()).toFixed(2))}
                   </Figure>

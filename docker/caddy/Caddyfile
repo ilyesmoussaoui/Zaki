@@ -38,7 +38,7 @@
 		file_server
 	}
 
-	# Empty until Phase 4, so it answers 404.
+	# The app for drivers' phones, which open it without a network once installed.
 	handle_path /van/* {
 		root * /srv/mobile-van
 		try_files {path} /index.html

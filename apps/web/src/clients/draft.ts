@@ -37,6 +37,7 @@ export interface ClientDraft extends Record<TextKey, string> {
   wilayaCode: string;
   contacts: readonly ContactDraft[];
   priceTierId: string;
+  salesRepId: string;
   paymentTermDays: string;
   isRegular: boolean;
   creditLimit: string;
@@ -64,6 +65,7 @@ export function draftOf(client: api.Client | undefined, legalName = ''): ClientD
       isPrimary: contact.isPrimary,
     })),
     priceTierId: client?.priceTierId ?? '',
+    salesRepId: client?.salesRepId ?? '',
     paymentTermDays: String(client?.paymentTermDays ?? 0),
     isRegular: client?.isRegular ?? true,
     creditLimit: typing(client?.creditLimit ?? '0'),
@@ -93,6 +95,7 @@ export function bodyOf(draft: ClientDraft): Body {
       isPrimary: contact.isPrimary,
     })),
     priceTierId: draft.priceTierId || null,
+    salesRepId: draft.salesRepId || null,
     paymentTermDays: days(draft.paymentTermDays),
     isRegular: draft.isRegular,
     creditLimit: parseDecimalInput(draft.creditLimit) ?? draft.creditLimit,

@@ -1,5 +1,6 @@
 import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
+import { cashVanPreflight, createCashVan } from './modules/cash-van/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
@@ -15,6 +16,7 @@ import {
   g50Serializer,
   type DeclarationProbe,
 } from './modules/fiscal-dz/index.js';
+import { createImportD10, importPreflight } from './modules/import-d10/index.js';
 import {
   createInventory,
   createPackagingDeposits,
@@ -54,10 +56,12 @@ import {
   clientTerms,
   createSales,
   createSalesSettlement,
+  createVanSales,
   sales,
   salesDocumentSerializer,
   salesPrintSources,
   uninvoicedDeliveries,
+  type SalesDeps,
 } from './modules/sales-wholesale/index.js';
 import {
   accountingPreflight,
@@ -66,6 +70,7 @@ import {
 } from './modules/scf-accounting/index.js';
 import { createReportsExports } from './modules/reports-exports/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
+import type { Cache } from './platform/cache/index.js';
 import type { Database } from './platform/database/index.js';
 import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
 import type { Files } from './platform/storage/index.js';
@@ -91,6 +96,8 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   payrollPreflight,
   accountingPreflight,
   commissionsPreflight,
+  cashVanPreflight,
+  importPreflight,
 ];
 
 /** What a new company starts with. */
@@ -115,6 +122,7 @@ const purchasesNotEntered: DeclarationProbe = async (tx, scope) => {
 /** The business modules, the same in the cloud and on a customer's server. */
 export function createErp(parts: {
   readonly db: Database;
+  readonly cache: Cache;
   readonly files: Files;
   readonly snapshots: SnapshotProvider;
   /** Every customer this server works for, for the jobs. */
@@ -124,7 +132,7 @@ export function createErp(parts: {
   readonly rendererUrl: string | null;
   readonly version: string;
 }): ApiModule[] {
-  const { db, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
+  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
   const audit = auditIsca.calls;
   const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
@@ -166,6 +174,20 @@ export function createErp(parts: {
     partners,
     collections: treasury.collections,
   });
+  const salesDeps: SalesDeps = {
+    db,
+    audit,
+    partners,
+    catalog: catalog.catalog,
+    inventory: stock.inventory,
+    deposits: packaging.deposits,
+    fiscal: fiscalDz,
+    quota: {
+      take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+      record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+    },
+    settlement: treasury.calls,
+  };
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
@@ -181,21 +203,28 @@ export function createErp(parts: {
     stock.module,
     packaging.module,
     purchasing.module,
-    createSales({
+    createImportD10({
       db,
       audit,
-      partners,
-      catalog: catalog.catalog,
-      inventory: stock.inventory,
-      deposits: packaging.deposits,
       fiscal: fiscalDz,
-      quota: {
-        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
-        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
-      },
-      settlement: treasury.calls,
+      partners,
+      inventory: stock.inventory,
+      purchases: purchasing.purchases,
     }),
+    createSales(salesDeps),
     treasury.module,
+    createCashVan({
+      db,
+      cache,
+      snapshots,
+      audit,
+      partners,
+      fiscal: fiscalDz,
+      stock: stock.vanStock,
+      treasury: treasury.calls,
+      sales: createVanSales(salesDeps),
+      catalog: catalog.catalog,
+    }),
     commissions.module,
     createPayrollHr({
       db,

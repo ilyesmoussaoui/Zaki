@@ -1,4 +1,13 @@
-import { AmountField, Button, CheckField, cx, DateField, SelectField, TextField } from '@zaki/ui';
+import {
+  AmountField,
+  Button,
+  CheckField,
+  cx,
+  DateField,
+  GoLink,
+  SelectField,
+  TextField,
+} from '@zaki/ui';
 import type { api, BodyOf } from '@zaki/contracts';
 import { parseDecimalInput } from '@zaki/i18n';
 import { useId } from 'react';
@@ -6,6 +15,7 @@ import { isPositive } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import type { Method, Place, Places } from '../shared/places.js';
 import { useT } from './messages.js';
+import { CASHBOXES } from './paths.js';
 
 /** One way of paying, inside a payment that may be split over several. */
 
@@ -91,6 +101,16 @@ export function partBody(
   };
 }
 
+/** No drawer or bank takes this kind of money yet: say so, and lead there. */
+export function NoPlace() {
+  const t = useT();
+  return (
+    <p className="text-stamp">
+      {t('part.noPlace')} <GoLink href={CASHBOXES}>{t('account.title')}</GoLink>
+    </p>
+  );
+}
+
 export function PartFields({
   draft,
   onChange,
@@ -169,7 +189,7 @@ export function PartFields({
         />
       )}
       {places.ready && choices.length === 0 ? (
-        <p className="text-stamp">{t('part.noPlace')}</p>
+        <NoPlace />
       ) : (
         choices.length > 1 && (
           <SelectField
