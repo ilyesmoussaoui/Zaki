@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import pg from 'pg';
 import { databaseOwnerUrl } from './platform/config/index.js';
+import { syncReferenceData } from './platform/database/reference-data.js';
 
 /** Applies pending migrations as zaki_owner. Runs to completion before the API starts. */
 const require = createRequire(import.meta.url);
@@ -16,4 +18,12 @@ const { status, error } = spawnSync(
   },
 );
 if (error) throw error;
-process.exit(status ?? 1);
+if (status !== 0) process.exit(status ?? 1);
+
+const client = new pg.Client({ connectionString: databaseOwnerUrl() });
+await client.connect();
+try {
+  await syncReferenceData(client);
+} finally {
+  await client.end();
+}
