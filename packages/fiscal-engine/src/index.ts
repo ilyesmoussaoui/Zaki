@@ -1,6 +1,5 @@
 export * from './avoir.js';
 export * from './canonical.js';
-export * from './words.js';
 export * from './chain.js';
 export * from './closing.js';
 export * from './costing.js';
@@ -29,4 +28,5 @@ export {
 } from './ruleset.js';
 export * from './stamp.js';
 export * from './payloads/purchase-document.js';
+export * from './words.js';
 export * from './payloads/stock.js';

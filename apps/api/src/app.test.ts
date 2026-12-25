@@ -38,17 +38,7 @@ function declared(value: unknown): Endpoint[] {
  * Areas whose endpoints are declared but not served yet, so that the screens can be built
  * against them. Remove a name when its module is added to app.ts. Empty at release.
  */
-const NOT_BUILT_YET: readonly (keyof typeof api)[] = [
-  ...(['salesDocuments'] as const),
-  ...([
-    'treasuryAccounts',
-    'treasuryMovements',
-    'treasuryTransfers',
-    'payments',
-    'checks',
-  ] as const),
-  ...(['expenseCategories', 'expenses', 'paymentSchedules', 'dailyClosings'] as const),
-];
+const NOT_BUILT_YET: readonly (keyof typeof api)[] = [];
 
 describe('the application', () => {
   const app = createApp({ config: config(), db, cache: createMemoryCache() });
