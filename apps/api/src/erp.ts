@@ -31,9 +31,10 @@ import {
 } from './modules/purchasing/index.js';
 import { closingSerializer, transactionSerializer } from './modules/treasury/index.js';
 import { clientDirectory, clientTerms, createSales } from './modules/sales-wholesale/index.js';
+import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
-import type { ApiModule } from './platform/kernel/index.js';
+import type { ApiModule, SnapshotProvider } from './platform/kernel/index.js';
 import type { Files } from './platform/storage/index.js';
 
 /** How the verifier rebuilds each kind of record from its rows. One per table that is hashed. */
@@ -44,6 +45,7 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
   closingSerializer,
   g50Serializer,
   payrollRunSerializer,
+  periodLockSerializer,
 ];
 
 /** What has to be finished before a module or an option may be switched off. */
@@ -62,11 +64,12 @@ export const provisionCompany: ProvisionCompany = async (tx, company) => {
 export function createErp(parts: {
   readonly db: Database;
   readonly files: Files;
+  readonly snapshots: SnapshotProvider;
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
 }): ApiModule[] {
-  const { db, files, auditIsca, rendererUrl } = parts;
+  const { db, files, snapshots, auditIsca, rendererUrl } = parts;
   const audit = auditIsca.calls;
   const partners = createPartners({ SUPPLIER: supplierSettlements });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
@@ -94,6 +97,7 @@ export function createErp(parts: {
     purchasing.module,
     createSales({ db, audit, partners }).module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
     createCustomFields({
       db,
       company: companyPrintSource(files),
