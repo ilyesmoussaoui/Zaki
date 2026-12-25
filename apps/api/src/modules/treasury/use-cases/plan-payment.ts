@@ -50,6 +50,16 @@ export const partnerFor = async (
   return partner;
 };
 
+export function requireReference(
+  ruleset: LegalRuleset,
+  mode: string,
+  reference: string | null,
+  path: string,
+): void {
+  const needed = ruleset.paymentModes.find((m) => m.mode === mode)?.requiresReference;
+  if (needed && !reference) throw invalidField(path, 'reference_required');
+}
+
 /** Amount, duty and change of each part. Money received in cash bears the duty, money paid does not. */
 export function planParts(
   ruleset: LegalRuleset,
@@ -80,10 +90,7 @@ export function planParts(
       return { amount, stamp, change: ZERO };
     });
     if (split.amount.lte(0)) throw invalidField(`${at}.tendered`, 'too_small');
-    const needsReference = ruleset.paymentModes.find((m) => m.mode === part.mode)?.requiresReference;
-    if (needsReference && !part.reference) {
-      throw invalidField(`${at}.reference`, 'reference_required');
-    }
+    requireReference(ruleset, part.mode, part.reference ?? null, `${at}.reference`);
     return {
       mode: part.mode,
       ...split,
@@ -197,6 +204,7 @@ export interface Plan {
   readonly parts: readonly PlannedPart[];
   /** What each part settles, in the order of the parts. */
   readonly byPart: readonly (readonly Share[])[];
+  readonly settledPurchases: string[];
   readonly overLimit: ReturnType<typeof invoicesOverCashLimit>;
   readonly quote: Quote;
 }
@@ -238,6 +246,11 @@ export async function planPayment(
     ruleset,
     parts,
     byPart,
+    settledPurchases: debts.flatMap((d) =>
+      d.purchaseDocumentId && shares.some((s) => s.entryId === d.entryId)
+        ? [d.purchaseDocumentId]
+        : [],
+    ),
     overLimit,
     quote: {
       parts: parts.map((p) => {

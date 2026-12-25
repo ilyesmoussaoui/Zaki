@@ -88,7 +88,11 @@ export async function undoPayment(
   }
   // The instalments it had paid are due again.
   await tx.paymentSchedule.updateMany({
-    where: { paymentId: payment.id, dossierId: v.dossierId },
+    where: {
+      dossierId: v.dossierId,
+      // The parts of a split payment covered the instalment together.
+      payment: payment.groupId ? { groupId: payment.groupId } : { id: payment.id },
+    },
     data: { status: 'PLANNED', paymentId: null, version: { increment: 1 } },
   });
   return reversal;
