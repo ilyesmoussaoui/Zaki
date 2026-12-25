@@ -63,7 +63,7 @@ async function load(tx: TenantTx, ctx: TenantContext, id: string): Promise<Stock
     include: { validatedBy: true, stockOperationsAsReverses: { select: { id: true } } },
   });
   if (!row) throw notFound();
-  const access = await accessOf(tx, ctx.identity.userId);
+  const access = await accessOf(tx, inDossier(ctx));
   const all = await movementRows(
     tx,
     tenantId,

@@ -28,7 +28,7 @@ import {
   type Exact,
 } from '../../catalog-colisage/index.js';
 import type { InventoryDeps } from '../ports.js';
-import { accessOf, requireAccess } from './access.js';
+import { accessOf, requireAccess, type Access } from './access.js';
 import { post, type Move } from './ledger.js';
 import { lotRefOf } from './levels.js';
 import { lotStrategy } from './lots/strategy.js';
@@ -84,13 +84,16 @@ const present = (row: TransferRow): Transfer => ({
 });
 
 /** Someone limited to one warehouse sees what leaves it and what arrives there. */
+export function seenFrom(
+  access: ReadonlyMap<string, Access> | null,
+): Prisma.StockTransferWhereInput {
+  if (!access) return {};
+  const mine = { in: [...access.keys()] };
+  return { OR: [{ fromWarehouseId: mine }, { toWarehouseId: mine }] };
+}
 async function visible(tx: TenantTx, ctx: TenantContext): Promise<Prisma.StockTransferWhereInput> {
-  const access = await accessOf(tx, ctx.identity.userId);
-  const mine = { in: [...(access?.keys() ?? [])] };
-  return {
-    dossierId: inDossier(ctx).dossierId,
-    ...(access ? { OR: [{ fromWarehouseId: mine }, { toWarehouseId: mine }] } : {}),
-  };
+  const at = inDossier(ctx);
+  return { dossierId: at.dossierId, ...seenFrom(await accessOf(tx, at)) };
 }
 
 export const listTransfers = (

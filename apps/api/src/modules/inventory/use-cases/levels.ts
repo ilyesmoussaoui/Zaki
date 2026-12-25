@@ -51,7 +51,7 @@ export const listLevels = (
 ) =>
   deps.db.withTenant(ctx, async (tx) => {
     const { tenantId, dossierId } = inDossier(ctx);
-    const access = await accessOf(tx, ctx.identity.userId);
+    const access = await accessOf(tx, inDossier(ctx));
     const { warehouseId, familyId } = query;
     if (warehouseId && access && !access.has(warehouseId)) throw notFound();
     // Between two depots: counted in the value of the company, in no warehouse's stock.
@@ -239,7 +239,7 @@ export const listMovements = (
 ) =>
   deps.db.withTenant(ctx, async (tx) => {
     const { tenantId, dossierId } = inDossier(ctx);
-    const access = await accessOf(tx, ctx.identity.userId);
+    const access = await accessOf(tx, inDossier(ctx));
     const conditions = [Prisma.sql`m.dossier_id = ${dossierId}::uuid`];
     conditions.push(
       access
