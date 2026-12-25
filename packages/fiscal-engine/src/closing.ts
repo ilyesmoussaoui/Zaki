@@ -40,7 +40,38 @@ export interface CashDay {
   readonly stampDuty: Decimal;
   readonly stampCount: number;
   readonly expected: Decimal;
+  readonly rounding: CashRounding;
 }
+
+/**
+ * The largest gap that comes from centimes alone. Nobody can hand over or give back centimes, so
+ * each cash movement that has some is settled at the dinar just below or just above.
+ */
+export interface CashRounding {
+  readonly missing: Decimal;
+  readonly extra: Decimal;
+}
+
+function roundingOf(movements: readonly CashMovement[]): CashRounding {
+  let [missing, extra] = [ZERO, ZERO];
+  for (const { direction, amount } of movements) {
+    const above = amount.mod('1');
+    if (above.isZero()) continue;
+    const below = D('1').minus(above);
+    missing = missing.plus(direction === 'IN' ? above : below);
+    extra = extra.plus(direction === 'IN' ? below : above);
+  }
+  return { missing, extra };
+}
+
+/** Whether a difference is no more than the centimes of the day explain. */
+export const isRoundingGap = (
+  difference: Amount,
+  { missing, extra }: { readonly missing: Amount; readonly extra: Amount },
+): boolean => {
+  const gap = D(difference);
+  return !gap.isZero() && gap.gte(D(missing).neg()) && gap.lte(extra);
+};
 
 /** fiscal-dz.md, section 8. `opening` is what was counted at the last closing. */
 export function cashDayTotals(opening: Decimal, movements: readonly CashMovement[]): CashDay {
@@ -69,6 +100,7 @@ export function cashDayTotals(opening: Decimal, movements: readonly CashMovement
     stampDuty,
     stampCount,
     expected: opening.plus(totalIn).minus(totalOut),
+    rounding: roundingOf(movements),
   };
 }
 

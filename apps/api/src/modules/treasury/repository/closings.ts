@@ -85,7 +85,11 @@ export async function closingPayloads(
   return new Map(rows.map((row) => [row.id, closingPayload(closingRecord(row))]));
 }
 
-type Figures = Omit<z.input<typeof api.closingPreview>, 'denominations' | 'canClose'>;
+type Figures = Omit<z.input<typeof api.closingPreview>, 'denominations' | 'rounding' | 'canClose'>;
+/** A closing refuses any other difference without a reason, on the server and on a van. */
+const isRounding = (row: { difference: Prisma.Decimal; differenceReason: string | null }) =>
+  row.differenceReason === null && !row.difference.isZero();
+
 export const movementKind = z.enum([
   'OPENING',
   'CUSTOMER_RECEIPT',
@@ -187,6 +191,7 @@ export async function readClosing(
     counted: money(row.countedBalance),
     difference: money(row.difference),
     differenceReason: row.differenceReason,
+    isRounding: isRounding(row),
     counts: record.denominations,
     closedBy: users.get(row.closedById) ?? null,
     closedAt: row.closedAt.toISOString(),
@@ -246,6 +251,7 @@ export async function listClosings(
       expected: money(r.expectedBalance),
       counted: money(r.countedBalance),
       difference: toAmount(dec(r.difference)),
+      isRounding: isRounding(r),
       closedBy: users.get(r.closedById) ?? null,
       closedAt: r.closedAt.toISOString(),
     })),
