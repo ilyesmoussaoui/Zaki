@@ -22,6 +22,7 @@ import { call, useApi } from '../api.js';
 import { compare } from '../decimal.js';
 import { ClientPicker, GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { printsWithValidation } from '../desk/print-choice.js';
+import { PackagingBox, PackagingDialog } from '../packaging/index.js';
 import { useSession } from '../session.js';
 import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
@@ -121,7 +122,7 @@ export function DraftEditor({
   const modes = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [choosingClient, setChoosingClient] = useState(start === undefined);
-  const [open, setOpen] = useState<'details' | 'discard' | null>(null);
+  const [open, setOpen] = useState<'details' | 'discard' | 'packaging' | null>(null);
   const [depotOf, setDepotOf] = useState<string | null>(null);
   const [payment, setPayment] = useState(NO_PAYMENT);
   const [missing, setMissing] = useState<string | null>(null);
@@ -139,6 +140,7 @@ export function DraftEditor({
     [warehouses.data],
   );
   const promotions = allows({ flag: 'enable_promo_free_units' }, access);
+  const crates = allows({ module: 'packaging_deposits' }, access);
   const severalDepots =
     allows({ module: 'multi_warehouse' }, access) && (warehouses.data?.items.length ?? 0) > 1;
 
@@ -272,7 +274,7 @@ export function DraftEditor({
     }
     setBusy(true);
     try {
-      const shown = document?.totals.ttc;
+      const shown = document?.owedAmount;
       const wasPending = store.snapshot().pending;
       const saved = await store.flush();
       const unpriced = store.snapshot().lines.find(lacksPrice);
@@ -288,8 +290,8 @@ export function DraftEditor({
         return;
       }
       // Nobody validates a total they have not seen.
-      if (wasPending && shown !== undefined && compare(shown, saved.totals.ttc) !== 0) {
-        toast(t('validate.newTotal', { total: formatAmount(saved.totals.ttc) }));
+      if (wasPending && shown !== undefined && compare(shown, saved.owedAmount) !== 0) {
+        toast(t('validate.newTotal', { total: formatAmount(saved.owedAmount) }));
         if (typing instanceof HTMLElement) typing.focus();
         return;
       }
@@ -335,6 +337,17 @@ export function DraftEditor({
         if (currentLine) focusCell(currentLine.key, 'discount');
       },
     },
+    ...(crates && document
+      ? [
+          {
+            combo: 'F7',
+            label: t('packaging.key'),
+            run: () => {
+              setOpen('packaging');
+            },
+          },
+        ]
+      : []),
     ...(type === 'FACTURE'
       ? [
           {
@@ -365,7 +378,7 @@ export function DraftEditor({
     return depot ? name(depot.name, depot.nameAr) : null;
   };
   const depotId = header.warehouseId ?? document?.warehouseId;
-  const total = document?.totals.ttc ?? '0';
+  const total = document?.owedAmount ?? '0';
 
   return (
     <>
@@ -396,6 +409,15 @@ export function DraftEditor({
                 <Box title={t('total.title')}>
                   <TotalsLines document={document} />
                 </Box>
+              )}
+              {crates && (
+                <PackagingBox
+                  items={document.packagingDeposits}
+                  typed={document.packagingDepositsTyped ?? false}
+                  onEdit={() => {
+                    setOpen('packaging');
+                  }}
+                />
               )}
               <NetPanel
                 label={t('net.title')}
@@ -591,6 +613,21 @@ export function DraftEditor({
           onClose={() => {
             setOpen(null);
             validation.clear();
+          }}
+        />
+      )}
+      {open === 'packaging' && document && (
+        <PackagingDialog
+          items={document.packagingDeposits}
+          isTyped={document.packagingDepositsTyped ?? false}
+          onSave={(items) => {
+            store.setHeader({ packagingDeposits: items ?? undefined });
+            setOpen(null);
+            toEntry();
+          }}
+          onClose={() => {
+            setOpen(null);
+            toEntry();
           }}
         />
       )}

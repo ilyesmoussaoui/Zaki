@@ -315,6 +315,7 @@ export function viewUseCases(deps: SalesDeps) {
           netPayable: row.netPayable.toFixed(4),
         },
         packagingDeposits: [...((await deposits.read(tx, [id])).get(id) ?? [])],
+        packagingDepositsTyped: row.packagingDepositsTyped,
         packagingDepositTotal: row.packagingDepositTotal.toFixed(4),
         amountInWords:
           row.amountInWordsFr && row.amountInWordsAr
