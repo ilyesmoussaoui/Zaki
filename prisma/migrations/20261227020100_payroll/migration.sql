@@ -110,7 +110,9 @@ SELECT uuidv7(), r.id, v.key, v.num, v.txt, v.ref, v.confidence::legal_confidenc
     ('irg_occasional_rate', 10, NULL, 'LF 2022, art. 31 ; art. 104-II-3-b CIDTA', 'A'),
     -- Whether the 0.375 % of the CACOBATPH also reduces taxable pay is for an accountant.
     ('irg_deductible_schemes', NULL, 'CNAS', 'Art. 73 CIDTA', 'C'),
-    ('annual_leave_days_per_month', 2.5, NULL, 'Loi 90-11, art. 41', 'B')
+    ('annual_leave_days_per_month', 2.5, NULL, 'Loi 90-11, art. 41', 'B'),
+    -- Contributions of a month, and the annual declaration, after the end of the period.
+    ('social_due_days', 30, NULL, 'Loi 83-14, art. 14 et 21', 'B')
   ) AS v (key, num, txt, ref, confidence)
  WHERE r.status = 'DRAFT'
 ON CONFLICT DO NOTHING;

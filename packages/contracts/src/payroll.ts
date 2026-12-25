@@ -29,17 +29,17 @@ const code = z
 /** Money in centimes at the finest, above zero. */
 const amount = z.string().regex(/^(?=.*[1-9])\d{1,14}(\.\d{1,2}0{0,2})?$/, 'amount');
 const signedAmount = z.string().regex(/^-?\d{1,14}(\.\d{1,4})?$/, 'decimal');
-export const year = z.coerce.number().int().min(2025).max(2100);
-export const month = z.coerce.number().int().min(1).max(12);
+const year = z.coerce.number().int().min(2025).max(2100);
+const month = z.coerce.number().int().min(1).max(12);
 /** `2026-03` */
 export const payPeriod = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'period');
 /** A small file, ready to be saved. Larger ones go through storage. */
-export const exportFile = z.object({
+export const hrFile = z.object({
   name: z.string(),
   mimeType: z.string(),
   base64: z.string(),
 });
-export type ExportFile = z.infer<typeof exportFile>;
+export type HrFile = z.infer<typeof hrFile>;
 /** Something to correct, as a translation code. `BLOCKING` prevents the next step. */
 export const hrIssue = z.object({
   severity: z.enum(['BLOCKING', 'WARNING']),
@@ -516,7 +516,7 @@ export const attendanceLayout = z.strictObject({
   }),
 });
 export type AttendanceLayout = z.infer<typeof attendanceLayout>;
-export const payrollSettings = z.object({
+export const payrollSettings = z.strictObject({
   /** ISO weekdays: 5 is Friday. */
   restDays: z.array(z.int().min(1).max(7)).max(6),
   breakMinutes: z.int().min(0).max(240),
@@ -525,6 +525,7 @@ export const payrollSettings = z.object({
   overtimeNight: overtimeTier,
   overtimeRestDay: overtimeTier,
   holidays: z.array(fiscalDate).max(200),
+  /** The two employer numbers are changed with the company's other details. */
   cnasEmployerNumber: z.string().nullable(),
   cnasPaymentCentre: z.string().nullable(),
   cacobatphNumber: z.string().nullable(),
@@ -533,7 +534,7 @@ export const payrollSettings = z.object({
 });
 export type PayrollSettings = z.infer<typeof payrollSettings>;
 
-export const settings = {
+export const payrollSetup = {
   get: endpoint({
     id: 'payrollSettings.get',
     method: 'GET',
@@ -546,11 +547,9 @@ export const settings = {
     method: 'PUT',
     path: '/api/v1/payroll-settings',
     access: { ...payroll, permission: 'payroll.settings.manage' },
-    body: payrollSettings.extend({
-      cnasEmployerNumber: digits(10, 'cnas_employer_number'),
-      cnasPaymentCentre: digits(5, 'cnas_payment_centre'),
-      cacobatphNumber: digits(8, 'cacobatph_number'),
-    }),
+    body: payrollSettings
+      .omit({ cnasEmployerNumber: true, cacobatphNumber: true })
+      .extend({ cnasPaymentCentre: digits(5, 'cnas_payment_centre') }),
     response: payrollSettings,
   }),
 };
@@ -688,7 +687,6 @@ export const attendance = {
     body: importBody.extend({ layout: attendanceLayout }),
     response: attendanceImport.extend({ days: z.int(), missingPunches: z.int() }),
     status: 201,
-    idempotent: true,
   }),
 };
 
@@ -896,7 +894,7 @@ export const payrollRuns = {
     access: readRuns,
     params: idParams,
     response: z.object({
-      file: exportFile,
+      file: hrFile,
       total: decimalString,
       count: z.int(),
       issues: z.array(hrIssue),
@@ -1020,7 +1018,7 @@ const produce = {
   allowedUntil: 'ARCHIVED',
 } as const;
 
-export const declarations = {
+export const payrollDeclarations = {
   year: endpoint({
     id: 'payrollDeclarations.year',
     method: 'GET',
@@ -1048,9 +1046,8 @@ export const declarations = {
     path: '/api/v1/payroll-declarations/monthly',
     access: produce,
     body: z.strictObject({ month: payPeriod, fund: contributionFund }),
-    response: z.object({ declaration: hrDeclaration, files: z.array(exportFile) }),
+    response: z.object({ declaration: hrDeclaration, files: z.array(hrFile) }),
     status: 201,
-    idempotent: true,
   }),
   das: endpoint({
     id: 'payrollDeclarations.das',
@@ -1066,9 +1063,8 @@ export const declarations = {
     path: '/api/v1/payroll-declarations/das',
     access: produce,
     body: dasQuery.extend({ complementary: z.boolean().default(false) }),
-    response: z.object({ declaration: hrDeclaration, files: z.array(exportFile) }),
+    response: z.object({ declaration: hrDeclaration, files: z.array(hrFile) }),
     status: 201,
-    idempotent: true,
   }),
   ats: endpoint({
     id: 'payrollDeclarations.ats',
@@ -1084,9 +1080,8 @@ export const declarations = {
     path: '/api/v1/payroll-declarations/ats',
     access: produce,
     body: atsQuery,
-    response: z.object({ declaration: hrDeclaration, files: z.array(exportFile) }),
+    response: z.object({ declaration: hrDeclaration, files: z.array(hrFile) }),
     status: 201,
-    idempotent: true,
   }),
   /** The file as it was produced that day. */
   download: endpoint({
@@ -1095,6 +1090,6 @@ export const declarations = {
     path: '/api/v1/payroll-declarations/:id/file',
     access: { ...readDeclarations, allowedUntil: 'ARCHIVED' },
     params: idParams,
-    response: exportFile,
+    response: hrFile,
   }),
 };
