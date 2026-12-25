@@ -67,6 +67,8 @@ const fr = {
   'page.settings.workstation': 'Ce poste',
   'page.settings.users': 'Utilisateurs',
   'page.settings.roles': 'Rôles et droits',
+  'page.settings.fields': 'Champs personnalisés',
+  'page.settings.templates': 'Modèles d’impression',
 
   'column.reference': 'Référence',
   'column.name': 'Désignation',
@@ -161,6 +163,8 @@ export const surfaceMessages: Catalogs<typeof fr> = {
     'page.settings.workstation': 'هذا الجهاز',
     'page.settings.users': 'المستخدمون',
     'page.settings.roles': 'الأدوار والحقوق',
+    'page.settings.fields': 'الحقول المخصصة',
+    'page.settings.templates': 'نماذج الطباعة',
 
     'column.reference': 'المرجع',
     'column.name': 'التعيين',
