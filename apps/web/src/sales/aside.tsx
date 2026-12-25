@@ -100,7 +100,7 @@ export const NO_PAYMENT: PaymentDraft = {
 export function usePayment(document: SalesDocument | null, mode: Mode, draft: PaymentDraft) {
   const { can } = useSession();
   const possible = can(api.payments.receive) && can(api.treasuryAccounts.list);
-  const { placesFor } = usePlaces({ enabled: possible });
+  const { placesFor, ready } = usePlaces({ enabled: possible });
   const choices = mode === 'ON_CREDIT' ? [] : placesFor(mode);
   const account = choices.find(({ id }) => id === draft.accountId) ?? choices[0];
   const ttc = document?.totals.ttc ?? '0';
@@ -126,6 +126,8 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
   return {
     /** Whether money can be recorded here at all. Otherwise only the terms are chosen. */
     active,
+    /** Money is to be taken, and there is no account to put it in. */
+    homeless: possible && ready && mode !== 'ON_CREDIT' && account === undefined,
     choices,
     account,
     amount,
@@ -250,6 +252,11 @@ export function PaymentBox({
         ))}
       </div>
       {children}
+      {payment.homeless && (
+        <p role="status" className="mt-2 text-label text-warn">
+          {t(mode === 'CASH' ? 'payment.noCashbox' : 'payment.noBank')}
+        </p>
+      )}
       {payment.active && mode === 'CASH' && (
         <Line label={t('payment.stamp')}>
           <Amount value={payment.stampDuty} />

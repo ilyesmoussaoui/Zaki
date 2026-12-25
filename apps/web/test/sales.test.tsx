@@ -1,9 +1,9 @@
 import { makeSnapshot } from '@zaki/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { api, createClient, type ApiClient } from '@zaki/contracts';
+import { api, ApiError, createClient, type ApiClient } from '@zaki/contracts';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { DraftStore, newKey } from '../src/sales/draft.js';
+import { DraftStore, newKey, lacksPrice } from '../src/sales/draft.js';
 import { open } from './helpers.js';
 
 const essentiel = makeSnapshot({ modules: ['wholesale_core'] });
@@ -183,6 +183,7 @@ describe('DraftStore', () => {
     nameAr: null,
     description: 'Transport',
     packagingLabel: null,
+    packagingLabelAr: null,
     unitFactor: '1',
     quantity,
     unitPriceHt: '1',
@@ -246,5 +247,50 @@ describe('DraftStore', () => {
     expect(store.snapshot().error).toBeTruthy();
     store.close();
     expect(api.salesDocuments.create.idempotent).toBe(true);
+  });
+
+  it('saves the other lines while one still waits for its price', async () => {
+    const sent: string[][] = [];
+    const refusesWithoutPrice = vi.fn(async (_endpoint: unknown, input: unknown) => {
+      const { lines } = (input as { body: { lines: { quantity: string; unitPriceHt?: string }[] } })
+        .body;
+      sent.push(lines.map(({ quantity }) => quantity));
+      const at = lines.findIndex(({ unitPriceHt }) => unitPriceHt === undefined);
+      if (at >= 0) {
+        throw new ApiError({
+          type: 'urn:zaki:problem:request.invalid',
+          status: 400,
+          code: 'request.invalid',
+          requestId: client.id,
+          fields: [{ path: `lines.${at}.unitPriceHt`, code: 'no_price' }],
+        });
+      }
+      return {
+        id: client.id,
+        version: 1,
+        lines: lines.map(({ quantity }) => ({ lineHt: quantity })),
+        globalDiscountRate: '0',
+        totals: { globalDiscount: '0' },
+      };
+    }) as unknown as ApiClient;
+    const store = new DraftStore(refusesWithoutPrice, 'FACTURE', () => undefined);
+    const waiting = { ...line('2'), productId: client.id, unitPriceHt: undefined };
+    const ready = line('3');
+    store.setClient(client);
+    store.insert(waiting);
+    store.insert(ready);
+    await store.flush();
+    expect(sent).toEqual([['2', '3'], ['3']]);
+    expect(store.snapshot().error).toBeNull();
+    expect(store.snapshot().lines.map(lacksPrice)).toEqual([true, false]);
+    // The figures stay beside the line they were worked out for.
+    expect(store.snapshot().figures.get(ready.key)?.lineHt).toBe('3');
+    expect(store.snapshot().figures.has(waiting.key)).toBe(false);
+
+    store.update(waiting.key, { unitPriceHt: '10' });
+    await store.flush();
+    expect(sent.at(-1)).toEqual(['2', '3']);
+    expect(store.snapshot().figures.get(waiting.key)?.lineHt).toBe('2');
+    store.close();
   });
 });

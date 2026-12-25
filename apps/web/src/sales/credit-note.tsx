@@ -164,7 +164,10 @@ export function CreditNoteDialog({
                       ) : (
                         <>
                           <Quantity value={line.quantity} />{' '}
-                          <bdi className="text-ink2">{line.packagingLabel}</bdi>
+                          <bdi className="text-ink2">
+                            {line.packagingLabel &&
+                              name(line.packagingLabel, line.packagingLabelAr)}
+                          </bdi>
                         </>
                       )}
                     </td>

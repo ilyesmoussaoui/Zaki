@@ -319,12 +319,20 @@ function PeriodAside({ period, year }: { period: Api.AccountingPeriod; year: Api
     if (control.status === 'OK') return control.detail;
     if (COUNTS.includes(control.key))
       return t('control.count', { count: Number(control.accounting) });
-    const amount = LEFT.includes(control.key) ? control.accounting : control.difference;
+    const left = LEFT.includes(control.key);
+    const amount = left ? control.accounting : control.difference;
     const text =
       amount &&
-      t(LEFT.includes(control.key) ? 'control.left' : 'control.gap', {
-        amount: formatAmount(amount.replace(/^-/, '')),
-      });
+      t(
+        control.key === 'WAGES_AS_EXPENSE'
+          ? 'control.wages'
+          : left
+            ? 'control.left'
+            : 'control.gap',
+        {
+          amount: formatAmount(amount.replace(/^-/, '')),
+        },
+      );
     return [control.detail, text].filter(Boolean).join(' · ');
   };
   return (

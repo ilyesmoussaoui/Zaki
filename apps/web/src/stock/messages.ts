@@ -14,6 +14,9 @@ const fr = {
   'filter.warehouses': 'Tous les dépôts',
 
   'products.search': 'Nom, référence ou code-barres',
+  'products.empty': 'Aucun produit pour le moment',
+  'products.emptyHint': 'Créez le premier avec F3.',
+  'levels.emptyHint': 'Créez vos produits dans Articles et colisage.',
   'products.none': 'Aucun produit ne correspond',
   'products.noneHint': 'Changez la recherche ou les filtres.',
   'products.new': 'Nouveau produit',
@@ -327,6 +330,9 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'filter.warehouses': 'كل المستودعات',
 
   'products.search': 'الاسم أو المرجع أو الباركود',
+  'products.empty': 'لا يوجد أي منتج بعد',
+  'products.emptyHint': 'أنشئ الأول بالزر F3.',
+  'levels.emptyHint': 'أنشئ منتجاتك في صفحة المنتجات والتعبئة.',
   'products.none': 'لا يوجد منتج مطابق',
   'products.noneHint': 'غيّر البحث أو المرشحات.',
   'products.new': 'منتج جديد',

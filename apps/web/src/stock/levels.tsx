@@ -199,9 +199,13 @@ function LevelList() {
         rowKey={(row) => row.productId}
         rowHref={(row) => `${LEVELS}/${row.productId}`}
         empty={
-          <EmptyState title={t(show === 'all' ? 'products.none' : `levels.none.${show}`)}>
-            {show === 'all' && t('products.noneHint')}
-          </EmptyState>
+          show === 'all' && !q && !warehouseId && !familyId ? (
+            <EmptyState title={t('products.empty')}>{t('levels.emptyHint')}</EmptyState>
+          ) : (
+            <EmptyState title={t(show === 'all' ? 'products.none' : `levels.none.${show}`)}>
+              {show === 'all' && t('products.noneHint')}
+            </EmptyState>
+          )
         }
       />
       {can(api.stockOperations.create) && (

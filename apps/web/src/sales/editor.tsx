@@ -42,7 +42,7 @@ import {
 import { followBonus } from './bonus.js';
 import { DetailsDialog } from './details-dialog.js';
 import { KINDS, type DocumentType, type SalesDocument } from './documents.js';
-import { DraftStore, newKey, oneMore, sameGoods, type DraftLine } from './draft.js';
+import { DraftStore, lacksPrice, newKey, oneMore, sameGoods, type DraftLine } from './draft.js';
 import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { toneOf, useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
@@ -181,9 +181,11 @@ export function DraftEditor({
       name: hit.nameFr,
       nameAr: hit.nameAr,
       packagingId: pack.id,
-      packagingLabel: name(pack.nameFr, pack.nameAr),
+      packagingLabel: pack.nameFr,
+      packagingLabelAr: pack.nameAr,
       unitFactor: pack.baseQuantity,
       quantity: '1',
+      needsPrice: hit.price === null,
       isFreeGoods: false,
     });
     bonus(key);
@@ -200,6 +202,7 @@ export function DraftEditor({
       nameAr: null,
       description: text,
       packagingLabel: null,
+      packagingLabelAr: null,
       unitFactor: '1',
       quantity: '1',
       unitPriceHt: '0',
@@ -220,10 +223,12 @@ export function DraftEditor({
       if (!pack) return;
       store.update(line.key, {
         packagingId: pack.id,
-        packagingLabel: name(pack.nameFr, pack.nameAr),
+        packagingLabel: pack.nameFr,
+        packagingLabelAr: pack.nameAr,
         unitFactor: pack.baseQuantity,
         // The typed price was for the other unit.
         unitPriceHt: undefined,
+        needsPrice: undefined,
       });
       bonus(line.key);
     });
@@ -266,6 +271,12 @@ export function DraftEditor({
       const shown = document?.totals.ttc;
       const wasPending = store.snapshot().pending;
       const saved = await store.flush();
+      const unpriced = store.snapshot().lines.find(lacksPrice);
+      if (unpriced) {
+        toast(t('validate.noPrice', { product: unpriced.sku ?? unpriced.name }), 'bad');
+        focusCell(unpriced.key, 'price');
+        return;
+      }
       if (!saved) return;
       if (saved.blockers.includes('NO_LINES')) {
         toast(t('validate.empty'), 'bad');
@@ -492,11 +503,14 @@ export function DraftEditor({
             }}
           />
         )}
-        <RefusalNotice validation={validation} />
+        <RefusalNotice validation={validation} clientId={client?.id} />
         {!validation.refusal && document && client && (
           <Blockers
             blockers={document.blockers.filter((item) => item !== 'NO_LINES')}
             clientId={client.id}
+            missing={(record.data?.warnings ?? []).flatMap(({ field, code }) =>
+              code === 'missing' ? [field] : [],
+            )}
           />
         )}
         <EntryGrid
