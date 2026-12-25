@@ -13,6 +13,7 @@ export * from './numbering.js';
 export * from './payloads/treasury.js';
 export * from './payroll.js';
 export * from './payloads/chain-event.js';
+export * from './payloads/g50-filing.js';
 export * from './payslip.js';
 export * from './payloads/payroll-run.js';
 export * as ruleset from './ruleset.js';

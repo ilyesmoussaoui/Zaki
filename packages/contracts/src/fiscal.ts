@@ -7,8 +7,8 @@ import {
   pageOf,
   pageQuery,
   rateString,
+  reason,
   uuid,
-  version,
 } from './primitives.js';
 
 /**
@@ -30,6 +30,9 @@ const exportAccess = {
   allowedUntil: 'ARCHIVED',
 } as const;
 
+/** 0 stands for a return or statement that nobody saved yet. */
+const rowVersion = z.int().min(0);
+
 /** `2027-01` */
 export const taxMonth = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'month');
 const year = z.coerce.number().int().min(2000).max(2200);
@@ -41,59 +44,71 @@ const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** The input of every function in packages/fiscal-engine. */
 export const legalContent = z.object({
-  tvaRates: z.array(
-    z.object({
-      code: z.string(),
-      rate: rateString,
-      isExempt: z.boolean(),
-      legalMentionFr: z.string().nullable(),
-      legalMentionAr: z.string().nullable(),
-    }),
-  ),
-  stampBrackets: z.array(
-    z.object({
-      lowerExclusive: decimalString,
-      upperInclusive: decimalString.nullable(),
-      dutyPerTranche: decimalString,
-    }),
-  ),
-  irgBrackets: z.array(
-    z.object({
-      lowerExclusive: decimalString,
-      upperInclusive: decimalString.nullable(),
-      rate: rateString,
-    }),
-  ),
-  contributionRates: z.array(
-    z.object({
-      scheme: z.string(),
-      payer: z.enum(['EMPLOYEE', 'EMPLOYER']),
-      rate: rateString,
-      baseCode: z.string(),
-    }),
-  ),
-  paymentModes: z.array(
-    z.object({ mode: z.string(), isStampable: z.boolean(), requiresReference: z.boolean() }),
-  ),
-  parameters: z.array(
-    z.object({
-      key: z.string(),
-      valueNumeric: decimalString.nullable(),
-      valueText: z.string().nullable(),
-      legalReference: z.string().nullable(),
-      /** A: read in the law. B: a source that cites it. C: usual practice. */
-      confidence: z.enum(['A', 'B', 'C']),
-    }),
-  ),
-  g50Lines: z.array(
-    z.object({
-      internalKey: z.string(),
-      officialCode: z.string().nullable(),
-      labelFr: z.string(),
-      labelAr: z.string(),
-      position: z.int(),
-    }),
-  ),
+  tvaRates: z
+    .array(
+      z.object({
+        code: z.string(),
+        rate: rateString,
+        isExempt: z.boolean(),
+        legalMentionFr: z.string().nullable(),
+        legalMentionAr: z.string().nullable(),
+      }),
+    )
+    .readonly(),
+  stampBrackets: z
+    .array(
+      z.object({
+        lowerExclusive: decimalString,
+        upperInclusive: decimalString.nullable(),
+        dutyPerTranche: decimalString,
+      }),
+    )
+    .readonly(),
+  irgBrackets: z
+    .array(
+      z.object({
+        lowerExclusive: decimalString,
+        upperInclusive: decimalString.nullable(),
+        rate: rateString,
+      }),
+    )
+    .readonly(),
+  contributionRates: z
+    .array(
+      z.object({
+        scheme: z.string(),
+        payer: z.enum(['EMPLOYEE', 'EMPLOYER']),
+        rate: rateString,
+        baseCode: z.string(),
+      }),
+    )
+    .readonly(),
+  paymentModes: z
+    .array(z.object({ mode: z.string(), isStampable: z.boolean(), requiresReference: z.boolean() }))
+    .readonly(),
+  parameters: z
+    .array(
+      z.object({
+        key: z.string(),
+        valueNumeric: decimalString.nullable(),
+        valueText: z.string().nullable(),
+        legalReference: z.string().nullable(),
+        /** A: read in the law. B: a source that cites it. C: usual practice. */
+        confidence: z.enum(['A', 'B', 'C']),
+      }),
+    )
+    .readonly(),
+  g50Lines: z
+    .array(
+      z.object({
+        internalKey: z.string(),
+        officialCode: z.string().nullable(),
+        labelFr: z.string(),
+        labelAr: z.string(),
+        position: z.int(),
+      }),
+    )
+    .readonly(),
 });
 
 export const legalRates = {
@@ -133,10 +148,12 @@ export const declarationCheck = z.object({
     'CASHBOX_NOT_CLOSED',
     'SUPPLIER_IDENTITY_MISSING',
     'CASH_OVER_LIMIT',
-    'CATCH_UP_EXPIRING',
+    'PURCHASES_NOT_ENTERED',
     'LATE_COLLECTED_TAX',
     'VAN_NOT_SYNCED',
     'PREVIOUS_MONTH_NOT_FILED',
+    'CREDIT_CHANGED',
+    'EXPIRED_DEDUCTION',
     'MONTH_NOT_OVER',
     'PRORATA_MISSING',
     'OFFICIAL_CODES_UNCONFIRMED',
@@ -160,6 +177,7 @@ export const declarationCheck = z.object({
     'IDENTITY_CHANGED',
     'G50_NOT_FILED',
     'RECONCILIATION_GAP',
+    'YEAR_NOT_OVER',
   ]),
   severity: checkSeverity,
   /** How many documents, clients or months are concerned. */
@@ -176,7 +194,7 @@ const figures = z.object({
 });
 
 const filingInput = z.object({
-  version,
+  version: rowVersion,
   /** Day the return was sent on Jibayatic. */
   filedOn: fiscalDate,
   /** Receipt number given by the tax portal. */
@@ -229,16 +247,16 @@ export const g50Month = z.object({
   status: filingStatus,
   /** 0 for the first return, then one more for each corrective return. */
   revision: z.int(),
-  dueDate: fiscalDate,
   /** Null when no legal ruleset is published for the month. */
-  toPay: decimalString.nullable(),
+  dueDate: fiscalDate.nullable(),
+  toPay: decimalString,
   filedOn: fiscalDate.nullable(),
 });
 
 export const g50Detail = g50Month.extend({
-  toPay: decimalString,
-  /** Send it back with every change. */
-  version,
+  dueDate: fiscalDate,
+  /** Send it back with every change. 0 until the return is first saved. */
+  version: rowVersion,
   lines: z.array(g50Line),
   /** TVA on purchases that may not be deducted. Shown, never added. `amount` is what is lost. */
   refused: z.array(figures.extend({ reason: nonDeductibleReason })),
@@ -287,6 +305,7 @@ export const taxEntry = z.object({
 });
 
 export const g50 = {
+  /** From the first month in Zaki to the current one. Other months are left out. */
   year: endpoint({
     id: 'g50.year',
     method: 'GET',
@@ -325,7 +344,7 @@ export const g50 = {
     access: manage,
     params: monthParams,
     body: z.object({
-      version,
+      version: rowVersion,
       /** IBS or IRG instalment, and other taxes paid with the same return. */
       other: z
         .string()
@@ -339,14 +358,14 @@ export const g50 = {
     }),
     response: g50Detail,
   }),
-  /** Refused while a check is a BLOCKER. The figures stop moving. */
+  /** Refused while a check is a BLOCKER. Filing then checks that no figure moved since. */
   markReady: endpoint({
     id: 'g50.markReady',
     method: 'POST',
     path: '/api/v1/g50/:month/ready',
     access: manage,
     params: monthParams,
-    body: z.object({ version }),
+    body: z.object({ version: rowVersion }),
     response: g50Detail,
   }),
   reopen: endpoint({
@@ -355,7 +374,7 @@ export const g50 = {
     path: '/api/v1/g50/:month/reopen',
     access: manage,
     params: monthParams,
-    body: z.object({ version }),
+    body: z.object({ version: rowVersion }),
     response: g50Detail,
   }),
   /** Final. The return enters the hash chain, and later documents go to the next open month. */
@@ -374,9 +393,9 @@ export const g50 = {
     id: 'g50.rectify',
     method: 'POST',
     path: '/api/v1/g50/:month/rectify',
-    access: { ...file, permission: 'fiscal.declaration.file' },
+    access: file,
     params: monthParams,
-    body: z.object({ reason: z.string().trim().min(5).max(500) }),
+    body: z.object({ reason }),
     response: g50Detail,
     status: 201,
     idempotent: true,
@@ -398,7 +417,6 @@ const prorataView = z.object({
   year: z.int(),
   /** Percent. Null when nobody set one: everything is deductible. */
   rate: rateString.nullable(),
-  isDefinitive: z.boolean(),
   /** From the sales of the year before, rounded up to a whole percent. Null without sales. */
   proposedRate: rateString.nullable(),
 });
@@ -420,7 +438,6 @@ export const tvaProrata = {
     params: yearParams,
     body: z.object({
       rate: z.string().regex(/^(\d{1,2}|100)$/, 'whole_percent'),
-      isDefinitive: z.boolean().default(false),
     }),
     response: prorataView,
   }),
@@ -449,8 +466,6 @@ export const statementRow = z.object({
 const statementSummary = z.object({
   status: filingStatus,
   revision: z.int(),
-  /** Null until the statement is first saved. */
-  version: version.nullable(),
   dueDate: fiscalDate.nullable(),
   rows: z.int(),
   /** Rows with at least one BLOCKER, and rows with only warnings. */
@@ -524,6 +539,18 @@ export const etat104 = {
     response: z.object({ status: filingStatus, filedOn: fiscalDate }),
     idempotent: true,
   }),
+  /** After a mistake in a filed statement: opens a corrective one. */
+  rectify: endpoint({
+    id: 'etat104.rectify',
+    method: 'POST',
+    path: '/api/v1/etat-104/:year/rectify',
+    access: file,
+    params: yearParams,
+    body: z.object({ reason }),
+    response: z.object({ status: filingStatus, revision: z.int() }),
+    status: 201,
+    idempotent: true,
+  }),
 };
 
 /** One line per invoice, from the 2027 bill. Not required until the ruleset says so. */
@@ -564,6 +591,18 @@ const monthly = <const Id extends string>(id: Id, path: string) => ({
     params: monthParams,
     body: filingInput.omit({ version: true }),
     response: z.object({ status: filingStatus, filedOn: fiscalDate }),
+    idempotent: true,
+  }),
+  /** After a mistake in a filed statement: opens a corrective one. */
+  rectify: endpoint({
+    id: `${id}.rectify`,
+    method: 'POST',
+    path: `${path}/:month/rectify`,
+    access: file,
+    params: monthParams,
+    body: z.object({ reason }),
+    response: z.object({ status: filingStatus, revision: z.int() }),
+    status: 201,
     idempotent: true,
   }),
 });
