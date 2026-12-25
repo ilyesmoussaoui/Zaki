@@ -96,6 +96,8 @@ export function Lookup<Item>({
   const list = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState({ typed, index: 0 });
   const [focused, setFocused] = useState(false);
+  /** What was typed when Enter came before the answer. */
+  const [hurried, setHurried] = useState<string | null>(null);
   // New words start again from the best match.
   const index =
     place.typed === typed ? Math.min(place.index, Math.max(0, (items?.length ?? 0) - 1)) : 0;
@@ -105,6 +107,21 @@ export function Lookup<Item>({
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [index, items]);
+
+  const take = () => {
+    const chosen = items?.[index];
+    if (chosen !== undefined) onChoose(chosen);
+    else if (items?.length === 0) onNothing?.(typed.trim());
+  };
+  const settle = useRef(take);
+  useEffect(() => {
+    settle.current = take;
+  });
+  useEffect(() => {
+    if (hurried === null || loading) return;
+    setHurried(null);
+    if (hurried === typed) settle.current();
+  }, [hurried, loading, typed]);
 
   const move = (step: number) => {
     const count = items?.length ?? 0;
@@ -148,14 +165,13 @@ export function Lookup<Item>({
             event.stopPropagation();
             move(event.key === 'ArrowDown' ? 1 : -1);
           } else if (event.key === 'Enter') {
+            if (typed.trim() === '') return;
+            event.preventDefault();
+            event.stopPropagation();
             // A stale list must not decide: while the answer to the last letter is on its way,
-            // Enter waits rather than taking what matched the letters before.
-            const chosen = open && !loading ? items?.[index] : undefined;
-            if (typed.trim() !== '') event.preventDefault();
-            if (chosen !== undefined) {
-              event.stopPropagation();
-              onChoose(chosen);
-            } else if (open && !loading && items?.length === 0) onNothing?.(typed.trim());
+            // Enter is remembered and takes the first match when it arrives.
+            if (loading) setHurried(typed);
+            else take();
           } else if (event.key === 'Escape' && (typed !== '' || onLeave)) {
             event.preventDefault();
             event.stopPropagation();

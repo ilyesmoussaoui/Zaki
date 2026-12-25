@@ -24,7 +24,16 @@ export default tseslint.config(
   { ignores: ['**/dist/**', '**/generated/**', '**/node_modules/**', '**/*.cjs', 'docs/**'] },
   ...tseslint.configs.strict,
   prettier,
-  { rules: { 'no-restricted-syntax': ['error', ...noFloatMoney] } },
+  {
+    rules: {
+      'no-restricted-syntax': ['error', ...noFloatMoney],
+      // `_name` says that a value is left out on purpose.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^_', argsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
+    },
+  },
   {
     files: ['**/*.test.ts', '**/*.test.tsx'],
     // A missing value fails the test by itself.

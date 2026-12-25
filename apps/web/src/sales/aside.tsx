@@ -8,7 +8,6 @@ import {
   Line,
   Meter,
   Rate,
-  SelectField,
   TextField,
 } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
@@ -66,9 +65,7 @@ export function CreditBox({
           {t('credit.checks')} <Amount value={before.checks} />
         </p>
       )}
-      <p className={cx('mt-1.5 text-[13px]', credit.hasOverdue ? 'text-stamp' : 'text-ink2')}>
-        {credit.hasOverdue ? t('credit.overdue') : paid ? t('credit.unchanged') : null}
-      </p>
+      {credit.hasOverdue && <p className="mt-1 text-[13px] text-stamp">{t('credit.overdue')}</p>}
     </Box>
   );
 }
@@ -227,6 +224,17 @@ export function paymentBody(
 }
 type BodyPayment = NonNullable<BodyOf<typeof api.salesDocuments.validate>['payment']>;
 
+/** A label and its field on one line: the counter has little room and no time. */
+function Inline({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className="grid grid-cols-[1fr_150px] items-center gap-3">
+      <label htmlFor={id}>{label}</label>
+      {children(id)}
+    </div>
+  );
+}
+
 export function PaymentBox({
   mode,
   onMode,
@@ -257,13 +265,13 @@ export function PaymentBox({
         ref={modesRef}
         role="radiogroup"
         aria-label={t('payment.title')}
-        className="mb-3 grid grid-cols-2 border-s border-t border-ink3"
+        className="mb-2 grid grid-cols-3 border-s border-t border-ink3"
       >
         {MODES.map((item) => (
           <label
             key={item}
             className={cx(
-              'flex h-8 cursor-pointer items-center justify-center border-e border-b border-ink3 px-2 text-center text-[13.5px] leading-none has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-carbon',
+              'flex h-8 cursor-pointer items-center justify-center border-e border-b border-ink3 px-1 text-center text-[13px] leading-none has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-carbon',
               item === mode
                 ? 'bg-ink font-semibold text-sheet has-focus-visible:outline-bl'
                 : 'hover:bg-well',
@@ -289,19 +297,26 @@ export function PaymentBox({
         </Line>
       )}
       {payment.active && (
-        <div className="mt-2 grid gap-2.5 border-t border-rule pt-2.5">
+        <div className="mt-2 grid gap-1.5 border-t border-rule pt-2">
           {payment.choices.length > 1 ? (
-            <SelectField
-              label={t('payment.account')}
-              value={payment.account?.id ?? ''}
-              options={payment.choices.map((item) => ({
-                value: item.id,
-                label: name(item.name, item.nameAr),
-              }))}
-              onChange={(accountId) => {
-                onDraft({ accountId });
-              }}
-            />
+            <Inline label={t('payment.account')}>
+              {(id) => (
+                <select
+                  id={id}
+                  className="h-8 w-full rounded-paper border border-ink3 bg-sheet px-2 text-[14px]"
+                  value={payment.account?.id ?? ''}
+                  onChange={(event) => {
+                    onDraft({ accountId: event.target.value });
+                  }}
+                >
+                  {payment.choices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {name(item.name, item.nameAr)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Inline>
           ) : (
             <p className="text-[13px] text-ink2">
               {payment.account && name(payment.account.name, payment.account.nameAr)}
@@ -309,14 +324,27 @@ export function PaymentBox({
           )}
           {mode === 'CASH' ? (
             <>
-              <AmountField
-                label={t('payment.received')}
-                value={draft.received}
-                error={missing === 'received' || short ? t('payment.short') : undefined}
-                onChange={(received) => {
-                  onDraft({ received });
-                }}
-              />
+              <Inline label={t('payment.received')}>
+                {(id) => (
+                  <input
+                    id={id}
+                    dir="ltr"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    aria-invalid={missing === 'received' || short || undefined}
+                    className="figure figure-cell h-8 w-full rounded-paper border border-ink bg-sheet px-2 text-[17px] aria-invalid:border-stamp aria-invalid:text-stamp"
+                    value={draft.received}
+                    onChange={(event) => {
+                      onDraft({ received: event.target.value });
+                    }}
+                  />
+                )}
+              </Inline>
+              {(missing === 'received' || short) && (
+                <p role="alert" className="text-label text-stamp">
+                  {t('payment.short')}
+                </p>
+              )}
               {payment.change !== null && !short && (
                 <Line label={t('payment.change')} strong>
                   <Amount value={payment.change} />

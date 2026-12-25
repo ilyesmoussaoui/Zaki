@@ -45,7 +45,6 @@ function DocumentDesk({ type, id }: { type: DocumentType; id: string }) {
   useEffect(() => {
     if (known) open(known);
     // `label` holds all that `known` says.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label]);
 
   const leave = () => {

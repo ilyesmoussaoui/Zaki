@@ -32,7 +32,7 @@ import { hrefOf, NEXT, type SalesDocument } from './documents.js';
 import { lineFrom } from './draft.js';
 import type { Receipt } from './editor.js';
 import { ChainStrip, ClientBlock, HeadFacts, SheetHead } from './head.js';
-import { toneOf, useLineColumns, type LineRow } from './lines.js';
+import { useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
 import { DocumentStatus } from './status.js';
 
@@ -76,9 +76,11 @@ export function DocumentView({
     },
   });
 
-  const open_ = document.fulfilmentStatus !== 'COMPLETE' && document.fulfilmentStatus !== 'CLOSED';
-  const nexts = can(api.salesDocuments.convert) && open_ ? NEXT[document.type] : [];
+  const remains =
+    document.fulfilmentStatus !== 'COMPLETE' && document.fulfilmentStatus !== 'CLOSED';
+  const nexts = can(api.salesDocuments.convert) && remains ? NEXT[document.type] : [];
   const [usual, ...others] = nexts;
+  const closable = document.type === 'BC' && remains && can(api.salesDocuments.close);
   const creditable =
     document.type === 'FACTURE' &&
     document.cancellationStatus !== 'CANCELLED' &&
@@ -150,7 +152,7 @@ export function DocumentView({
                 </Line>
               </Box>
             )}
-            {(nexts.length > 0 || creditable) && (
+            {(others.length > 0 || creditable || closable) && (
               <Box title={t('next.title')}>
                 <div className="grid justify-items-start gap-1">
                   {others.map((to) => (
@@ -174,7 +176,7 @@ export function DocumentView({
                       {t('credit.make')}
                     </Button>
                   )}
-                  {document.type === 'BC' && open_ && can(api.salesDocuments.close) && (
+                  {closable && (
                     <Button
                       variant="quiet"
                       onClick={() => {
@@ -254,9 +256,7 @@ export function DocumentView({
           columns={columns}
           rows={rows}
           rowKey={(row) => row.key}
-          rowTone={(row) =>
-            row.isFreeGoods ? 'ok' : document.status === 'DRAFT' ? toneOf(row) : undefined
-          }
+          rowTone={(row) => (row.isFreeGoods ? 'ok' : undefined)}
           container={container}
           minWidth={900}
         />
