@@ -23,22 +23,23 @@ describe('a count', () => {
     const user = seller();
     open('/stock/counts');
     await openCurrent(user);
-    await screen.findByText('JUS-1000');
-    // 5 400 expected, in packs of 6.
-    await user.click(within(rowOf('JUS-1000')).getByLabelText(/Colis comptés/));
-    await user.keyboard('899{Enter}4{Enter}');
+    await screen.findByText('J2609');
+    // One line for each lot. 1 800 expected of this one, in packs of 6.
+    await user.click(within(rowOf('J2609')).getByLabelText(/Colis comptés/));
+    await user.keyboard('299{Enter}4{Enter}');
     await waitFor(() => {
-      expect(rowOf('JUS-1000').textContent).toContain('-2');
+      expect(rowOf('J2609').textContent).toContain('-2');
     });
+    expect(rowOf('J2612').textContent).not.toContain('-2');
   });
 
   it('is not validated while products are missing', async () => {
     const user = seller();
     open('/stock/counts');
     await openCurrent(user);
-    await screen.findByText('JUS-1000');
+    await screen.findByText('J2609');
     await user.keyboard('{F9}');
-    expect(await screen.findByText(/Il reste \d produits à compter/)).toBeTruthy();
+    expect(await screen.findByText(/Il reste \d+ lignes à compter/)).toBeTruthy();
     expect(screen.queryByText('CAF-0250')).toBeNull();
   });
 });

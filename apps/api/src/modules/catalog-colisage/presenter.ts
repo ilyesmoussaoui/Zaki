@@ -42,6 +42,7 @@ export const presentBase = (row: ProductRow, rates: ReadonlyMap<string, string>)
     allowsDecimals: row.baseUnit.allowsDecimals,
   },
   packagings: row.productPackagings.map(presentPackaging),
+  tracksLots: row.tracksLots,
 });
 
 export const presentProduct = (row: ProductRow, rates: ReadonlyMap<string, string>): Product => ({
@@ -55,6 +56,5 @@ export const presentProduct = (row: ProductRow, rates: ReadonlyMap<string, strin
   maxStock: amountOrNull(row.maxStock),
   hsCode: row.hsCode,
   originCountry: row.originCountry,
-  tracksLots: row.tracksLots,
   version: row.version,
 });

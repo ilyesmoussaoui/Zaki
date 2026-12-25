@@ -9,7 +9,9 @@ import { roles, session, users, type Me, type Role, type User } from '../src/api
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
 import { catalog } from './catalog.js';
 import { clients } from './clients.js';
+import { deposits } from './deposits.js';
 import { fiscal } from './fiscal.js';
+import { lots } from './lots.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
 import { stock } from './stock.js';
@@ -58,7 +60,17 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 };
 
 /** One line per area, from `mock/<area>.ts`. */
-const AREAS: readonly MockArea[] = [catalog, clients, sales, purchasing, stock, treasury, fiscal];
+const AREAS: readonly MockArea[] = [
+  catalog,
+  clients,
+  sales,
+  purchasing,
+  stock,
+  lots,
+  deposits,
+  treasury,
+  fiscal,
+];
 
 export function createState(): MockState {
   const system = Object.entries(SYSTEM_ROLES).map(([code, role]): Role => ({

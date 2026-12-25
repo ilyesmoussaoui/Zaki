@@ -289,6 +289,8 @@ export const purchaseLine = z.object({
   sourceLineId: uuid.nullable(),
   /** In base units: not yet received, invoiced or credited by a later document. */
   remainingQuantity: z.string(),
+  /** Whether the product follows lots, so the line needs one to be received. */
+  tracksLots: gated(z.boolean(), byLot),
   /** Received or sent back. A delivery of two lots has two lines. */
   lotNumber: gated(z.string().nullable(), byLot),
   productionDate: gated(fiscalDate.nullable(), byLot),

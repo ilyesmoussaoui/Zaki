@@ -31,11 +31,11 @@ export const inventoryErrorMessages: Catalogs<typeof fr> = {
     'errors.inventory.already_reversed': 'تم إلغاء هذه العملية من قبل.',
     'errors.inventory.count_incomplete': 'الجرد غير مكتمل: أسطر لم تُحسب، {missing}.',
     'errors.inventory.cost_unknown': 'تكلفة {sku} غير معروفة. أدخل أولا مخزونه الأولي مع تكلفته.',
-    'errors.inventory.lot_required': 'أدخل رقم الدفعة وتاريخ انتهاء صلاحية {sku}.',
+    'errors.inventory.lot_required': 'أدخل رقم الحصة وتاريخ انتهاء صلاحية {sku}.',
     'errors.inventory.lot_date_mismatch':
-      'الدفعة {lot} معروفة من قبل بتاريخ انتهاء آخر: {expiryDate}.',
-    'errors.inventory.lot_expired': 'انتهت صلاحية الدفعة {lot} منذ {expiryDate}.',
-    'errors.inventory.lot_blocked': 'الدفعة {lot} محجوزة أو مسترجعة.',
+      'الحصة {lot} معروفة من قبل بتاريخ انتهاء آخر: {expiryDate}.',
+    'errors.inventory.lot_expired': 'انتهت صلاحية الحصة {lot} منذ {expiryDate}.',
+    'errors.inventory.lot_blocked': 'الحصة {lot} محجوزة أو مسحوبة.',
     'errors.inventory.lots_not_sellable':
       'ما بقي من مخزون {sku} منتهي الصلاحية أو محجوز: {quantity}.',
     'errors.inventory.deposit_exceeds_balance':

@@ -245,7 +245,7 @@ export const PRODUCTS: SampleProduct[] = [
     'Eau minérale 1,5 L',
     'ماء معدني 1,5 ل',
     'TVA19',
-    [PACK(6), ['PALLET', 'Palette', 'لوحة', 84]],
+    [PACK(6), ['PALLET', 'Palette', 'منصة', 84]],
     '14112',
     '22.4',
     [11088, 0],

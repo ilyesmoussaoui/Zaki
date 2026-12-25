@@ -121,6 +121,7 @@ export async function view(
       tvaRate: line.tvaRate.toFixed(4),
       sourceLineId: line.purchaseLineLinksAsTargetLine[0]?.sourceLineId ?? null,
       remainingQuantity: text4(left(use.get(line.id))),
+      tracksLots: line.product?.tracksLots ?? false,
       lotNumber: line.lotNumber,
       productionDate: dateOrNull(line.productionDate),
       expiryDate: dateOrNull(line.expiryDate),
