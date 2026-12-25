@@ -20,7 +20,9 @@ import { payroll } from './payroll.js';
 import { customFields } from './custom-fields.js';
 import { company } from './company.js';
 import { printTemplates } from './print-templates.js';
+import { prints } from './prints.js';
 import { purchasing } from './purchasing.js';
+import { reports } from './reports.js';
 import { sales } from './sales.js';
 import { server } from './server.js';
 import { salesReps } from './sales-reps.js';
@@ -94,6 +96,10 @@ const AREAS: readonly MockArea[] = [
   sales,
   company,
   salesReps,
+  reports,
+  customFields,
+  printTemplates,
+  prints,
   purchasing,
   imports,
   stock,
@@ -101,14 +107,13 @@ const AREAS: readonly MockArea[] = [
   deposits,
   treasury,
   fiscal,
-  customFields,
-  printTemplates,
   tours,
   payroll,
   accounting,
   server,
   commissions,
   owner,
+  // After `company`, whose answers come first.
 ];
 
 export function createState(): MockState {

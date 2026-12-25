@@ -3,9 +3,6 @@ import { defineAreaMessages } from '../messages.js';
 const fr = {
   'unit.days': 'jours',
   'unit.h': 'h',
-  'year.before': 'Année précédente',
-  'year.after': 'Année suivante',
-  'month.label': 'Mois',
   'month.before': 'Mois précédent',
   'month.after': 'Mois suivant',
   'check.blocking': 'Bloquant',
@@ -667,9 +664,6 @@ const oneOdd = 'بتسجيل دخول أو خروج واحد فقط';
 const ar = {
   'unit.days': 'يوم',
   'unit.h': 'سا',
-  'year.before': 'السنة السابقة',
-  'year.after': 'السنة التالية',
-  'month.label': 'الشهر',
   'month.before': 'الشهر السابق',
   'month.after': 'الشهر التالي',
   'check.blocking': 'مانع',

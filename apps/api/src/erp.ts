@@ -67,6 +67,7 @@ import {
 import {
   createOwnerBoard,
   createReportsExports,
+  createSalesReports,
   ownerAlertsPreflight,
   type OwnerDeps,
 } from './modules/reports-exports/index.js';
@@ -242,6 +243,7 @@ export function createErp(parts: {
       fiscal: fiscalDz,
       commissions: commissions.source,
     }),
+    createSalesReports({ db }),
     createReportsExports({
       db,
       files,

@@ -86,7 +86,7 @@ export function useLineColumns({
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.65,
+      share: 0.7,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
@@ -98,7 +98,7 @@ export function useLineColumns({
     {
       key: 'name',
       header: t('column.name'),
-      share: 3.35,
+      share: 3.3,
       cell: (row) => (
         <span className="flex gap-2.5">
           <span className="truncate">{name(row.name, row.nameAr)}</span>
@@ -111,7 +111,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 2.0,
+            share: 1.9,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -133,7 +133,7 @@ export function useLineColumns({
           {
             key: 'warehouse',
             header: t('column.warehouse'),
-            share: 0.8,
+            share: 0.85,
             cell: (row: LineRow) => (
               <bdi>{warehouses.get(row.warehouseId ?? row.figures?.warehouseId ?? '')}</bdi>
             ),
@@ -152,7 +152,7 @@ export function useLineColumns({
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.35,
+      share: 1.5,
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">
@@ -285,7 +285,7 @@ export function useLineColumns({
     {
       key: 'amount',
       header: t('line.amount'),
-      share: 1.75,
+      share: 1.55,
       figure: true,
       cell: (row) => row.figures && <Amount value={row.figures.lineHt} className={stale(row)} />,
     },

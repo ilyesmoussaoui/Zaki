@@ -45,6 +45,7 @@ import { periodOf, PeriodSelect, type Period } from '../shared/period.js';
 import { usePlaces } from '../shared/places.js';
 import { useSureAction } from '../shared/sure.js';
 import { PrimaryAction } from '../shell/primary-action.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 import { CASHBOXES, CLOSINGS, MONEY } from './paths.js';
 
@@ -731,6 +732,11 @@ function ClosingPage({ id }: { id: string }) {
           <Expected figures={closing} />
         </div>
       </div>
+      <PrintAction
+        endpoint={api.prints.dailyClosing}
+        id={closing.id}
+        papers={['THERMAL_80', 'THERMAL_58', 'A4']}
+      />
       <p className="mt-auto px-5 py-3 text-[13px] text-ink2">
         {t('proof', { number: closing.sequenceNo })}{' '}
         <Figure>{closing.recordHash.slice(0, 16)}</Figure>{' '}

@@ -13,6 +13,7 @@ import { commissions } from './commissions/index.js';
 import { company } from './company/index.js';
 import { imports } from './imports/index.js';
 import { purchases } from './purchases/index.js';
+import { reports } from './reports/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
@@ -53,6 +54,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...fiscal,
   ...customFields,
   ...printTemplates,
+  ...reports,
   ...company,
   ...salesReps,
 };

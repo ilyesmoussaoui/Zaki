@@ -21,6 +21,7 @@ import { useLocation } from 'wouter';
 import { call, useApi } from '../api.js';
 import { compare } from '../decimal.js';
 import { ClientPicker, GoodsEntry, useGoodsScan } from '../pickers/index.js';
+import { printsWithValidation } from '../desk/print-choice.js';
 import { useSession } from '../session.js';
 import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
@@ -553,7 +554,7 @@ export function DraftEditor({
 
       {can(api.salesDocuments.validate) && (
         <PrimaryAction busy={busy} onRun={() => void validate()}>
-          {t('validate.run')}
+          {t(printsWithValidation() ? 'validate.print' : 'validate.run')}
         </PrimaryAction>
       )}
 

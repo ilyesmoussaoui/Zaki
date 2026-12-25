@@ -42,7 +42,7 @@ import { ContractChip, useEmployeeName } from './employee-name.js';
 import { useIssueText } from './frame.js';
 import { RequestLeave } from './leave-dialog.js';
 import { useT } from './messages.js';
-import { lastDayOf, shiftMonth, thisMonth, today } from './period.js';
+import { lastDayOf, shiftMonth, thisMonth, today } from '../shared/calendar.js';
 
 type Open = 'contract' | 'rubrique' | 'advance' | 'leave' | 'departure' | null;
 const REFRESH = [api.employees.get, api.employees.list, api.payrollRuns.list] as const;

@@ -86,7 +86,7 @@ function VanList() {
     {
       key: 'driver',
       header: t('van.driver'),
-      share: 1.6,
+      share: 1.4,
       cell: (row) =>
         row.defaultDriver ? (
           <bdi>{row.defaultDriver.fullName}</bdi>
@@ -109,7 +109,7 @@ function VanList() {
     {
       key: 'phone',
       header: t('phone.title'),
-      share: 2,
+      share: 1.9,
       cell: (row) => (
         <div className="py-1">
           <PhoneState device={row.device} />
@@ -137,7 +137,7 @@ function VanList() {
     {
       key: 'actions',
       header: '',
-      share: 2,
+      share: 2.9,
       pinned: true,
       cell: (row) =>
         !row.isArchived && (
