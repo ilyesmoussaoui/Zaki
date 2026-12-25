@@ -1,5 +1,6 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { checkPortfolioPreflight } from '../index.js';
 import { createWorld, type World } from './harness.js';
 
 let w: World;
@@ -228,4 +229,21 @@ it('does not exist when the portfolio is switched off', async () => {
   });
   expect(payments[0]).not.toHaveProperty('instrumentId');
   expect(await w.balanceOf(bank)).toBe('1100.0000');
+});
+
+describe('switching the portfolio off', () => {
+  it('is blocked until every check is cashed or returned', async () => {
+    const look = () =>
+      w.db.withPlatform(async (tx) => {
+        const { tenantId } = w.current();
+        await w.db.setTenant(tx, tenantId);
+        return checkPortfolioPreflight.run(tx, tenantId);
+      });
+    const check = await takeCheck('40000');
+    expect((await look()).blockers).toEqual([
+      { code: 'preflight.enable_check_portfolio.checks_waiting', count: 1 },
+    ]);
+    await clear(await deposited(check));
+    expect((await look()).blockers).toEqual([]);
+  });
 });

@@ -1,4 +1,6 @@
 import { api } from '@zaki/contracts';
+import { renderDocument, type PrintSnapshotInput } from '@zaki/print';
+import { sampleSeller } from '@zaki/print/samples';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createWorld, NO_SALES, type World } from './harness.js';
@@ -216,6 +218,14 @@ describe('accounts', () => {
 });
 
 describe('printing', () => {
+  type Unsigned<T> = T extends unknown ? Omit<T, 'company'> : never;
+  /** The printing package checks every sum before it draws anything. */
+  const draw = (paper: Unsigned<PrintSnapshotInput> | null | undefined) => {
+    if (!paper) throw new Error('Nothing to print');
+    const input = { ...paper, company: sampleSeller } as PrintSnapshotInput;
+    return renderDocument(input, { locale: 'fr', fontCss: '' }).title;
+  };
+
   it('gives receipts and closings whose sums agree', async () => {
     await w.invoice('CUSTOMER', client, '10000', 'F1');
     const [receipt] = (await receive('4000')).body.payments;
@@ -245,7 +255,34 @@ describe('printing', () => {
       { value: '1000', count: 9 },
       { value: '20', count: 2 },
     ]);
+    expect(draw(paper)).toContain(receipt?.number);
+    expect(draw(z)).toContain('1');
     const none = await w.validate((tx, v) => prints.dailyClosing(tx, v, client));
     expect(none).toBeNull();
+  });
+
+  it('gives a voucher for an expense, even without a beneficiary', async () => {
+    const category = await w.ok(api.expenseCategories.create, {
+      body: { code: 'CARB', nameFr: 'Carburant' },
+    });
+    const { body, code } = await w.call(api.expenses.create, {
+      body: {
+        categoryId: category.id,
+        label: 'Gasoil',
+        amountHt: '1000',
+        accountId: cash,
+        mode: 'CASH',
+      },
+    });
+    expect(code).toBeUndefined();
+    const voucher = await w.validate((tx, v) => w.treasury.prints.payment(tx, v, body.payment.id));
+    expect(voucher).toMatchObject({
+      direction: 'PAID',
+      partner: null,
+      label: 'Gasoil',
+      total: '1000.0000',
+      stampDuty: '0.0000',
+    });
+    expect(draw(voucher)).toContain(body.payment.number);
   });
 });
