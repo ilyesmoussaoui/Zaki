@@ -13,12 +13,13 @@ import { useAction, session as sessionApi } from '../api.js';
 import { SCREENS } from '../areas.js';
 import { useT } from '../messages.js';
 import { HomeScreen } from '../screens/home.js';
-import { NotFound, PlannedPage, SectionScreen } from '../screens/section.js';
+import { NotFound, SectionScreen } from '../screens/section.js';
 import { useSession } from '../session.js';
 import { Banners } from './banners.js';
 import { Header } from './header.js';
 import { KeyboardHelp } from './keyboard-help.js';
 import { Palette } from './palette.js';
+import { sectionCombo } from './section-key.js';
 import { PrimaryActionProvider, PrimaryActionSlot } from './primary-action.js';
 
 export function Shell() {
@@ -72,14 +73,20 @@ function Frame() {
         navigate('/');
       },
     },
-    ...sections.slice(0, 9).map((section, index): Shortcut => ({
-      combo: `Alt+${index + 1}`,
-      label: t(section.label),
-      quiet: true,
-      run: () => {
-        navigate(`/${section.key}`);
-      },
-    })),
+    ...sections.flatMap((section, index): Shortcut[] => {
+      const combo = sectionCombo(section, index);
+      if (!combo) return [];
+      return [
+        {
+          combo,
+          label: t(section.label),
+          quiet: true,
+          run: () => {
+            navigate(`/${section.key}`);
+          },
+        },
+      ];
+    }),
   ]);
 
   return (
@@ -101,16 +108,12 @@ function Frame() {
               <Route key={section.key} path={`/${section.key}`}>
                 <SectionScreen section={section} />
               </Route>,
-              ...section.pages.map((page) => {
-                const Screen = SCREENS[page.path];
-                return Screen ? (
+              ...section.pages.map(({ path }) => {
+                const Screen = SCREENS[path];
+                return (
                   // A screen owns the addresses under its page: one document, one client.
-                  <Route key={page.path} path={`${page.path}/*?`}>
-                    <Screen />
-                  </Route>
-                ) : (
-                  <Route key={page.path} path={page.path}>
-                    <PlannedPage page={page} />
+                  <Route key={path} path={`${path}/*?`}>
+                    {Screen ? <Screen /> : <NotFound />}
                   </Route>
                 );
               }),

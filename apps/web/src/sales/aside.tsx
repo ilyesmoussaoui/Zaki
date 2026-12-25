@@ -4,6 +4,7 @@ import { algiersDate, parseDecimalInput } from '@zaki/i18n';
 import { useId, type ReactNode, type Ref } from 'react';
 import { useApi } from '../api.js';
 import { compare, isNegative, isZero, subtract } from '../decimal.js';
+import { PackagingLines } from '../packaging/index.js';
 import { useSession } from '../session.js';
 import { CreditMeter } from '../shared/credit-meter.js';
 import { useNames } from '../shared/names.js';
@@ -61,6 +62,7 @@ export function TotalsLines({ document }: { document: SalesDocument }) {
       <Line label={t('total.ttc')} strong ruled>
         <Amount value={totals.ttc} />
       </Line>
+      <PackagingLines items={document.packagingDeposits} />
     </>
   );
 }
@@ -103,9 +105,9 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
   const { placesFor, ready } = usePlaces({ enabled: possible });
   const choices = mode === 'ON_CREDIT' ? [] : placesFor(mode);
   const account = choices.find(({ id }) => id === draft.accountId) ?? choices[0];
-  const ttc = document?.totals.ttc ?? '0';
-  const amount = draft.amount === null ? ttc : parseDecimalInput(draft.amount);
-  const active = possible && mode !== 'ON_CREDIT' && account !== undefined && !isZero(ttc);
+  const owed = document?.owedAmount ?? '0';
+  const amount = draft.amount === null ? owed : parseDecimalInput(draft.amount);
+  const active = possible && mode !== 'ON_CREDIT' && account !== undefined && !isZero(owed);
   const quote = useApi(
     api.payments.quoteReceipt,
     {
@@ -121,7 +123,7 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
     },
   );
   const stampDuty = active && mode === 'CASH' ? (quote.data?.stampDuty ?? '0') : '0';
-  const due = active && mode === 'CASH' ? (quote.data?.total ?? amount ?? ttc) : (amount ?? ttc);
+  const due = active && mode === 'CASH' ? (quote.data?.total ?? amount ?? owed) : (amount ?? owed);
   const received = draft.received.trim() === '' ? null : parseDecimalInput(draft.received);
   return {
     /** Whether money can be recorded here at all. Otherwise only the terms are chosen. */
@@ -136,7 +138,7 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
     received,
     change: received === null ? null : subtract(received, due),
     /** The whole invoice is settled now. */
-    settles: active && amount !== null && compare(amount, ttc) >= 0,
+    settles: active && amount !== null && compare(amount, owed) >= 0,
     settled: !quote.isFetching,
   };
 }

@@ -103,6 +103,7 @@ export function useFormCheck<Schema extends z.ZodType>(schema: Schema, value: un
 }
 
 const FIELD_CODES = {
+  'password.incorrect': 'field.passwordIncorrect',
   'password.too_common': 'field.passwordCommon',
   'password.contains_identity': 'field.passwordIdentity',
   'pin.too_simple': 'field.pinSimple',

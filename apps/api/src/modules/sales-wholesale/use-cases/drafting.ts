@@ -271,14 +271,16 @@ export function draftingUseCases(deps: SalesDeps) {
       };
     });
     const bonuses = await bonusLines(tx, d, header, client, gifts, defaultCode);
-    return [
-      ...lines,
-      ...bonuses.map((bonus, index) => ({
-        ...bonus.line,
-        id: idAt(asked.length + index),
-        freeForLineId: idAt(Number(bonus.forKey)),
-      })),
-    ];
+    const given = bonuses.map((bonus, index) => ({
+      ...bonus.line,
+      id: idAt(asked.length + index),
+      freeForLineId: idAt(Number(bonus.forKey)),
+    }));
+    // Under the line that earned them, on the screen and on paper.
+    return lines.flatMap((line) => [
+      line,
+      ...given.filter((gift) => gift.freeForLineId === line.id),
+    ]);
   }
 
   async function bonusLines(
@@ -383,6 +385,7 @@ export function draftingUseCases(deps: SalesDeps) {
         totalTva: text4(totals.tva),
         totalTtc: text4(totals.ttc),
         packagingDepositTotal: text4(deposit),
+        packagingDepositsTyped: header.packagingDeposits !== undefined,
         netPayable: text4(totals.ttc.plus(deposit)),
       },
     });

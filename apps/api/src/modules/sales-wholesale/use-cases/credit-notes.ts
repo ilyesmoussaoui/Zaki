@@ -220,6 +220,7 @@ export function creditNoteUseCases(deps: SalesDeps) {
           totalTva: text4(amounts.tva),
           totalTtc: text4(amounts.ttc),
           packagingDepositTotal: text4(deposit),
+          packagingDepositsTyped: input.packagingDeposits !== undefined,
           netPayable: text4(amounts.ttc.plus(deposit)),
         },
       });

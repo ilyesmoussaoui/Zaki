@@ -23,8 +23,8 @@ import { algiersDate, formatQuantity, formatRate } from '@zaki/i18n';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
-import { ProductCrates } from '../deposits/crates.js';
 import { compare } from '../decimal.js';
+import { ProductCrates } from '../deposits/crates.js';
 import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
@@ -44,6 +44,14 @@ import {
 import { PRODUCTS } from './paths.js';
 import { ProductStatus } from './product-status.js';
 import { NameDialog } from './name-dialog.js';
+
+/** Each exemption has its own code on the invoice, so each needs its own name. */
+const EXEMPTIONS = {
+  EXO: 'product.tva.EXO',
+  FRANCHISE: 'product.tva.FRANCHISE',
+  IFU_NONE: 'product.tva.IFU_NONE',
+} as const;
+const isExemption = (code: string): code is keyof typeof EXEMPTIONS => code in EXEMPTIONS;
 
 export function ProductFile({ id }: { id: string }) {
   const isNew = id === 'new';
@@ -223,7 +231,9 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
                   .toSorted((a, b) => compare(b.rate, a.rate))
                   .map((item) => ({
                     value: item.code,
-                    label: item.isExempt ? t('product.exempt') : formatRate(item.rate),
+                    label: item.isExempt
+                      ? t(isExemption(item.code) ? EXEMPTIONS[item.code] : 'product.exempt')
+                      : formatRate(item.rate),
                   })) ?? (draft.tvaCode ? [{ value: draft.tvaCode, label: draft.tvaCode }] : [])
               }
               onChange={(tvaCode) => {

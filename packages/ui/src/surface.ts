@@ -30,8 +30,6 @@ export interface SurfacePage extends SurfaceGate {
   path: string;
   label: SurfaceKey;
   paper?: Paper;
-  /** The build phase that delivers the screen. Absent once the screen exists. */
-  phase?: 2 | 3 | 4 | 5;
 }
 export interface SurfaceSection extends SurfaceGate {
   key: string;
@@ -42,15 +40,12 @@ export interface SurfaceSection extends SurfaceGate {
 const section = (
   key: string,
   gate: SurfaceGate,
-  /** For every page without its own. Null: the area is built. */
-  phase: 2 | 3 | 4 | 5 | null,
-  pages: readonly (SurfaceGate & { key: string; paper?: Paper; phase?: 2 | 3 | 4 | 5 })[],
+  pages: readonly (SurfaceGate & { key: string; paper?: Paper })[],
 ): SurfaceSection => ({
   ...gate,
   key,
   label: `nav.${key}` as SurfaceKey,
   pages: pages.map((page) => ({
-    ...(phase === null ? {} : { phase }),
     ...page,
     path: `/${key}/${page.key}`,
     label: `page.${key}.${page.key}` as SurfaceKey,
@@ -58,7 +53,7 @@ const section = (
 });
 
 export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
-  section('sales', { module: 'wholesale_core' }, null, [
+  section('sales', { module: 'wholesale_core' }, [
     { key: 'quotes', paper: 'devis' },
     { key: 'orders', paper: 'bc' },
     { key: 'deliveries', paper: 'bl' },
@@ -71,13 +66,13 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
       permission: ['commissions.statement.read', 'commissions.own.read'],
     },
   ]),
-  section('purchases', { module: 'wholesale_core' }, null, [
+  section('purchases', { module: 'wholesale_core' }, [
     { key: 'orders' },
     { key: 'receipts' },
     { key: 'invoices' },
     { key: 'suppliers' },
   ]),
-  section('stock', { module: 'wholesale_core' }, null, [
+  section('stock', { module: 'wholesale_core' }, [
     { key: 'products' },
     { key: 'price-lists' },
     { key: 'levels' },
@@ -87,29 +82,29 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'lots', module: 'batch_fefo' },
     { key: 'deposits', module: 'packaging_deposits' },
   ]),
-  section('clients', { module: 'wholesale_core' }, null, [
+  section('clients', { module: 'wholesale_core' }, [
     { key: 'directory' },
     { key: 'statements' },
     { key: 'verifications' },
   ]),
-  section('treasury', { module: 'wholesale_core' }, null, [
+  section('treasury', { module: 'wholesale_core' }, [
     { key: 'cashboxes' },
     { key: 'payments' },
     { key: 'checks', flag: 'enable_check_portfolio' },
     { key: 'expenses' },
     { key: 'closings' },
   ]),
-  section('tours', { module: 'cash_van_dsd' }, null, [
+  section('tours', { module: 'cash_van_dsd' }, [
     { key: 'today' },
     { key: 'loadings' },
     { key: 'reconciliations' },
     { key: 'vans' },
   ]),
-  section('import', { module: 'import_d10', permission: ['imports.file.read'] }, null, [
+  section('import', { module: 'import_d10', permission: ['imports.file.read'] }, [
     { key: 'files' },
     { key: 'landed-costs' },
   ]),
-  section('payroll', { module: 'payroll_hr' }, null, [
+  section('payroll', { module: 'payroll_hr' }, [
     { key: 'payslips', permission: ['payroll.salary.read'] },
     { key: 'employees', permission: ['payroll.employee.read'] },
     { key: 'attendance', permission: ['payroll.attendance.read'] },
@@ -118,7 +113,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'declarations', permission: ['payroll.declaration.read'] },
     { key: 'rules', permission: ['payroll.attendance.read'] },
   ]),
-  section('accounting', { module: 'scf_accounting', permission: ['accounting.entry.read'] }, null, [
+  section('accounting', { module: 'scf_accounting', permission: ['accounting.entry.read'] }, [
     { key: 'journals' },
     { key: 'ledger' },
     { key: 'trial-balance' },
@@ -133,7 +128,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     },
   ]),
   // Compliance has no switch: these two sections are never gated by a module.
-  section('fiscal', {}, null, [
+  section('fiscal', {}, [
     { key: 'g50', permission: ['fiscal.declaration.read'] },
     { key: 'etat-104', permission: ['fiscal.declaration.read'] },
     { key: 'statements', permission: ['fiscal.declaration.read'] },
@@ -141,11 +136,11 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'integrity', permission: ['audit.chain.read'] },
     { key: 'dgi-export', permission: ['audit.pack.export'] },
   ]),
-  section('reports', { module: 'wholesale_core' }, null, [
+  section('reports', { module: 'wholesale_core' }, [
     { key: 'sales', permission: ['reports.sales.read'] },
     { key: 'margins', permission: ['inventory.cost.read'] },
   ]),
-  section('owner', { module: 'owner_alerts' }, null, [
+  section('owner', { module: 'owner_alerts' }, [
     { key: 'dashboard', permission: ['owner.dashboard.read'] },
     { key: 'alerts', permission: ['owner.alert.read', 'owner.alert.manage'] },
   ]),

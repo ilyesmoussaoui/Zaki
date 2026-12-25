@@ -105,6 +105,7 @@ describe('returnable packaging on a sale', () => {
       }),
     );
     expect([draft, saved].map((d) => d.packagingDepositTotal)).toEqual(['1600.0000', '1600.0000']);
+    expect([bl, draft].map((d) => d.packagingDepositsTyped)).toEqual([true, false]);
     ok(await s.c.validate(saved));
     expect(await s.account()).toEqual([8, 30160, 0]);
   });

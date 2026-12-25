@@ -23,7 +23,7 @@ import {
   type TenantIdentity,
   type ValidationScope,
 } from '../platform/kernel/index.js';
-import { createTenant, createTestDatabase } from './index.js';
+import { createTenant, createTestDatabase, memoryFiles } from './index.js';
 import { dossierContext, giveHomeNode, publishLegalRulesets, testAuditIsca } from './legal.js';
 import {
   createCatalog,
@@ -110,6 +110,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
 
   const treasury = createTreasury({
     db,
+    files: memoryFiles(db).files,
     partners,
     fiscalDz,
     auditIsca: audit,

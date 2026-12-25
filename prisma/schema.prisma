@@ -3343,6 +3343,7 @@ model SalesDocument {
   stampDuty               Decimal            @default(0) @map("stamp_duty") @db.Decimal(18, 4)
   /// Consignation, outside the merchandise totals
   packagingDepositTotal   Decimal            @default(0) @map("packaging_deposit_total") @db.Decimal(18, 4)
+  packagingDepositsTyped  Boolean            @default(false) @map("packaging_deposits_typed")
   netPayable              Decimal            @default(0) @map("net_payable") @db.Decimal(18, 4)
   amountInWordsFr         String?            @map("amount_in_words_fr") @db.Text
   amountInWordsAr         String?            @map("amount_in_words_ar") @db.Text

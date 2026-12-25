@@ -13,6 +13,7 @@ import {
 } from '../src/decimal.js';
 import { marginOf, packOf, priceFor, productOf } from './catalog.js';
 import { clientOf, exposureOf } from './clients.js';
+import { depositsFor, kindOf, moveCrates } from './crates.js';
 import { found, matches, page, uuid, type MockArea } from './kit.js';
 import {
   CASH,
@@ -45,7 +46,10 @@ type Header = Partial<
     | 'notes'
     | 'internalNotes'
   >
-> & { globalDiscountAmount?: string | undefined };
+> & {
+  globalDiscountAmount?: string | undefined;
+  packagingDeposits?: Parameters<typeof depositsFor>[1];
+};
 
 const PREFIX: Record<api.SalesDocumentType, string> = {
   DEVIS: 'DV',
@@ -198,12 +202,15 @@ function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
   const ht = sum(taxes.map(({ baseHt }) => baseHt));
   const tva = sum(taxes.map(({ tvaAmount }) => tvaAmount));
   const ttc = add(ht, tva);
+  const packagingDeposits = depositsFor(lines, header.packagingDeposits);
+  const packagingDepositTotal = sum(packagingDeposits.map(({ amount }) => amount));
+  const owed = add(ttc, packagingDepositTotal);
   const client = clientOf(doc.clientId);
   const before = exposureOf(client);
   const adds = doc.type === 'FACTURE' || doc.type === 'BL';
-  const exposureAfter = adds ? add(before.total, ttc) : before.total;
+  const exposureAfter = adds ? add(before.total, owed) : before.total;
   const cost = sum(lines.map((line) => multiply(line.unitCost ?? '0', line.quantity)));
-  const { globalDiscountAmount: _amount, ...kept }: Header = header;
+  const { globalDiscountAmount: _amount, packagingDeposits: _crates, ...kept }: Header = header;
   return {
     ...doc,
     ...(Object.fromEntries(
@@ -221,11 +228,14 @@ function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
       tva,
       ttc,
       stampDuty: '0',
-      netPayable: ttc,
+      netPayable: owed,
     },
+    packagingDeposits,
+    packagingDepositsTyped: header.packagingDeposits !== undefined,
+    packagingDepositTotal,
     totalHt: ht,
     totalTtc: ttc,
-    owedAmount: ttc,
+    owedAmount: owed,
     costTotal: cost,
     marginTotal: subtract(ht, cost),
     credit: {
@@ -297,6 +307,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     internalNotes: null,
     lines: [],
     packagingDeposits: [],
+    packagingDepositsTyped: false,
     packagingDepositTotal: '0',
     taxes: [],
     totals: {
@@ -400,7 +411,7 @@ function seed(): Doc[] {
   });
   make('FACTURE', 6, -21, [line('LES-3000', '40')], {}).settlementStatus = 'PAID';
   const paid = found(docs.at(-1));
-  paid.settledAmount = paid.totalTtc;
+  paid.settledAmount = paid.owedAmount;
   make('BL', 1, -9, [line('JUS-1000', '120'), line('EAU-1500', '200')]);
   make('BL', 1, -6, [line('TOM-0800', '40'), line('HUI-5000', '12')]);
   make('BL', 4, -5, [line('COU-1000', '60')]);
@@ -412,8 +423,8 @@ function seed(): Doc[] {
     avoirReason: 'RETURN',
     correctsId: credited.id,
   });
-  credited.creditedAmount = avoir.totalTtc;
-  credited.settledAmount = avoir.totalTtc;
+  credited.creditedAmount = avoir.owedAmount;
+  credited.settledAmount = avoir.owedAmount;
   credited.settlementStatus = 'PARTIAL';
   credited.cancellationStatus = 'PARTIALLY_CREDITED';
   chainOf(credited, avoir);
@@ -461,10 +472,17 @@ const headerOf = (
 };
 
 /** The next paper of the chain, with what is left. */
-function follow(source: Doc, type: api.SalesDocumentType, extra: Partial<Doc> = {}): Doc {
+function follow(
+  source: Doc,
+  type: api.SalesDocumentType,
+  extra: Partial<Doc> = {},
+  crates: Header['packagingDeposits'] = source.packagingDepositsTyped && type !== 'AVOIR'
+    ? source.packagingDeposits
+    : undefined,
+): Doc {
   const next = priced(
     { ...blank(type, source.clientId), ...extra },
-    { warehouseId: source.warehouseId ?? DEPOT_A.id },
+    { warehouseId: source.warehouseId ?? DEPOT_A.id, packagingDeposits: crates },
     source.lines.map((line) => ({
       productId: line.productId,
       packagingId: line.packagingId ?? undefined,
@@ -630,34 +648,50 @@ export const sales: MockArea = () => [
       });
     }
     const part = body.payment?.parts[0];
-    const paid = part ? (part.amount ?? doc.totalTtc) : '0';
+    const paid = part ? (part.amount ?? doc.owedAmount) : '0';
     const stampDuty = part?.mode === 'CASH' ? sampleStamp(paid) : '0';
     const done = validated(doc);
     done.settledAmount = paid;
     done.settlementStatus = isZero(paid)
       ? 'UNPAID'
-      : compare(paid, doc.totalTtc) >= 0
+      : compare(paid, doc.owedAmount) >= 0
         ? 'PAID'
         : 'PARTIAL';
     done.totals = {
       ...done.totals,
       stampDuty,
-      netPayable: add(done.totalTtc, stampDuty),
+      netPayable: add(done.owedAmount, stampDuty),
     };
     const client = clientOf(doc.clientId);
-    if (doc.type === 'FACTURE') client.balance = add(client.balance, subtract(doc.totalTtc, paid));
-    if (doc.type === 'BL') client.uninvoiced = add(client.uninvoiced, doc.totalTtc);
+    if (doc.type === 'FACTURE')
+      client.balance = add(client.balance, subtract(doc.owedAmount, paid));
+    if (doc.type === 'BL') client.uninvoiced = add(client.uninvoiced, doc.owedAmount);
     if (doc.type === 'AVOIR') {
-      client.balance = add(client.balance, negate(doc.totalTtc));
+      client.balance = add(client.balance, negate(doc.owedAmount));
       const origin = DOCUMENTS.find((item) => item.id === doc.correctsId);
       if (origin) {
-        origin.creditedAmount = add(origin.creditedAmount, doc.totalTtc);
-        const settled = add(origin.settledAmount, doc.totalTtc);
-        const full = compare(settled, origin.totalTtc) >= 0;
-        origin.settledAmount = full ? origin.totalTtc : settled;
+        origin.creditedAmount = add(origin.creditedAmount, doc.owedAmount);
+        const settled = add(origin.settledAmount, doc.owedAmount);
+        const full = compare(settled, origin.owedAmount) >= 0;
+        origin.settledAmount = full ? origin.owedAmount : settled;
         origin.settlementStatus = full ? 'PAID' : 'PARTIAL';
         origin.cancellationStatus =
-          compare(origin.creditedAmount, origin.totalTtc) >= 0 ? 'CANCELLED' : 'PARTIALLY_CREDITED';
+          compare(origin.creditedAmount, origin.owedAmount) >= 0
+            ? 'CANCELLED'
+            : 'PARTIALLY_CREDITED';
+      }
+    }
+    const delivered = doc.type === 'FACTURE' && doc.chain.some(({ type }) => type === 'BL');
+    if (doc.type === 'AVOIR' || doc.type === 'BL' || (doc.type === 'FACTURE' && !delivered)) {
+      const back = doc.type === 'AVOIR';
+      for (const { returnableId, quantity, unitDeposit } of doc.packagingDeposits ?? []) {
+        moveCrates(
+          client,
+          kindOf(returnableId),
+          back ? 'RETURNED_BY_PARTNER' : 'OUT_TO_PARTNER',
+          back ? negate(quantity) : quantity,
+          { unitDeposit, reference: done.number, salesDocumentId: doc.id },
+        );
       }
     }
     // The papers before this one in the chain have now been delivered or invoiced.
@@ -717,12 +751,17 @@ export const sales: MockArea = () => [
           }),
         }
       : source;
-    return follow(credited, 'AVOIR', {
-      avoirKind: lines ? 'PARTIAL' : 'FULL',
-      avoirReason: body.reason,
-      correctsId: source.id,
-      notes: body.note ?? null,
-    });
+    return follow(
+      credited,
+      'AVOIR',
+      {
+        avoirKind: lines ? 'PARTIAL' : 'FULL',
+        avoirReason: body.reason,
+        correctsId: source.id,
+        notes: body.note ?? null,
+      },
+      body.packagingDeposits ?? (body.returnsGoods ? undefined : []),
+    );
   }),
 ];
 export const soldOn = (date: string): Doc[] =>

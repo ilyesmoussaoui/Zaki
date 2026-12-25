@@ -87,7 +87,7 @@ export function createMockFetch(
         typeof sent === 'string'
           ? JSON.parse(sent)
           : sent instanceof Blob
-            ? new Uint8Array(await new Response(sent).arrayBuffer())
+            ? new Uint8Array(await sent.arrayBuffer())
             : undefined;
       const query = Object.fromEntries(url.searchParams);
       const snapshot = rights?.();

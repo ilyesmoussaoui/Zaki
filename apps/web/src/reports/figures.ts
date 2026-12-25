@@ -18,8 +18,13 @@ const MILLION = '1000000';
 const THOUSAND = '1000';
 const size = (value: string) => (isNegative(value) ? negate(value) : value);
 
-/** `3842600` as `3,84 M`: enough above a bar, never where the exact amount matters. */
-export function shorten(value: string, t: ReturnType<typeof useT>): string {
+/** `3842600` as `3,84 M`: enough above a bar, never where the exact amount matters.
+ * `inMonth` is the narrow strip of the twelve months. */
+export function shorten(
+  value: string,
+  t: ReturnType<typeof useT>,
+  million: 'million' | 'inMonth' = 'million',
+): string {
   const [step, unit] =
     compare(size(value), MILLION) >= 0
       ? [MILLION, 'million' as const]
@@ -27,7 +32,7 @@ export function shorten(value: string, t: ReturnType<typeof useT>): string {
         ? [THOUSAND, 'thousand' as const]
         : ['1', null];
   const short = formatQuantity(round(quotient(value, step), unit === 'million' ? 2 : 0));
-  return unit ? t(`short.${unit}`, { value: short }) : short;
+  return unit ? t(`short.${unit === 'million' ? million : unit}`, { value: short }) : short;
 }
 
 const signed = (value: string, text: string) => (isPositive(value) ? `+${text}` : text);

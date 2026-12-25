@@ -11,13 +11,13 @@ import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
+import { deposits } from './deposits.js';
+import { imports } from './imports.js';
+import { owner } from './owner.js';
 import { payroll } from './payroll.js';
 import { company } from './company.js';
 import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
-import { imports } from './imports.js';
-import { owner } from './owner.js';
-import { deposits } from './deposits.js';
 import { lots } from './lots.js';
 import { printTemplates } from './print-templates.js';
 import { prints } from './prints.js';
@@ -94,11 +94,11 @@ const AREAS: readonly MockArea[] = [
   catalog,
   clients,
   reports,
-  company,
-  sales,
-  salesReps,
   customFields,
   printTemplates,
+  sales,
+  company,
+  salesReps,
   prints,
   purchasing,
   imports,
@@ -108,13 +108,12 @@ const AREAS: readonly MockArea[] = [
   treasury,
   fiscal,
   tours,
-  payroll,
   accounting,
   server,
   commissions,
   owner,
   // After `company`, whose answers come first.
-  // After `company`, whose answers come first.
+  payroll,
 ];
 
 export function createState(): MockState {

@@ -176,15 +176,26 @@ export function useLiveShortcuts(): readonly Shortcut[] {
 /** The keys that work right now, printed along the bottom of the screen. */
 export function ShortcutBar({ end, className }: { end?: ReactNode; className?: string }) {
   const shown = useLiveShortcuts().filter((shortcut) => !shortcut.quiet);
+  // The document screens have eleven keys, which must stay on one row beside the main button.
+  const many = shown.length > 9;
   return (
-    <div className={cx('flex min-h-[52px] flex-wrap items-center gap-1 bg-desk px-4', className)}>
+    <div
+      className={cx(
+        'flex min-h-[52px] flex-wrap items-center bg-desk px-4',
+        many ? 'gap-0' : 'gap-1',
+        className,
+      )}
+    >
       {shown.map((shortcut) => (
         <button
           key={shortcut.combo}
           type="button"
           tabIndex={-1}
           onClick={shortcut.run}
-          className="flex h-[38px] items-center gap-[7px] px-2 hover:underline"
+          className={cx(
+            'flex h-[38px] items-center gap-[7px] hover:underline',
+            many ? 'px-1.25' : 'px-2',
+          )}
         >
           <Kbd combo={shortcut.combo} />
           {shortcut.label}
