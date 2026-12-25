@@ -8,7 +8,7 @@ Every amount is a decimal, never a float. Amounts are in DZD.
 | Grade | Meaning |
 |---|---|
 | **A** | Found in a copy of the legal text or consolidated code itself |
-| **B** | Found only in a professional or press source that cites the article |
+| **B** | Found only in a professional or press source that cites the article, or only in a bill whose publication in the JO is not checked |
 | **C** | Industry practice or general knowledge. No source found |
 
 Legal texts were read through a text-extraction tool, not page by page. The Ministry of Finance and DGI sites refused automated reading, so nobody has compared this file with the Journal officiel (JO). An accountant must do that before the first customer goes live. Sources are listed in section 14.
@@ -23,7 +23,7 @@ Legal texts were read through a text-extraction tool, not page by page. The Mini
 | "ISCA" compliance | The law also requires a **written commitment from the software publisher**, or a certificate from an accredited body. The publisher must give the tax administration its code and documentation on request. No ministerial template was found | A / B | Section 11.1 |
 | Stamp duty tiers 1 / 1.5 / 2 DA, 5 DA minimum, nothing up to 300 DA | **Correct**, art. 100 of the stamp code as amended by LF 2025 art. 46 | A | Section 6 |
 | "Tiered" stamp duty | The rate of the bracket applies to **the whole amount**, not slice by slice. The article does not say so expressly. Secondary sources attribute this reading to DGI circular 14 of 5 March 2025, which we could not open | B | Whole amount, switchable in the ruleset |
-| 10,000 DA cap "per LF 2027" | It is in **art. 37 of the bill**. The law was signed on 20 December 2026, but **we found no JO publication** as of 25 December. LF 2025 removed the earlier cap, so there is **no cap in 2025 and 2026** | A for the bill | 2027 ruleset stays a draft until the JO is checked |
+| 10,000 DA cap "per LF 2027" | It is in **art. 37 of the bill**. The law was signed on 20 December 2026, but **we found no JO publication** as of 25 December. LF 2025 removed the earlier cap, so there is **no cap in 2025 and 2026** | B until the JO is checked | 2027 ruleset stays a draft until the JO is checked |
 | Stamp duty credited back on cash avoirs | **No legal basis found** for reclaiming duty from the State. Art. 18 CTCA allows it for TVA only | none | Credit the client; do not reduce the G50. Section 6.5 |
 | 1,000,000 DA cash limit for suppliers | **Correct**: above it, paid in cash, the TVA is not deductible (art. 30 CTCA) and the charge is not deductible (art. 169 CIDTA). Paying the cash into the supplier's bank or postal account avoids this for TVA | A for TVA, B for the charge | Section 5.5 |
 | État 104, art. 183 ter, 7 columns | **Correct**. It covers **wholesale** sales. A repealed art. 224 still appears on old forms | A | Section 9 |
@@ -88,7 +88,7 @@ Rules:
 | Over 30,000 to 100,000 | 1.5 | 1.5 | 1.5 | A |
 | Over 100,000 | 2 | 2 | 2 | A |
 | `stamp_minimum` | 5 | 5 | 5 | A |
-| `stamp_maximum` | null | null | **10,000** (bill, art. 37) | A |
+| `stamp_maximum` | null | null | **10,000** (bill, art. 37) | A (null), B (10,000) |
 | `stamp_method` | `WHOLE_AMOUNT` | `WHOLE_AMOUNT` | `WHOLE_AMOUNT` | B |
 | `supplier_cash_limit_ttc` | 1,000,000 | 1,000,000 | 1,000,000 | A for TVA, B for charges; seeded as B |
 | `tva_catchup_rule` | `DEC20_NEXT_YEAR` | `DEC20_NEXT_YEAR` | `DECEMBER_RETURN_NEXT_YEAR` (bill, art. 53) | A (2026), B (2027) |
