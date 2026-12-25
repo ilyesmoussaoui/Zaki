@@ -18,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { keyOf } from '@zaki/ui/data';
 import { useDeferredValue, useState, type Ref, type RefObject } from 'react';
 import { call, useApi } from '../api.js';
-import { quotient, sum } from '../decimal.js';
+import { multiply, quotient, round, sum } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import { useT } from './messages.js';
 
@@ -174,9 +174,15 @@ export function SupplierPicker({
   );
 }
 
+/** The pack this product is sold in: the one of its price, or else its usual one. */
+const soldIn = ({ packagings, price }: Api.ProductHit): Api.Packaging | undefined =>
+  packagings.find(({ id }) => id === price?.packagingId) ??
+  packagings.find(({ isSalesDefault }) => isSalesDefault) ??
+  packagings[0];
+
 /** Whole packs of the default sales unit, over every depot this person may see. */
 const packsLeft = (hit: Api.ProductHit): string => {
-  const base = hit.packagings.find(({ id }) => id === hit.price?.packagingId)?.baseQuantity ?? '1';
+  const base = soldIn(hit)?.baseQuantity ?? '1';
   const packs = quotient(sum(hit.stock.map(({ available }) => available)), base);
   return packs.replace(/\..*$/, '');
 };
@@ -227,7 +233,7 @@ export function ProductPicker({
       header: t('column.unit'),
       width: '90px',
       cell: (row) => {
-        const pack = row.packagings.find(({ id }) => id === row.price?.packagingId);
+        const pack = soldIn(row);
         return pack && name(pack.nameFr, pack.nameAr);
       },
     },
@@ -245,7 +251,11 @@ export function ProductPicker({
             header: t('product.pmp'),
             width: '90px',
             figure: true,
-            cell: (row: Api.ProductHit) => row.pmp && <Amount value={row.pmp} />,
+            // For the same pack as the price beside it.
+            cell: (row: Api.ProductHit) =>
+              row.pmp && (
+                <Amount value={round(multiply(row.pmp, soldIn(row)?.baseQuantity ?? '1'), 2)} />
+              ),
           },
         ]
       : []),

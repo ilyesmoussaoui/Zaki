@@ -46,7 +46,10 @@ export function usePurchaseColumns(
   const name = useNames();
   const note = (row: PurchaseRow) => {
     const [first] = row.warnings;
-    if (!first) return null;
+    if (!first) {
+      if (!actions || !isZero(row.unitPriceHt)) return null;
+      return <b className="font-semibold text-warn">{t('line.noPrice')}</b>;
+    }
     const { lastPriceHt, remaining } = first.params ?? {};
     return (
       <b className="font-semibold text-warn">

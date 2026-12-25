@@ -21,6 +21,7 @@ import { isPositive, subtract, sum } from '../decimal.js';
 import { useSession } from '../session.js';
 import { useAllPages } from '../shared/all-pages.js';
 import { LedgerPage, PagedTable } from '../shared/ledger.js';
+import { useNames } from '../shared/names.js';
 import { periodOf, PeriodSelect, type Period } from '../shared/period.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { hrefOf, KINDS, type PurchaseSummary, type PurchaseType } from './documents.js';
@@ -32,6 +33,7 @@ type Filter = 'all' | 'draft' | 'open' | 'credits';
 
 export function PurchaseList({ kind }: { kind: ListKind }) {
   const t = useT();
+  const name = useNames();
   const { can } = useSession();
   const [, navigate] = useLocation();
   const [typed, setTyped] = useState('');
@@ -68,26 +70,26 @@ export function PurchaseList({ kind }: { kind: ListKind }) {
     {
       key: 'number',
       header: t('list.number'),
-      share: 1.5,
+      share: 1.7,
       cell: (row) => (row.number ? <Figure>{row.number}</Figure> : t('status.DRAFT')),
     },
     {
       key: 'date',
       header: t('head.date'),
-      share: 1,
+      share: 1.2,
       cell: (row) => <DateText value={row.issueDate} />,
     },
     {
       key: 'supplier',
       header: t('supplier.key'),
-      share: 2.8,
-      cell: (row) => <bdi>{row.supplierName}</bdi>,
+      share: 2.5,
+      cell: (row) => <bdi>{name(row.supplierName, row.supplierNameAr)}</bdi>,
     },
     kind === 'BON_COMMANDE'
       ? {
           key: 'expected',
           header: t('head.expectedOn'),
-          share: 1.1,
+          share: 1.2,
           cell: (row) => row.expectedOn && <DateText value={row.expectedOn} />,
         }
       : {
@@ -150,7 +152,7 @@ export function PurchaseList({ kind }: { kind: ListKind }) {
     >
       <PagedTable
         pages={list}
-        minWidth={900}
+        minWidth={940}
         label={t(`list.${kind}`)}
         columns={columns}
         rowKey={(row) => row.id}
@@ -181,6 +183,7 @@ export function PurchaseList({ kind }: { kind: ListKind }) {
 /** One invoice for all that a supplier delivered since the last one. */
 function GroupDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const name = useNames();
   const [, navigate] = useLocation();
   const [chosen, setChosen] = useState('');
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
@@ -188,7 +191,9 @@ function GroupDialog({ onClose }: { onClose: () => void }) {
     query: { type: 'BON_RECEPTION', open: 'true' },
   });
   const suppliers = [
-    ...new Map(receipts.data?.map((item) => [item.supplierId, item.supplierName])),
+    ...new Map(
+      receipts.data?.map((item) => [item.supplierId, name(item.supplierName, item.supplierNameAr)]),
+    ),
   ];
   const supplierId = chosen || (suppliers[0]?.[0] ?? '');
   const mine = receipts.data?.filter((item) => item.supplierId === supplierId) ?? [];

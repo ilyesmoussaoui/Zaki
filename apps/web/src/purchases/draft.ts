@@ -48,7 +48,7 @@ export const lineFrom = (line: ServerLine, key = newKey()): PurchaseDraftLine =>
   productId: line.productId,
   sku: line.sku,
   name: line.description,
-  nameAr: null,
+  nameAr: line.descriptionAr,
   packagingId: line.packagingId,
   packFr: line.packagingNameFr,
   packAr: line.packagingNameAr,

@@ -249,6 +249,7 @@ const summaryShape = {
   expectedOn: fiscalDate.nullable(),
   supplierId: uuid,
   supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
   warehouseId: uuid.nullable(),
   currencyCode: z.string(),
   totalHt: z.string(),
@@ -276,6 +277,8 @@ export const purchaseLine = z.object({
   packagingNameFr: z.string().nullable(),
   packagingNameAr: z.string().nullable(),
   description: z.string(),
+  /** The product's name as it is today. Null for a charge. */
+  descriptionAr: z.string().nullable(),
   packagingQuantity: z.string(),
   /** In base units. */
   quantity: z.string(),

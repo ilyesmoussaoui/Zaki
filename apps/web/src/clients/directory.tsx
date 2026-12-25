@@ -139,7 +139,15 @@ function ClientList() {
         columns={columns}
         rowKey={(row) => row.id}
         rowHref={(row) => `${DIRECTORY}/${row.id}`}
-        empty={<EmptyState title={t('list.none')}>{t('list.noneHint')}</EmptyState>}
+        empty={
+          q || state !== 'ALL' || wilaya !== EVERYWHERE ? (
+            <EmptyState title={t('list.none')}>{t('list.noneHint')}</EmptyState>
+          ) : (
+            <EmptyState title={t('list.empty')}>
+              {can(api.clients.create) && t('list.emptyHint')}
+            </EmptyState>
+          )
+        }
       />
       {can(api.clients.create) && (
         <PrimaryAction

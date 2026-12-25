@@ -110,7 +110,15 @@ function ProductList() {
         columns={columns}
         rowKey={(row) => row.id}
         rowHref={(row) => `${PRODUCTS}/${row.id}`}
-        empty={<EmptyState title={t('products.none')}>{t('products.noneHint')}</EmptyState>}
+        empty={
+          q || familyId || status !== 'ACTIVE' ? (
+            <EmptyState title={t('products.none')}>{t('products.noneHint')}</EmptyState>
+          ) : (
+            <EmptyState title={t('products.empty')}>
+              {can(api.products.create) && t('products.emptyHint')}
+            </EmptyState>
+          )
+        }
       />
       {can(api.products.create) && (
         <PrimaryAction

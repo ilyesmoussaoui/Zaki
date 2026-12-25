@@ -42,6 +42,8 @@ A company can change any account of this table for the entries to come. A negati
 | Purchases | ACH | TVA non déductible | 642 | 401 |
 | Purchases | ACH | Droit de timbre payé | 6457 | 401 |
 | Purchases | ACH | Consignes versées | 4096 | 401 |
+| Purchases | ACH | Perte de change sur un fournisseur étranger | 666 | 401 |
+| Purchases | ACH | Gain de change sur un fournisseur étranger | 401 | 766 |
 | Stock | STK | Entrée en stock | 30 | 380 |
 | Stock | STK | Sortie de stock, coût des ventes | 600 | 30 |
 | Stock | STK | Manquant d’inventaire | 6571 | 30 |
@@ -95,6 +97,8 @@ Each cashbox and bank has its own account under 531 (cashbox), 532 (van), 512 (b
 **Stock** is kept as a permanent inventory: a receipt debits 30 against 380, the supplier invoice debits 380, and what stays on 380 is goods received without an invoice, or the opposite. A sale moves its average cost to 600. When a van's cost is known later, it goes to the account of the movement it values.
 
 **G50.** Filing empties the tax accounts of the month into 4455, which then holds what is left to pay. The payment clears 4455.
+
+**Wages.** Payroll already records the wages as a cost. An expense that pays them must name 421, not 631, or they are counted twice. Once a payroll is posted, a control beside the periods warns about any expense on 631.
 
 ## 3. Statements
 
