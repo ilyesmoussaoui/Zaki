@@ -24,6 +24,8 @@ const client = new pg.Client({ connectionString: databaseOwnerUrl() });
 await client.connect();
 try {
   await syncReferenceData(client);
+  // Tables added by this release join the replication of on-premise customers.
+  await client.query('SELECT zaki_install_replication()');
 } finally {
   await client.end();
 }
