@@ -108,7 +108,7 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
               label={t(credit ? 'net.credit' : invoice ? 'net.title' : 'total.ttc')}
               below={t('dza')}
             >
-              {formatAmount(document.totalTtc)}
+              {formatAmount(credit || invoice ? document.netPayable : document.totalTtc)}
             </NetPanel>
           </>
         }

@@ -115,6 +115,12 @@ export function PurchaseEditor({
   const toEntry = () => {
     entry.current?.focus();
   };
+  const supplierNumber = useRef<HTMLInputElement>(null);
+  /** The number on the supplier's paper is typed first. An order has none, and goes to its lines. */
+  const afterSupplier = () => {
+    if (supplierNumber.current?.value === '') supplierNumber.current.focus();
+    else toEntry();
+  };
   useEffect(() => {
     if (!record.data || store.snapshot().supplier) return;
     store.setSupplier({ id: record.data.id, name: record.data.legalName });
@@ -226,10 +232,13 @@ export function PurchaseEditor({
 
   const validate = async () => {
     if (busy) return;
-    if (globalThis.document.activeElement instanceof HTMLElement) {
-      globalThis.document.activeElement.blur();
+    const typing = globalThis.document.activeElement;
+    if (typing instanceof HTMLElement) typing.blur();
+    const refused = container.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (refused) {
+      refused.focus();
+      return;
     }
-    if (container.current?.querySelector('[aria-invalid="true"]')) return;
     if (!supplier) {
       setChoosing(true);
       return;
@@ -249,6 +258,7 @@ export function PurchaseEditor({
       // Nobody validates a total they have not seen.
       if (wasPending && shown !== undefined && compare(shown, saved.totalTtc) !== 0) {
         toast(t('validate.newTotal', { total: formatAmount(saved.totalTtc) }));
+        if (typing instanceof HTMLElement) typing.focus();
         return;
       }
       const done = await call(api.purchaseDocuments.validate, {
@@ -256,6 +266,9 @@ export function PurchaseEditor({
         body: { version: saved.version },
       }).catch((error: unknown) => {
         setRefusal(error);
+        if (problemOf(error).code === 'purchasing.supplier_reference_missing') {
+          supplierNumber.current?.focus();
+        }
       });
       if (!done) return;
       toast(t('validate.done', { number: done.number ?? '' }));
@@ -362,7 +375,11 @@ export function PurchaseEditor({
                 )}
                 below={t('dza')}
               >
-                {formatAmount(document.totalTtc)}
+                {formatAmount(
+                  credit || type === 'FACTURE_FOURNISSEUR'
+                    ? document.netPayable
+                    : document.totalTtc,
+                )}
               </NetPanel>
             </>
           )
@@ -384,7 +401,7 @@ export function PurchaseEditor({
                   store.setSupplier({ id: chosen.id, name: chosen.legalName });
                   setChoosing(false);
                   setRefusal(null);
-                  toEntry();
+                  afterSupplier();
                 }}
                 {...(supplier
                   ? {
@@ -409,7 +426,18 @@ export function PurchaseEditor({
             )
           }
           facts={
-            <div className="grid w-full max-w-[330px] content-start">
+            <div
+              className="grid w-full max-w-[330px] content-start"
+              onKeyDown={(event) => {
+                // Enter goes from field to field, then to the lines, as it does in the grid.
+                if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+                event.preventDefault();
+                const fields = [...event.currentTarget.querySelectorAll('input')];
+                const next = fields[fields.indexOf(event.target) + 1];
+                if (next) next.focus();
+                else toEntry();
+              }}
+            >
               {order ? (
                 <DateFact
                   label={t('head.expectedOn')}
@@ -421,11 +449,12 @@ export function PurchaseEditor({
               ) : (
                 <>
                   <TextFact
+                    ref={supplierNumber}
                     label={t('head.supplierNumber')}
                     value={header.supplierNumber ?? ''}
-                    onChange={(supplierNumber) => {
+                    onChange={(typed) => {
                       setRefusal(null);
-                      store.setHeader({ supplierNumber: supplierNumber || null });
+                      store.setHeader({ supplierNumber: typed || null });
                     }}
                   />
                   <DateFact

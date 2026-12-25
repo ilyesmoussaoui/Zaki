@@ -50,6 +50,7 @@ export async function followBonus(call: ApiClient, store: DraftStore, key: strin
       quantity: free.quantity,
       warehouseId: now.warehouseId,
       isFreeGoods: true,
+      promotionId: free.promotionId,
       bonusOf: key,
     },
     key,

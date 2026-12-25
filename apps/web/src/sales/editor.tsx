@@ -235,6 +235,7 @@ export function DraftEditor({
   }));
   const columns = useLineColumns({
     warehouses: depots,
+    movesStock: type === 'BL' || type === 'FACTURE',
     shortages: validation.shortages,
     actions: {
       update: (key, change) => {
@@ -252,10 +253,13 @@ export function DraftEditor({
   const validate = async () => {
     if (busy) return;
     // The cell being typed counts too. When it refuses its text, it keeps the cursor and says so.
-    if (globalThis.document.activeElement instanceof HTMLElement) {
-      globalThis.document.activeElement.blur();
+    const typing = globalThis.document.activeElement;
+    if (typing instanceof HTMLElement) typing.blur();
+    const refused = container.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (refused) {
+      refused.focus();
+      return;
     }
-    if (container.current?.querySelector('[aria-invalid="true"]')) return;
     if (!client) {
       setChoosingClient(true);
       return;
@@ -274,6 +278,7 @@ export function DraftEditor({
       // Nobody validates a total they have not seen.
       if (wasPending && shown !== undefined && compare(shown, saved.totals.ttc) !== 0) {
         toast(t('validate.newTotal', { total: formatAmount(saved.totals.ttc) }));
+        if (typing instanceof HTMLElement) typing.focus();
         return;
       }
       const paid = type === 'FACTURE' ? paymentBody(mode, payment, paying) : { body: undefined };

@@ -39,10 +39,13 @@ export function toneOf(row: LineRow): RowTone | undefined {
 /** The columns of the grid. Without `actions` the paper is only read. */
 export function useLineColumns({
   warehouses,
+  movesStock,
   actions,
   shortages,
 }: {
   warehouses: ReadonlyMap<string, string>;
+  /** A quote and an order take no goods out, so they have no lots to show. */
+  movesStock: boolean;
   actions?: LineActions;
   /** Products that the server refused for lack of stock. */
   shortages?: ReadonlySet<string>;
@@ -86,13 +89,13 @@ export function useLineColumns({
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.65,
+      share: 0.85,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
       key: 'reference',
       header: t('column.reference'),
-      share: 1.25,
+      share: 1.3,
       cell: (row) => <Figure className="text-ink2">{row.sku ?? '–'}</Figure>,
     },
     {
@@ -106,12 +109,12 @@ export function useLineColumns({
         </span>
       ),
     },
-    ...(shows('column.lot')
+    ...(shows('column.lot') && movesStock
       ? [
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 2.0,
+            share: 1.7,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -128,12 +131,13 @@ export function useLineColumns({
           },
         ]
       : []),
-    ...(shows('column.warehouse')
+    // With a single warehouse the column would repeat one word on every line.
+    ...(shows('column.warehouse') && warehouses.size > 1
       ? [
           {
             key: 'warehouse',
             header: t('column.warehouse'),
-            share: 0.8,
+            share: 1.05,
             cell: (row: LineRow) => (
               <bdi>{warehouses.get(row.warehouseId ?? row.figures?.warehouseId ?? '')}</bdi>
             ),
@@ -152,7 +156,7 @@ export function useLineColumns({
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.35,
+      share: 1.65,
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">

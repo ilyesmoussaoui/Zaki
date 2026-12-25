@@ -81,6 +81,45 @@ it('fills a document with Enter alone, and confirms each value once', async () =
   expect(commits.mock.calls.flat()).toEqual(['a.quantity=12', 'b.price=3200']);
 });
 
+it('passes over a line with nothing to type, such as free goods', async () => {
+  const end = vi.fn();
+  const lists = vi.fn();
+  const free = { id: 'free', name: 'Offert' };
+  function Bonus() {
+    const { container } = useCellFocus();
+    return (
+      <EntryGrid
+        label="Lignes"
+        columns={[
+          { key: 'depot', header: 'depot', cell: () => 'D1', pick: { label: () => 'd', open: lists } },
+          {
+            key: 'quantity',
+            header: 'quantity',
+            cell: () => '1',
+            edit: {
+              label: (row: typeof free) => `quantity ${row.name}`,
+              value: () => '1',
+              commit: () => true,
+              enabled: (row) => row.id !== 'free',
+            },
+          },
+        ]}
+        rows={[{ id: 'paid', name: 'Payé' }, free]}
+        rowKey={(row) => row.id}
+        container={container}
+        onEnd={end}
+      />
+    );
+  }
+  render(<Bonus />);
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText('quantity Payé'));
+  await user.keyboard('{Enter}');
+  expect(end).toHaveBeenCalledOnce();
+  await user.keyboard('{Enter}');
+  expect(lists).not.toHaveBeenCalled();
+});
+
 it('keeps a wrong value in its cell, and Escape brings the old one back', async () => {
   const user = userEvent.setup();
   render(<Harness commits={vi.fn()} />);

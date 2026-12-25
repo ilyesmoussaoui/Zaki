@@ -22,7 +22,7 @@ export interface RulesetIssue {
 }
 
 type ParameterKind =
-  'NUMBER' | 'NUMBER_OR_NONE' | 'BOOLEAN' | 'FRACTION' | 'SCHEMES' | readonly string[];
+  'NUMBER' | 'NUMBER_OR_NONE' | 'BOOLEAN' | 'FRACTION' | 'SCHEMES' | 'MONTH_DAY' | readonly string[];
 
 /** Every parameter the engine reads. A ruleset without one of them would fail on a customer. */
 const PARAMETERS: Readonly<Record<string, ParameterKind>> = {
@@ -36,6 +36,7 @@ const PARAMETERS: Readonly<Record<string, ParameterKind>> = {
   client_statement_monthly: 'BOOLEAN',
   publisher_commitment_required: 'BOOLEAN',
   g50_due_day: 'NUMBER',
+  annual_return_due: 'MONTH_DAY',
   snmg_monthly: 'NUMBER',
   irg_abatement_rate: 'NUMBER',
   irg_abatement_min: 'NUMBER',
@@ -88,6 +89,7 @@ function parameterFits(kind: ParameterKind, numeric: string | null, text: string
   if (numeric !== null || text === null) return false;
   if (kind === 'BOOLEAN') return text === 'true' || text === 'false';
   if (kind === 'SCHEMES') return /^[A-Z_]+(,[A-Z_]+)*$/.test(text);
+  if (kind === 'MONTH_DAY') return /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(text);
   if (kind === 'FRACTION') return /^\d+\/[1-9]\d*$/.test(text);
   return kind.includes(text);
 }

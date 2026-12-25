@@ -118,11 +118,12 @@ export function EntryGrid<Row>({
       const beside = cells[cells.indexOf(cell) + (event.shiftKey ? -1 : 1)];
       if (beside && (event.shiftKey || line.contains(beside))) beside.focus();
       else if (!event.shiftKey) {
-        const next = lines[lines.indexOf(line) + 1];
-        // Typing goes on in the first field of the next line, past the cells that open a list.
-        const below =
-          next?.querySelector<HTMLElement>(`input[${CELL}]`) ??
-          next?.querySelector<HTMLElement>(`[${CELL}]`);
+        // Typing goes on in the first field further down. A line without one, such as free goods,
+        // is passed over: on its list button, the next reference would open the list instead.
+        const below = lines
+          .slice(lines.indexOf(line) + 1)
+          .map((next) => next.querySelector<HTMLElement>(`input[${CELL}]`))
+          .find((field) => field !== null);
         if (below) below.focus();
         else onEnd?.();
       }
