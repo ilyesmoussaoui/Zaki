@@ -1,6 +1,10 @@
 import type { Catalogs } from '@zaki/i18n';
 
 const fr = {
+  // Punctuation, which Arabic writes differently
+  colon: ' :',
+  comma: ', ',
+
   // Titles
   DEVIS: 'Devis',
   BC: 'Bon de commande',
@@ -10,7 +14,7 @@ const fr = {
   AVOIR: 'Avoir',
   PAYMENT_RECEIVED: 'Reçu de paiement',
   PAYMENT_REFUNDED: 'Reçu de remboursement',
-  BON_COMMANDE: 'Bon de commande fournisseur',
+  BON_COMMANDE: 'Commande fournisseur',
   BON_RECEPTION: 'Bon de réception',
   LOADING: 'Bon de chargement',
   UNLOADING: 'Bon de retour',
@@ -50,7 +54,7 @@ const fr = {
   deliveryDate: 'Date de livraison',
   expectedDate: 'Livraison prévue',
   period: 'Période',
-  sourceOf: '{number} du {date}',
+  dated: 'du',
   range: 'du {from} au {to}',
   corrects: 'Corrige la facture',
   reason: 'Motif',
@@ -222,6 +226,9 @@ const fr = {
 export const printMessages = {
   fr,
   ar: {
+    colon: ':',
+    comma: '، ',
+
     DEVIS: 'عرض أسعار',
     BC: 'طلبية',
     BL: 'وصل تسليم',
@@ -267,7 +274,7 @@ export const printMessages = {
     deliveryDate: 'تاريخ التسليم',
     expectedDate: 'التسليم المتوقع',
     period: 'الفترة',
-    sourceOf: '{number} بتاريخ {date}',
+    dated: 'بتاريخ',
     range: 'من {from} إلى {to}',
     corrects: 'تصحيح للفاتورة',
     reason: 'السبب',

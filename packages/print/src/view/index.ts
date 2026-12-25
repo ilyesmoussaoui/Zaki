@@ -29,5 +29,12 @@ function build(snapshot: PrintSnapshot, locale: PrintLocale): DocumentView {
 /** Every value a template can show, as finished text in the page's language. */
 export function buildView(snapshot: PrintSnapshot, locale: PrintLocale): DocumentView {
   const built = build(snapshot, locale);
-  return { ...built, view: { ...built.view, t: labelsFor(locale) } };
+  return {
+    ...built,
+    view: {
+      ...built.view,
+      isTinted: built.paperColour !== 'sheet',
+      t: labelsFor(locale),
+    },
+  };
 }
