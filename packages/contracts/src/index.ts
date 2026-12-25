@@ -7,6 +7,6 @@ export * from './permissions.js';
 export * from './endpoint.js';
 export * from './client.js';
 /** Client ERP endpoints and shapes, as `api.users.list`. */
-export * as api from './auth.js';
+export * as api from './api.js';
 /** Control plane endpoints and shapes, as `platform.tenants.list`. */
 export * as platform from './platform.js';
