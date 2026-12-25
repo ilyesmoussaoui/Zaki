@@ -57,6 +57,7 @@ export async function applyFact(i: Import, fact: Fact): Promise<Finding[]> {
       const sold = await i.deps.sales.importValidated(i.tx, i.device, document, await chain.next());
       note('sales_document', document.id, sold.anomalies);
       note('sales_document', document.id, await importGoods(i, stock, await chain.next(), false));
+      await costSale(i, document.id, stock);
       if (receipt) await importReceipt(i, receipt, await chain.next(), note);
       await saveVisits(i, [fact.data.visit], note);
       break;
@@ -198,6 +199,34 @@ async function importGoods(
     series,
   });
   return anomalies;
+}
+
+/** The phone never knows a cost. The office gives the sale its margin once the goods are valued. */
+async function costSale(
+  { deps, tx, office }: Import,
+  salesDocumentId: string,
+  stock: FactOf<'van.sale.v1'>['stock'],
+): Promise<void> {
+  const moved = await tx.stockMovement.findMany({
+    where: { operationId: stock.id },
+    select: { id: true, salesLineId: true },
+  });
+  const values = await tx.stockMovement.findMany({
+    where: { costOfId: { in: moved.map((m) => m.id) } },
+    select: { costOfId: true, unitCost: true },
+  });
+  const costOf = new Map(values.map((row) => [row.costOfId, row.unitCost]));
+  // Every lot of one line left the van at the same average cost.
+  const lines = new Map(
+    moved.flatMap(({ id, salesLineId }) => {
+      const cost = costOf.get(id);
+      return salesLineId && cost ? [[salesLineId, text4(D(cost))] as const] : [];
+    }),
+  );
+  await deps.sales.recordCosts(tx, office, {
+    salesDocumentId,
+    lines: [...lines].map(([salesLineId, unitCost]) => ({ salesLineId, unitCost })),
+  });
 }
 
 async function importClosing(

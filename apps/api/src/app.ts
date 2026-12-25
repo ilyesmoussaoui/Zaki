@@ -9,12 +9,14 @@ import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/i
 import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { createInventory, provisionInventory } from './modules/inventory/index.js';
+import { cashVanPreflight, createCashVan } from './modules/cash-van/index.js';
 import { createPartners } from './modules/partners/index.js';
 import {
   clientDirectory,
   clientTerms,
   createSales,
   createSalesSettlement,
+  createVanSales,
   sales,
   salesDocumentSerializer,
   salesPrintSources,
@@ -75,7 +77,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     config,
     db,
     cache,
-    preflightChecks: [payrollPreflight, checkPortfolioPreflight],
+    preflightChecks: [payrollPreflight, checkPortfolioPreflight, cashVanPreflight],
   });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
   const seat = (ctx: TenantContext): QuotaRequest => ({
@@ -196,6 +198,18 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       stock.module,
       createSales(salesDeps),
       treasury.module,
+      createCashVan({
+        db,
+        cache,
+        snapshots: entitlements.snapshots,
+        audit,
+        fiscal: fiscalDz,
+        stock: stock.vanStock,
+        treasury: treasury.calls,
+        sales: createVanSales(salesDeps),
+        catalog: products.catalog,
+        partners,
+      }),
       returns,
       createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
       createCustomFields({
