@@ -14,6 +14,14 @@
       "types": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
     },
+    "./decimal": {
+      "types": "./src/decimal.ts",
+      "default": "./src/decimal.ts"
+    },
+    "./owner": {
+      "types": "./src/owner/index.ts",
+      "default": "./src/owner/index.ts"
+    },
     "./data": {
       "types": "./src/data.tsx",
       "default": "./src/data.tsx"

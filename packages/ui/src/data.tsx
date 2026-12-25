@@ -50,12 +50,22 @@ export function createApiHooks(call: ApiClient) {
   function useApi<E extends Endpoint>(
     endpoint: E,
     input: CallInput<E>,
-    { enabled = true, keepPrevious = false }: { enabled?: boolean; keepPrevious?: boolean } = {},
+    {
+      enabled = true,
+      keepPrevious = false,
+      every,
+    }: {
+      enabled?: boolean;
+      keepPrevious?: boolean;
+      /** Asks again after this many milliseconds, while the page is in sight. */
+      every?: number;
+    } = {},
   ) {
     return useQuery<ResponseOf<E>>({
       queryKey: keyOf(endpoint, input),
       queryFn: ({ signal }) => call(endpoint, input, { signal }),
       enabled,
+      ...(every === undefined ? {} : { refetchInterval: every }),
       ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
     });
   }

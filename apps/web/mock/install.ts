@@ -13,12 +13,14 @@ import { commissions } from './commissions.js';
 import { clients } from './clients.js';
 import { imports } from './imports.js';
 import { payroll } from './payroll.js';
-import { customFields } from './custom-fields.js';
+import { owner } from './owner.js';
 import { company } from './company.js';
+import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
 import { prints } from './prints.js';
 import { purchasing } from './purchasing.js';
+import { reports } from './reports.js';
 import { sales } from './sales.js';
 import { server } from './server.js';
 import { salesReps } from './sales-reps.js';
@@ -50,6 +52,8 @@ const PRO = makeSnapshot({
     'enable_check_portfolio',
     'enable_promo_free_units',
     'block_expired_batches',
+    'enable_telegram_owner_alerts',
+    'enable_whatsapp_owner_alerts',
     'enable_custom_fields',
     'enable_custom_print_templates',
   ],
@@ -73,6 +77,8 @@ const PLANS: Record<string, EntitlementSnapshot> = {
     flags: [
       'enable_check_portfolio',
       'enable_promo_free_units',
+      'enable_telegram_owner_alerts',
+      'enable_whatsapp_owner_alerts',
       'enable_auto_scf_posting',
       'enable_accountant_portal',
       'enable_custom_fields',
@@ -85,22 +91,25 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
+  reports,
+  company,
+  sales,
+  salesReps,
   customFields,
   printTemplates,
   prints,
-  sales,
-  company,
-  salesReps,
   purchasing,
   imports,
   stock,
   treasury,
   fiscal,
   tours,
-  payroll,
   accounting,
   server,
   commissions,
+  owner,
+  // After `company`, whose answers come first.
+  payroll,
 ];
 
 export function createState(): MockState {

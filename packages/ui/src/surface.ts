@@ -141,8 +141,14 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'integrity', permission: ['audit.chain.read'] },
     { key: 'dgi-export', permission: ['audit.pack.export'] },
   ]),
-  section('reports', { module: 'wholesale_core' }, 3, [{ key: 'sales' }, { key: 'margins' }]),
-  section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
+  section('reports', { module: 'wholesale_core' }, null, [
+    { key: 'sales', permission: ['reports.sales.read'] },
+    { key: 'margins', permission: ['inventory.cost.read'] },
+  ]),
+  section('owner', { module: 'owner_alerts' }, null, [
+    { key: 'dashboard', permission: ['owner.dashboard.read'] },
+    { key: 'alerts', permission: ['owner.alert.read', 'owner.alert.manage'] },
+  ]),
 ];
 
 /** The customer's own fields, on every form that has some. */

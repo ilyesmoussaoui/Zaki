@@ -137,8 +137,10 @@ const fr = {
   'print.language': 'Langue du document',
   'print.withValidation': 'Imprimer dès la validation',
   'print.withValidationHint': 'F9 valide et imprime avec ce papier, sur ce poste.',
+  'year.before': 'Année précédente',
+  'year.after': 'Année suivante',
+  'month.label': 'Mois',
   'file.choose': 'Choisir un fichier',
-
   'period.label': 'Période',
   'period.any': 'Toutes les dates',
   'period.today': 'Aujourd’hui',
@@ -283,6 +285,9 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'print.withValidationHint': 'المفتاح F9 يصادق ويطبع بهذا الورق على هذا الجهاز.',
   'file.choose': 'اختيار ملف',
 
+  'year.before': 'السنة السابقة',
+  'year.after': 'السنة التالية',
+  'month.label': 'الشهر',
   'period.label': 'الفترة',
   'period.any': 'كل التواريخ',
   'period.today': 'اليوم',

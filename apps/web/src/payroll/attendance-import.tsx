@@ -27,7 +27,7 @@ import { useLocation } from 'wouter';
 import { useAction } from '../api.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
-import { useCalendar } from './period.js';
+import { useCalendar } from '../shared/calendar.js';
 
 type Layout = Api.AttendanceLayout;
 type Role = 'badge' | 'date' | 'time' | 'timeOut' | 'none';

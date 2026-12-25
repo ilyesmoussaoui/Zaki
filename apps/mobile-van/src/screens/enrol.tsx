@@ -1,9 +1,11 @@
 import { directionOf } from '@zaki/i18n';
-import { Notice, TextField, useLocale } from '@zaki/ui';
+import { Notice, TextField, textLink, useLocale } from '@zaki/ui';
 import { useState } from 'react';
+import { Link } from 'wouter';
 import type { VanDatabase } from '../engine/index.js';
 import { LanguageChoice } from '../language.js';
 import { useT } from '../messages.js';
+import { OWNER_PATH } from '../owner/place.js';
 import { isWeakPin, PIN_LENGTH } from '../sync/pin.js';
 import { Big, Screen } from '../ui/kit.js';
 import { enrolDevice } from '../van.js';
@@ -101,6 +103,11 @@ export function EnrolScreen({ db }: { db: VanDatabase }) {
             value={form.again}
             onChange={set('again')}
           />
+          <p className="border-t border-rule2 pt-4">
+            <Link href={OWNER_PATH} className={`${textLink} inline-block py-2`}>
+              {t('enrol.owner')}
+            </Link>
+          </p>
         </div>
       </Screen>
     </form>
