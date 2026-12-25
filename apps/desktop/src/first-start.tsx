@@ -88,12 +88,12 @@ export function FirstStart() {
     <form className="grid gap-5" onSubmit={open(found)}>
       <h1 className="text-title">{t('start.found')}</h1>
       {refusal}
-      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-6 border-y border-rule">
-        <dt className="py-2.5 text-ink2">{t('start.company')}</dt>
+      <dl className="grid grid-cols-[auto_1fr] border-y border-rule">
+        <dt className="py-2.5 pe-6 text-ink2">{t('start.company')}</dt>
         <dd className="py-2.5 text-lead font-semibold">
           <bdi>{found.company ?? t(mustCompare ? 'start.noCompany' : 'start.cloud')}</bdi>
         </dd>
-        <dt className="border-t border-rule2 py-2.5 text-ink2">{t('start.address')}</dt>
+        <dt className="border-t border-rule2 py-2.5 pe-6 text-ink2">{t('start.address')}</dt>
         <dd className="border-t border-rule2 py-2.5">
           <bdi dir="ltr" className="figure text-figure">
             {found.address.replace('https://', '')}

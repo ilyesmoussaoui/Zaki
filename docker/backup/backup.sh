@@ -4,6 +4,7 @@
 #   backup.sh now [label]    at once
 #   backup.sh check <name>   verifies one
 #   backup.sh restore <name> replaces the database and the files. The application must be stopped
+#   backup.sh undo <name>    the same after a failed update. Only while nobody could work since
 # The server's own key and position (/node) are left out on purpose: a restored server must be
 # activated again, so that two machines never continue the same invoice series.
 set -eu
@@ -71,6 +72,18 @@ restore() {
   echo "Restored $1"
 }
 
+# The server asks for a new activation when its database is not the one it was activated with.
+# `undo` vouches for the restored one: it holds everything, because nobody worked in between.
+undo() {
+  restore "$1"
+  [ -f /node/database ] || return 0
+  id="$(psql -v ON_ERROR_STOP=1 -Atc "SELECT (SELECT system_identifier FROM pg_control_system())::text || '/' || oid
+    FROM pg_database WHERE datname = 'zaki'")"
+  printf '%s' "$id" > /node/database.part
+  chmod 0644 /node/database.part
+  mv /node/database.part /node/database
+}
+
 nightly() {
   while true; do
     if [ "$(date +%-H)" = "${BACKUP_HOUR:-21}" ] &&
@@ -90,5 +103,6 @@ case "${1:-nightly}" in
   now) run_backup "${2:-}" ;;
   check) check "${2:-}" && echo "$2 is complete" ;;
   restore) restore "${2:-}" ;;
-  *) sed -n '2,8p' "$0" >&2 && exit 2 ;;
+  undo) undo "${2:-}" ;;
+  *) sed -n '2,9p' "$0" >&2 && exit 2 ;;
 esac

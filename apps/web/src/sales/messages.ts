@@ -101,6 +101,9 @@ const fr = {
   'credit.noQuantity': 'Indiquez au moins une quantité.',
   'credit.noAmount': 'Indiquez au moins un montant.',
   'view.fixedDraft': 'À valider. Ce document reprend un autre document et ne se modifie pas.',
+  'credit.crates': 'Compter les emballages rendus',
+  'credit.cratesHint':
+    'Sinon, ceux de la marchandise reprise, dans la limite de ce que le client garde.',
   'credit.returnsHint': 'Décochez si elle reste chez le client.',
   'reason.RETURN': 'Retour de marchandise',
   'reason.CANCELLATION': 'Annulation de la facture',
@@ -141,6 +144,7 @@ const fr = {
   'payment.amountHint': 'Le reste est porté au compte du client.',
 
   'details.key': 'Détails',
+  'packaging.key': 'Emballages',
   'details.title': 'Remise globale, transport et notes',
   'details.discount': 'Remise globale',
   'details.discountHint': '« 5 % » ou un montant en dinars, hors taxes.',
@@ -161,6 +165,7 @@ const fr = {
   'draft.discardText': 'Un brouillon n’a pas de numéro : rien ne manquera dans la série.',
 
   'validate.run': 'Valider',
+  'validate.print': 'Valider et imprimer',
   'validate.empty': 'Ajoutez au moins une ligne.',
   'validate.newTotal': 'Nouveau total : {total}. Appuyez encore sur F9 pour valider.',
 
@@ -300,6 +305,8 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'credit.noQuantity': 'أدخل كمية واحدة على الأقل.',
   'credit.noAmount': 'أدخل مبلغا واحدا على الأقل.',
   'view.fixedDraft': 'في انتظار المصادقة. هذه الوثيقة مأخوذة من وثيقة أخرى ولا تعدل.',
+  'credit.crates': 'عد الأغلفة المرجعة',
+  'credit.cratesHint': 'وإلا أغلفة السلعة المرجعة، في حدود ما بقي عند الزبون.',
   'credit.returnsHint': 'ألغ التحديد إذا بقيت عند الزبون.',
   'reason.RETURN': 'إرجاع سلعة',
   'reason.CANCELLATION': 'إلغاء الفاتورة',
@@ -340,6 +347,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'payment.amountHint': 'يُسجل الباقي في حساب الزبون.',
 
   'details.key': 'تفاصيل',
+  'packaging.key': 'الأغلفة',
   'details.title': 'التخفيض الإجمالي والنقل والملاحظات',
   'details.discount': 'تخفيض إجمالي',
   'details.discountHint': '«5 %» أو مبلغ بالدينار خارج الرسم.',
@@ -360,6 +368,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'draft.discardText': 'لا رقم للمسودة: لن ينقص شيء من التسلسل.',
 
   'validate.run': 'مصادقة',
+  'validate.print': 'مصادقة وطباعة',
   'validate.empty': 'أضف سطرا واحدا على الأقل.',
   'validate.newTotal': 'المجموع الجديد: {total}. اضغط F9 مرة أخرى للمصادقة.',
 

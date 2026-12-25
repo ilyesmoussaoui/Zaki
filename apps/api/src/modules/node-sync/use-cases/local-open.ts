@@ -1,5 +1,5 @@
 import type { LocalDeps, ServerIdentity } from '../ports.js';
-import { ownPosition } from '../repository.js';
+import { databaseId, ownPosition } from '../repository.js';
 
 export type Installation =
   | { readonly state: 'READY'; readonly identity: ServerIdentity }
@@ -23,7 +23,7 @@ export async function openInstallation(
     const node = await tx.syncNode.findUniqueOrThrow({
       where: { tenantId_id: { tenantId, id: nodeId } },
     });
-    return { ...position, publicKey: node.publicKey };
+    return { ...position, publicKey: node.publicKey, database: await databaseId(tx) };
   });
   if (!own) return { state: 'NEW' };
 
@@ -31,10 +31,12 @@ export async function openInstallation(
   if (key?.publicKey !== own.publicKey) {
     // The activation was saved, and the machine stopped before it could adopt the key.
     if ((await folder.pendingKey())?.publicKey !== own.publicKey) return { state: 'RESTORED' };
-    await folder.adoptNextKey();
+    await folder.adoptNextKey(own.database);
     key = await folder.key();
   }
-  if (!key) return { state: 'RESTORED' };
+  // The position below cannot tell a backup put back within the seconds before the next batch,
+  // and a document printed in those seconds would lend its number to a second one.
+  if (!key || (await folder.database()) !== own.database) return { state: 'RESTORED' };
   const sealed = await folder.position();
   if (sealed?.nodeId === own.nodeId && sealed.seq > own.seq) return { state: 'RESTORED' };
   const { tenantId, nodeId, publicKey } = own;

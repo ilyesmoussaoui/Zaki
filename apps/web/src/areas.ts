@@ -8,10 +8,12 @@ import { payroll } from './payroll/index.js';
 import { fiscal } from './fiscal/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
+import { owner } from './owner/index.js';
 import { commissions } from './commissions/index.js';
 import { company } from './company/index.js';
 import { imports } from './imports/index.js';
 import { purchases } from './purchases/index.js';
+import { reports } from './reports/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
@@ -44,13 +46,15 @@ export const SCREENS: Partial<AreaScreens> = {
   ...stock,
   ...lots,
   ...deposits,
-  ...treasury,
   ...clients,
+  ...owner,
+  ...reports,
+  ...treasury,
   ...accounting,
   ...tours,
   ...fiscal,
-  ...customFields,
-  ...printTemplates,
   ...company,
   ...salesReps,
+  ...customFields,
+  ...printTemplates,
 };

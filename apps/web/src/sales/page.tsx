@@ -8,6 +8,7 @@ import { hrefOf, KINDS, type DocumentType } from './documents.js';
 import { DraftEditor } from './editor.js';
 import { DocumentList } from './list.js';
 import { useT } from './messages.js';
+import { usePrintValidated } from './printing.js';
 import { useOpenDocuments, type OpenDocument } from './open-documents.js';
 import type { Receipt } from './validation.js';
 import { DocumentView } from './view.js';
@@ -65,6 +66,7 @@ function DocumentDesk({ type, id }: { type: DocumentType; id: string }) {
     (isNew || born.has(id)
       ? document?.status !== 'VALIDATED'
       : document?.status === 'DRAFT' && can(api.salesDocuments.save));
+  const printValidated = usePrintValidated();
   if (isNew && type === 'AVOIR') return <Redirect to={KINDS.FACTURE.path} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -84,6 +86,7 @@ function DocumentDesk({ type, id }: { type: DocumentType; id: string }) {
           }}
           onValidated={(done, receipt) => {
             if (receipt) setReceipts(new Map(receipts).set(done.id, receipt));
+            printValidated(done, receipt?.mode === 'CASH');
           }}
           onLeave={leave}
         />

@@ -383,6 +383,7 @@ export function draftingUseCases(deps: SalesDeps) {
         totalTva: text4(totals.tva),
         totalTtc: text4(totals.ttc),
         packagingDepositTotal: text4(deposit),
+        packagingDepositsTyped: header.packagingDeposits !== undefined,
         netPayable: text4(totals.ttc.plus(deposit)),
       },
     });

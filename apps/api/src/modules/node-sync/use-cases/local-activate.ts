@@ -10,6 +10,7 @@ import { openPackage, parsePage, type Page } from '../domain/package-file.js';
 import { signText, type NodeKey } from '../node-folder.js';
 import type { ServerIdentity, SetupDeps, TakeOver } from '../ports.js';
 import {
+  databaseId,
   applyVendorRows,
   defectsOf,
   loadRows,
@@ -137,7 +138,7 @@ async function activate(
     },
     LONG,
   );
-  await folder.adoptNextKey();
+  await folder.adoptNextKey(await db.withPlatform(databaseId));
   progress.step('DONE');
 }
 

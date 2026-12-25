@@ -37,7 +37,7 @@ import { DetailsDialog, PrintedTvaDialog } from './details-dialog.js';
 import { KINDS, SUPPLIERS, type Purchase, type PurchaseType } from './documents.js';
 import { newKey, oneMore, PurchaseStore, type PurchaseDraftLine } from './draft.js';
 import { LotDialog } from './lot-dialog.js';
-import { PackagingDialog } from './packaging-dialog.js';
+import { PackagingBox, PackagingDialog } from '../packaging/index.js';
 import { toneOf, usePurchaseColumns, type PurchaseRow } from './lines.js';
 import { useT } from './messages.js';
 import { LinkStrip, PurchaseTotals, SupplierBlock, useNetLabel } from './parts.js';
@@ -394,30 +394,13 @@ export function PurchaseEditor({
                 <PurchaseTotals document={document} />
               </Box>
               {crates && (
-                <Box
-                  title={t('packaging.title')}
-                  action={
-                    <Button
-                      variant="quiet"
-                      className="text-[13px]"
-                      onClick={() => {
-                        setOpen('packaging');
-                      }}
-                    >
-                      {t('action.edit')}
-                    </Button>
-                  }
-                >
-                  <p className="text-ink2">
-                    {t(
-                      document.packagingDepositsTyped
-                        ? 'packaging.typed'
-                        : (document.packagingDeposits?.length ?? 0) > 0
-                          ? 'packaging.computed'
-                          : 'packaging.none',
-                    )}
-                  </p>
-                </Box>
+                <PackagingBox
+                  items={document.packagingDeposits}
+                  typed={document.packagingDepositsTyped ?? false}
+                  onEdit={() => {
+                    setOpen('packaging');
+                  }}
+                />
               )}
               {credit && (
                 <Box title={t('return.title')}>
@@ -639,7 +622,8 @@ export function PurchaseEditor({
       )}
       {open === 'packaging' && document && (
         <PackagingDialog
-          document={document}
+          items={document.packagingDeposits}
+          isTyped={document.packagingDepositsTyped ?? false}
           onSave={(items) => {
             store.setPackaging(items);
             setOpen(null);

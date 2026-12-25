@@ -173,6 +173,82 @@ describe('a validated invoice', () => {
   });
 });
 
+describe('returnable packaging', () => {
+  /** An invoice of ten packs of juice, each in a crate at 150 DA. */
+  async function juice() {
+    const { user } = await blankInvoice();
+    await addProduct(user, 'JUS-1000');
+    await cell('Quantité, JUS-1000');
+    await user.keyboard('10{Enter}{F6}');
+    return user;
+  }
+  const net = (value: string) => screen.findAllByText(value);
+
+  it('follows the cartons until it is counted, then stays as counted', async () => {
+    const user = await juice();
+    expect((await screen.findAllByText('1 500,00')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Calculés/)).toBeTruthy();
+
+    await user.keyboard('{F7}');
+    const count = await screen.findByLabelText<HTMLInputElement>('Nombre, Casier plastique');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(count);
+    });
+    await user.clear(count);
+    await user.type(count, '2,5{Enter}');
+    expect(await screen.findByText('Un nombre entier.')).toBeTruthy();
+    await user.clear(count);
+    await user.type(count, '8{Enter}');
+    expect((await net('1 200,00')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Comptés à la main.')).toBeTruthy();
+
+    // Another carton, or the draft opened again another day: the count holds.
+    const quantity = await cell('Quantité, JUS-1000');
+    await user.clear(quantity);
+    await user.type(quantity, '12{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByText(/Enregistrement/)).toBeNull();
+    });
+    expect((await net('1 200,00')).length).toBeGreaterThan(0);
+
+    await user.keyboard('{F7}');
+    await user.click(await screen.findByRole('button', { name: /Recalculer/ }));
+    expect((await net('1 800,00')).length).toBeGreaterThan(0);
+  });
+
+  it('is paid with the goods, and comes back on the avoir as counted', async () => {
+    const user = await juice();
+    await screen.findAllByText('1 500,00');
+    await user.type(screen.getByLabelText('Reçu'), '900000');
+    await user.keyboard('{F9}');
+    await screen.findByText(/Facture validée/);
+    expect(screen.getByText('Soldée')).toBeTruthy();
+    await user.keyboard('{F7}');
+    await user.click(await screen.findByLabelText(/Compter les emballages/));
+    const count = await screen.findByLabelText('Nombre, Casier plastique');
+    await user.clear(count);
+    await user.type(count, '11');
+    await user.click(screen.getByRole('button', { name: 'Préparer l’avoir' }));
+    expect(await screen.findByText('10 au plus.')).toBeTruthy();
+    await user.clear(count);
+    await user.type(count, '6');
+    await user.click(screen.getByRole('button', { name: 'Préparer l’avoir' }));
+    expect(await screen.findByRole('heading', { name: 'Avoir' })).toBeTruthy();
+    expect((await screen.findAllByText('900,00')).length).toBeGreaterThan(0);
+  });
+
+  it('does not exist in a company without it', async () => {
+    const { user } = await blankInvoice((state) => {
+      state.rights = essentiel;
+    });
+    await addProduct(user, 'JUS-1000');
+    await screen.findByText('Total TTC');
+    expect(screen.queryByText(/emballage|consign/i)).toBeNull();
+    await user.keyboard('{F7}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('DraftStore', () => {
   const client = { id: '01940000-0000-7000-8000-000000000009', name: 'X', nameAr: null };
   const line = (quantity: string) => ({

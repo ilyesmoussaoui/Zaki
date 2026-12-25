@@ -1,21 +1,23 @@
 import { AmountField, Button, Dialog, ErrorNotice, TextField } from '@zaki/ui';
-import { api } from '@zaki/contracts';
+import { api, type api as Api } from '@zaki/contracts';
 import { parseDecimalInput } from '@zaki/i18n';
 import { useState } from 'react';
 import { useApi } from '../api.js';
 import { isNegative, isZero, typing } from '../decimal.js';
 import { useNames } from '../shared/names.js';
-import type { Purchase } from './documents.js';
-import type { PackagingInput } from './draft.js';
+import { countedOf, type PackagingInput } from './counts.js';
 import { useT } from './messages.js';
 
 /** Crates are counted at the gate: what was counted replaces what the cartons call for. */
 export function PackagingDialog({
-  document,
+  items: there = [],
+  isTyped,
   onSave,
   onClose,
 }: {
-  document: Purchase;
+  items: readonly Api.DocumentDeposit[] | undefined;
+  /** Counted by hand before, so that it can be left to the cartons again. */
+  isTyped: boolean;
   /** Null: worked out from the cartons again. */
   onSave: (items: PackagingInput | null) => void;
   onClose: () => void;
@@ -23,7 +25,6 @@ export function PackagingDialog({
   const t = useT();
   const name = useNames();
   const kinds = useApi(api.returnables.list, { query: {} });
-  const there = document.packagingDeposits ?? [];
   const [typed, setTyped] = useState<
     Readonly<Record<string, { count?: string; unit?: string } | undefined>>
   >({});
@@ -40,7 +41,7 @@ export function PackagingDialog({
     const before = there.find(({ returnableId }) => returnableId === kind.id);
     const count = typed[kind.id]?.count ?? typing(before?.quantity);
     const unit = typed[kind.id]?.unit ?? typing(before?.unitDeposit);
-    const quantity = count.trim() === '' ? '0' : parseDecimalInput(count);
+    const quantity = countedOf(count);
     const unitDeposit = unit.trim() === '' ? undefined : parseDecimalInput(unit);
     return {
       ...kind,
@@ -48,7 +49,7 @@ export function PackagingDialog({
       unit,
       quantity,
       unitDeposit,
-      badCount: quantity === null || isNegative(quantity) || /\.\d*[1-9]/.test(quantity),
+      badCount: quantity === null,
       badUnit: unitDeposit === null || (unitDeposit !== undefined && isNegative(unitDeposit)),
     };
   });
@@ -69,7 +70,7 @@ export function PackagingDialog({
               : [
                   {
                     returnableId: id,
-                    quantity: quantity.replace(/\.0*$/, ''),
+                    quantity,
                     ...(unitDeposit ? { unitDeposit } : {}),
                   },
                 ],
@@ -78,7 +79,7 @@ export function PackagingDialog({
       }}
       footer={
         <>
-          {document.packagingDepositsTyped && (
+          {isTyped && (
             <Button
               variant="quiet"
               className="me-auto"

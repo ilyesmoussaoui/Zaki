@@ -21,7 +21,7 @@ import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
-import { today } from './period.js';
+import { today } from '../shared/calendar.js';
 
 export const CONTRACT_TYPES = [
   'CDI',

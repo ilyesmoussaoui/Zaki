@@ -81,6 +81,7 @@ export interface WorldParts extends SalesDeps {
   readonly snapshots: SnapshotProvider;
   readonly treasury: TreasuryModule;
   readonly vanStock: InventoryModule['vanStock'];
+  readonly clock: () => Date;
 }
 
 /**
@@ -160,6 +161,28 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
   };
 
   const snapshots: SnapshotProvider = { current: async (tenantId) => snapshotOf(tenantId) };
+  const modules = [
+    products.module,
+    stock.module,
+    packaging.module,
+    createSales(deps),
+    treasury.module,
+    proof.module,
+    createCustomFields({
+      db,
+      company: () => Promise.reject(new Error('These suites print nothing')),
+      sources: {},
+      renderer: null,
+    }),
+    ...more({
+      ...deps,
+      cache,
+      snapshots,
+      treasury,
+      vanStock: stock.vanStock,
+      clock: () => clock.now,
+    }),
+  ];
   const server = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',
@@ -175,21 +198,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
       readPlatform: async () => null,
     },
     snapshots,
-    modules: [
-      products.module,
-      stock.module,
-      packaging.module,
-      createSales(deps),
-      treasury.module,
-      proof.module,
-      createCustomFields({
-        db,
-        company: () => Promise.reject(new Error('These suites print nothing')),
-        sources: {},
-        renderer: null,
-      }),
-      ...more({ ...deps, cache, snapshots, treasury, vanStock: stock.vanStock }),
-    ],
+    modules,
     clock: () => clock.now,
   });
 
@@ -484,6 +493,8 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
     partners,
     audit,
     deps,
+    modules,
+    rights,
     server,
     proof,
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,

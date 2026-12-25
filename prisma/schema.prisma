@@ -3343,6 +3343,7 @@ model SalesDocument {
   stampDuty               Decimal            @default(0) @map("stamp_duty") @db.Decimal(18, 4)
   /// Consignation, outside the merchandise totals
   packagingDepositTotal   Decimal            @default(0) @map("packaging_deposit_total") @db.Decimal(18, 4)
+  packagingDepositsTyped  Boolean            @default(false) @map("packaging_deposits_typed")
   netPayable              Decimal            @default(0) @map("net_payable") @db.Decimal(18, 4)
   amountInWordsFr         String?            @map("amount_in_words_fr") @db.Text
   amountInWordsAr         String?            @map("amount_in_words_ar") @db.Text
@@ -7006,18 +7007,23 @@ enum DeliveryStatus {
 }
 
 model AlertChannel {
-  tenantId   String           @map("tenant_id") @db.Uuid
-  id         String           @default(uuid(7)) @db.Uuid
-  userId     String?          @map("user_id") @db.Uuid
-  kind       AlertChannelKind
-  label      String           @db.VarChar(120)
+  tenantId      String           @map("tenant_id") @db.Uuid
+  id            String           @default(uuid(7)) @db.Uuid
+  userId        String?          @map("user_id") @db.Uuid
+  kind          AlertChannelKind
+  label         String           @db.VarChar(120)
   /// Chat id, phone or URL
-  target     String           @db.VarChar(400)
-  secretEnc  String?          @map("secret_enc") @db.Text
-  verifiedAt DateTime?        @map("verified_at") @db.Timestamptz(3)
-  isActive   Boolean          @default(true) @map("is_active")
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  target        String           @db.VarChar(400)
+  secretEnc     String?          @map("secret_enc") @db.Text
+  verifiedAt    DateTime?        @map("verified_at") @db.Timestamptz(3)
+  /// SHA-256 of the code that confirms the target. Cleared once used
+  linkCodeHash  String?          @map("link_code_hash") @db.Char(64)
+  linkExpiresAt DateTime?        @map("link_expires_at") @db.Timestamptz(3)
+  linkAttempts  Int              @default(0) @map("link_attempts")
+  /// False once removed. The row stays for its past deliveries
+  isActive      Boolean          @default(true) @map("is_active")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user   User?  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -7052,6 +7058,7 @@ model AlertRule {
   alertEvents       AlertEvent[]
 
   @@id([tenantId, id])
+  @@unique([tenantId, scopeDossierId, code])
   @@index([tenantId, code])
   @@index([tenantId, scopeDossierId])
   @@map("alert_rules")
@@ -7083,6 +7090,8 @@ model AlertEvent {
   entityType     String?       @map("entity_type") @db.VarChar(80)
   entityId       String?       @map("entity_id") @db.Uuid
   payload        Json          @db.JsonB
+  /// The same fact is told once, however often its event is delivered
+  dedupeKey      String?       @map("dedupe_key") @db.VarChar(200)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -7092,6 +7101,7 @@ model AlertEvent {
   alertDeliveries AlertDelivery[]
 
   @@id([tenantId, id])
+  @@unique([tenantId, ruleId, dedupeKey])
   @@index([tenantId, createdAt])
   @@index([tenantId, ruleId])
   @@map("alert_events")
@@ -7105,6 +7115,8 @@ model AlertDelivery {
   status    DeliveryStatus @default(PENDING)
   attempts  Int            @default(0)
   lastError String?        @map("last_error") @db.Text
+  /// Moved forward before each attempt, so a worker that dies does not lose the message
+  dueAt     DateTime       @default(now()) @map("due_at") @db.Timestamptz(3)
   sentAt    DateTime?      @map("sent_at") @db.Timestamptz(3)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -7115,6 +7127,7 @@ model AlertDelivery {
   @@id([tenantId, id])
   @@unique([tenantId, eventId, channelId])
   @@index([tenantId, channelId])
+  @@index([status, dueAt])
   @@map("alert_deliveries")
 }
 

@@ -16,6 +16,7 @@ import type { api } from '@zaki/contracts';
 import { algiersDate } from '@zaki/i18n';
 import type { ReactNode } from 'react';
 import { isZero } from '../decimal.js';
+import { PackagingLines } from '../packaging/index.js';
 import { useNames } from '../shared/names.js';
 import { hrefOf, KINDS, SUPPLIERS, type Purchase, type PurchaseSummary } from './documents.js';
 import { useT } from './messages.js';
@@ -84,24 +85,6 @@ export function SupplierBlock({
   );
 }
 
-/** Crates that came with the goods. Their deposit is owed, outside the HT and the TVA. */
-function PackagingLines({ document }: { document: Purchase }) {
-  const name = useNames();
-  return document.packagingDeposits?.map((item) => (
-    <Line
-      key={item.returnableId}
-      label={name(item.nameFr, item.nameAr)}
-      note={
-        <>
-          <Quantity value={item.quantity} /> × <Amount value={item.unitDeposit} />
-        </>
-      }
-    >
-      <Amount value={item.amount} />
-    </Line>
-  ));
-}
-
 /** What the big figure under the totals is. */
 export function useNetLabel() {
   const t = useT();
@@ -141,7 +124,7 @@ export function PurchaseTotals({ document }: { document: Purchase }) {
       <Line label={t('total.ttc')} strong ruled>
         <Amount value={document.totalTtc} />
       </Line>
-      <PackagingLines document={document} />
+      <PackagingLines items={document.packagingDeposits} />
     </>
   );
 }

@@ -12,6 +12,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -62,6 +63,18 @@ const must = (place, command, ...args) => {
 };
 const compose = (place, ...args) => must(place, 'docker', 'compose', ...args);
 const zaki = (...args) => must(SERVER, './zaki.sh', ...args);
+
+/** As a phone does before it trusts the server. */
+const plain = (place, path) =>
+  new Promise((done, failed) => {
+    const headers = { host: place.host };
+    http
+      .get({ host: '127.0.0.1', port: place.http, path, headers }, async (response) => {
+        const parts = await response.toArray();
+        done({ status: response.statusCode, body: Buffer.concat(parts).toString() });
+      })
+      .on('error', failed);
+  });
 
 /** One person at one address, with their cookies. */
 function browser(place) {
@@ -274,6 +287,10 @@ async function rehearse() {
   zaki('install', SERVER.host, `https://${CLOUD.host}:${CLOUD.port}`);
   SERVER.ca = readFileSync(join(SERVER.dir, 'zaki-certificate.crt'), 'utf8');
   check((await installation()).state === 'NEW', 'a new server waits for its code');
+  const forPhones = await plain(SERVER, '/zaki-certificate.crt');
+  check(forPhones.body === SERVER.ca, 'a phone finds the certificate before it trusts the server');
+  const drivers = await browser(SERVER).send('GET', '/van/');
+  check(/<title>[^<]*Zaki/.test(drivers.body), 'the app of the drivers is there', drivers.body);
   passed('A server is installed from the kit, without any download');
 
   check((await activate(await newCode('Dépôt'))) === null, 'the activation works');

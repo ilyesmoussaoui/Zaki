@@ -575,7 +575,7 @@ function CategoryDialog({ category, onClose }: { category?: Category; onClose: (
   const wrong = {
     code: !category && !/^[A-Z0-9][A-Z0-9_-]{0,29}$/.test(typed.code),
     nameFr: typed.nameFr.trim().length < 2,
-    account: typed.account !== '' && !/^6\d{1,9}$/.test(typed.account),
+    account: typed.account !== '' && !/^(6\d{1,9}|421)$/.test(typed.account),
   };
   const field = (key: keyof typeof typed) => ({
     value: typed[key],

@@ -38,6 +38,7 @@ import { ReasonDialog } from '../shared/reason-dialog.js';
 import { Fact, SheetHead } from '../shared/sheet.js';
 import { useSureAction } from '../shared/sure.js';
 import { PrimaryAction } from '../shell/primary-action.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 import { METHODS } from './parts.js';
 import { CHECKS, EXPENSES, MONEY, PAYMENTS } from './paths.js';
@@ -289,6 +290,13 @@ export function PaymentView({ id }: { id: string }) {
           </p>
         </div>
       </Workspace>
+      {(it.kind === 'CUSTOMER_RECEIPT' || it.kind === 'CUSTOMER_REFUND') && (
+        <PrintAction
+          endpoint={api.prints.payment}
+          id={id}
+          papers={['A5', 'A4', 'THERMAL_80', 'THERMAL_58']}
+        />
+      )}
       {mayMatch && (
         <PrimaryAction
           busy={allocate.isPending}

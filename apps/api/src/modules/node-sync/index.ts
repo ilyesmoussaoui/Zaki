@@ -156,8 +156,8 @@ export function createSetup(
       route(installation.request, async ({ body }, ctx) => {
         const { request } = await enrolmentRequest(deps, body.code);
         return {
-          name: `zaki-request-${ctx.fiscalDate}.json`,
-          mimeType: 'application/json',
+          name: `zaki-request-${ctx.fiscalDate}.zaki`,
+          mimeType: nodes.SERVER_FILE_TYPE,
           bytes: Buffer.from(JSON.stringify(request, null, 2)),
         };
       }),

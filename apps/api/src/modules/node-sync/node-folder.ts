@@ -34,8 +34,10 @@ export interface NodeFolder {
   nextKey(): Promise<NodeKey>;
   /** The same, without making one: the worker looks here while the web server activates. */
   pendingKey(): Promise<NodeKey | null>;
-  /** Puts the next key in use, once the database belongs to it. Harmless when already done. */
-  adoptNextKey(): Promise<void>;
+  /** Puts the next key in use, for this database only. Harmless when already done. */
+  adoptNextKey(databaseId: string): Promise<void>;
+  /** The database that the key belongs to. */
+  database(): Promise<string | null>;
   /** The last batch this machine sealed. */
   position(): Promise<{ nodeId: string; seq: bigint } | null>;
   savePosition(nodeId: string, seq: bigint): Promise<void>;
@@ -101,11 +103,14 @@ export function nodeFolder(root: string): NodeFolder {
       return toKey(pem);
     },
     pendingKey: () => read('next.key'),
-    async adoptNextKey() {
+    async adoptNextKey(databaseId) {
+      // First, so that a power cut between the two leaves an activation that can be finished.
+      await save('database', databaseId);
       await rename(at('next.key'), at('node.key')).catch((error: unknown) => {
         if (!isMissing(error)) throw error;
       });
     },
+    database: async () => (await textOf(at('database')))?.trim() ?? null,
     async position() {
       const saved = await json('position.json', position);
       return saved && { nodeId: saved.nodeId, seq: BigInt(saved.seq) };

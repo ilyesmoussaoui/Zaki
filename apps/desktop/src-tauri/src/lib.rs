@@ -57,6 +57,13 @@ fn home() -> Url {
     address.parse().expect("a constant address")
 }
 
+/// Not `Url::origin`: under a scheme such as `zaki:`, two origins are never equal.
+fn is_at(home: &Url, url: &Url) -> bool {
+    url.scheme() == home.scheme()
+        && url.host_str() == home.host_str()
+        && url.port_or_known_default() == home.port_or_known_default()
+}
+
 /// Opens the application of the chosen server, or asks which one it is.
 fn open_window(app: &AppHandle) -> Result<()> {
     let desk = app.state::<Desk>();
@@ -83,8 +90,7 @@ fn open_window(app: &AppHandle) -> Result<()> {
         .maximized(true)
         // F5 and Ctrl+P belong to the application. A page may not leave its own address.
         .on_navigation(move |url| {
-            let stays = url.origin() == home().origin() && url.scheme() == home().scheme()
-                || matches!(url.scheme(), "about" | "blob" | "data");
+            let stays = is_at(&home(), url) || matches!(url.scheme(), "about" | "blob" | "data");
             if !stays && matches!(url.scheme(), "https" | "mailto" | "tel") {
                 let _ = opener.opener().open_url(url.as_str(), None::<&str>);
             }
@@ -142,4 +148,20 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("Zaki could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_stays_at_its_own_address() {
+        for home in ["zaki://localhost/", "https://zaki.localhost/"] {
+            let home: Url = home.parse().unwrap();
+            assert!(is_at(&home, &home.join("/sales/invoices?page=2").unwrap()));
+            for other in ["https://example.com/", "http://zaki.localhost/", "zaki://other/"] {
+                assert!(!is_at(&home, &other.parse().unwrap()), "{other} from {home}");
+            }
+        }
+    }
 }
