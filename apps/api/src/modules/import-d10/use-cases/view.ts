@@ -151,6 +151,7 @@ export async function view(
       amountDzd: text4(values.get(row.id) ?? ZERO),
       weightKg: textOrNull(row.netWeightKg),
       volumeM3: textOrNull(row.volumeM3),
+      tracksLots: row.product.tracksLots,
       lotNumber: row.lotNumber,
       productionDate: dateOrNull(row.productionDate),
       expiryDate: dateOrNull(row.expiryDate),

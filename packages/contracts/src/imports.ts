@@ -126,6 +126,8 @@ export const importInvoiceLine = z.object({
   /** Of the whole line. */
   weightKg: decimalString.nullable(),
   volumeM3: decimalString.nullable(),
+  /** Goods that follow lots are refused at the reception without a lot and its date. */
+  tracksLots: gated(z.boolean(), lots),
   lotNumber: gated(z.string().nullable(), lots),
   productionDate: gated(fiscalDate.nullable(), lots),
   expiryDate: gated(fiscalDate.nullable(), lots),
