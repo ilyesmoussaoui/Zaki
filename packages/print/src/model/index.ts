@@ -22,6 +22,7 @@ export {
   type PrintLot,
   type PaymentMode,
   type PrintParty,
+  type PrintPartyInput,
   type PrintProof,
   type PrintTransport,
 } from './common.js';
