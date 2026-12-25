@@ -82,6 +82,7 @@ async function recordTax(
       refusal = deductionRefusal(
         ruleset,
         {
+          isImport: e.source === 'IMPORT_CHARGE',
           documentNumber: document?.number ?? null,
           documentDate: document?.date ?? null,
           supplier: {
