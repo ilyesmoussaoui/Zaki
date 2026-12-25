@@ -210,6 +210,8 @@ export function useIssueText() {
           return t('issue.below_minimum_wage', { amount: formatAmount(params.minimum ?? '0') });
         case 'net_to_recover':
           return t('issue.net_to_recover', { amount: formatAmount(params.amount ?? '0') });
+        case 'commissions_unpaid':
+          return t('issue.commissions_unpaid', { amount: formatAmount(params.amount ?? '0') });
         case 'contract_changed':
         case 'contract_ended':
           return t(`issue.${code}`, { date: params.date ? formatDate(params.date) : '' });
