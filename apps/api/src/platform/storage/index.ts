@@ -5,7 +5,26 @@ import { AppError, route, type ApiModule, type TenantContext } from '../kernel/i
 import { detectType } from './detect.js';
 import { diskStore, type ObjectStore } from './disk.js';
 
-export { diskStore, type ObjectStore };
+export { detectType, diskStore, type ObjectStore };
+
+/** `<tenant>/<year-month>/<random>` */
+export const newStorageKey = (tenantId: string, now: Date) =>
+  `${tenantId}/${now.toISOString().slice(0, 7)}/${randomUUID()}`;
+/** The name a customer or an administrator saves the publisher's commitment under. */
+export const commitmentFileName = (appVersion: string) => `engagement-zaki-${appVersion}.pdf`;
+export const sha256Of = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+/** The bytes under a key, once they match the hash of their row. Throws `resource.not_found`. */
+export async function readStored(
+  store: Pick<ObjectStore, 'get'>,
+  key: string,
+  sha256: string,
+): Promise<Buffer> {
+  const bytes = await store.get(key);
+  if (!bytes) throw new AppError('resource.not_found');
+  if (sha256Of(bytes) !== sha256) throw new Error(`Stored file ${key} was changed on disk`);
+  return bytes;
+}
 
 /** Bytes that are safe on disk, but belong to nobody until they are registered. */
 export interface StagedFile {
@@ -47,10 +66,9 @@ export function createFiles(deps: { db: Database; store: ObjectStore; takeSpace:
 
   const files: Files = {
     async stage({ tenantId, now, name, mimeType, bytes }) {
-      const key = `${tenantId}/${now.toISOString().slice(0, 7)}/${randomUUID()}`;
+      const key = newStorageKey(tenantId, now);
       await store.put(key, bytes);
-      const sha256 = createHash('sha256').update(bytes).digest('hex');
-      return { tenantId, key, name, mimeType, sizeBytes: bytes.length, sha256 };
+      return { tenantId, key, name, mimeType, sizeBytes: bytes.length, sha256: sha256Of(bytes) };
     },
     async register(tx, staged, userId) {
       const row = await tx.storedFile.create({
@@ -75,11 +93,8 @@ export function createFiles(deps: { db: Database; store: ObjectStore; takeSpace:
       const row = await tx.storedFile.findFirst({
         where: { tenantId, id: fileId, deletedAt: null },
       });
-      const bytes = row && (await store.get(row.storageKey));
-      if (!row || !bytes) throw new AppError('resource.not_found');
-      if (createHash('sha256').update(bytes).digest('hex') !== row.sha256) {
-        throw new Error(`Stored file ${row.id} was changed on disk`);
-      }
+      if (!row) throw new AppError('resource.not_found');
+      const bytes = await readStored(store, row.storageKey, row.sha256);
       return { name: row.originalName, mimeType: row.mimeType, bytes };
     },
   };
@@ -125,13 +140,21 @@ export function createFiles(deps: { db: Database; store: ObjectStore; takeSpace:
           for await (const { prefix, keys } of store.olderThan(new Date(now.getTime() - DAY_MS))) {
             for (let at = 0; at < keys.length; at += 1000) {
               const group = keys.slice(at, at + 1000);
-              const known = await db.withTenant({ tenantId: prefix }, (tx) =>
-                tx.storedFile.findMany({
+              const kept = await db.withTenant({ tenantId: prefix }, async (tx) => {
+                const files = await tx.storedFile.findMany({
                   where: { tenantId: prefix, storageKey: { in: group } },
                   select: { storageKey: true },
-                }),
-              );
-              const kept = new Set(known.map((row) => row.storageKey));
+                });
+                // The publisher's commitments share the disk, not the table.
+                const commitments = await tx.publisherCommitment.findMany({
+                  where: { tenantId: prefix, documentStorageKey: { in: group } },
+                  select: { documentStorageKey: true },
+                });
+                return new Set([
+                  ...files.map((row) => row.storageKey),
+                  ...commitments.map((row) => row.documentStorageKey),
+                ]);
+              });
               for (const key of group) if (!kept.has(key)) await store.delete(key);
             }
           }

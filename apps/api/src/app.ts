@@ -62,13 +62,14 @@ export type AppParts = Omit<Runtime, 'log'> & {
 const silent: Log = { info: () => undefined, error: () => undefined };
 
 const auditOf = (
-  { db }: Pick<AppParts, 'db'>,
+  { config, db }: Pick<AppParts, 'config' | 'db'>,
   own: OwnNode,
   sealKey: ServerIdentity['privateKey'],
   tenants: () => Promise<readonly string[]>,
 ): AuditIscaModule =>
   createAuditIsca({
     db,
+    store: diskStore(config.storagePath),
     own,
     sealKey,
     serializers: CHAIN_SERIALIZERS,
@@ -229,6 +230,7 @@ export function createApp(parts: AppParts): App {
     config,
     db,
     cache,
+    store,
     entitlements: entitlements.cloud,
     auth: app.auth,
     provisionCompany,

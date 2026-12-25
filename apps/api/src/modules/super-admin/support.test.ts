@@ -190,16 +190,36 @@ describe('the journal', () => {
   });
 
   it('registers a signed integrity commitment once per version', async () => {
-    const issue = () =>
-      admin('POST', `/tenants/${tenant.id}/publisher-commitments`, {
-        appVersion: '1.0.0',
-        issuedOn: '2026-06-15',
-        storageKey: 'commitments/client-1.0.0.pdf',
-        sha256: 'a'.repeat(64),
-      });
+    const path = `/tenants/${tenant.id}/publisher-commitments`;
+    const pdf = Buffer.from('%PDF-1.7 signed');
+    const issue = (issuedOn = '2026-06-15', body = pdf) =>
+      admin('POST', `${path}?appVersion=1.0.0&issuedOn=${issuedOn}`, body);
     expect((await issue()).status).toBe(403);
     admin = await h.signIn('OWNER');
-    expect((await issue()).status).toBe(201);
+    expect((await issue('2026-06-16')).body.code).toBe('request.invalid');
+    expect((await issue('2026-06-15', Buffer.from('not a PDF'))).body.code).toBe('request.invalid');
+    const { status, body } = await issue();
+    expect(status).toBe(201);
     expect((await issue()).body.code).toBe('resource.already_exists');
+
+    const list = await agent('GET', path);
+    expect(list.body).toEqual({
+      currentVersion: '1.0.0',
+      items: [
+        {
+          id: body.id,
+          appVersion: '1.0.0',
+          issuedOn: '2026-06-15',
+          issuedBy: 'OWNER',
+          sha256: createHash('sha256').update(pdf).digest('hex'),
+        },
+      ],
+    });
+    const other = (await admin('POST', '/tenants', customer('neighbour'))).body.tenant;
+    expect((await admin('GET', `/tenants/${other.id}/publisher-commitments`)).body.items).toEqual(
+      [],
+    );
+    const elsewhere = `/tenants/${other.id}/publisher-commitments/${body.id}/document`;
+    expect((await admin('GET', elsewhere)).status).toBe(404);
   });
 });

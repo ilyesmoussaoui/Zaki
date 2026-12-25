@@ -1,6 +1,7 @@
 import { api } from '@zaki/contracts';
 import { route, type ApiModule } from '../../platform/kernel/index.js';
 import { chainCalls } from './chain.js';
+import { listCommitments, readCommitment } from './commitments.js';
 import type { AuditIsca, Evidence } from './contract.js';
 import { chainEvents, eventRecorder, takeOver } from './events.js';
 import { evidence } from './evidence.js';
@@ -50,6 +51,10 @@ export function createAuditIsca(given: Deps): AuditIscaModule {
         ),
         route(api.integrity.lookup, ({ query }, ctx) =>
           integrity.lookUp(deps, ctx, query.recordHash),
+        ),
+        route(api.integrity.commitments, (_, ctx) => listCommitments(deps, ctx)),
+        route(api.integrity.commitmentDocument, ({ params }, ctx) =>
+          readCommitment(deps, ctx, params.id),
         ),
       ],
       events: [
