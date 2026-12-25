@@ -1,6 +1,7 @@
 import { api, type ApiClient, type BodyOf } from '@zaki/contracts';
 import { add, compare, isZero, multiply, quotient, round } from '../decimal.js';
 import { NO_LOT, type LotFields } from '../lots/columns.js';
+import { inputOf, type PackagingInput } from '../packaging/index.js';
 import { AutosaveStore, type Saved } from '../shared/autosave.js';
 import type { Purchase, PurchaseType } from './documents.js';
 
@@ -75,14 +76,6 @@ export const printedTva = (document: Purchase) =>
     )
     .map(({ tvaCode, tvaAmount }) => ({ tvaCode, tvaAmount }));
 
-export type PackagingInput = NonNullable<Body['packagingDeposits']>;
-export const packagingOf = ({ packagingDeposits = [] }: Purchase): PackagingInput =>
-  packagingDeposits.map(({ returnableId, quantity, unitDeposit }) => ({
-    returnableId,
-    quantity,
-    unitDeposit,
-  }));
-
 const headerFrom = (document: Purchase): PurchaseHeader => {
   const supplierTva = printedTva(document);
   return {
@@ -97,7 +90,9 @@ const headerFrom = (document: Purchase): PurchaseHeader => {
     correctsId: document.correctsId,
     returnsGoods: document.returnsGoods,
     ...(supplierTva.length > 0 ? { supplierTva } : {}),
-    ...(document.packagingDepositsTyped ? { packagingDeposits: packagingOf(document) } : {}),
+    ...(document.packagingDepositsTyped
+      ? { packagingDeposits: inputOf(document.packagingDeposits) }
+      : {}),
   };
 };
 const figuresOf = (lines: readonly PurchaseDraftLine[], document: Purchase) =>

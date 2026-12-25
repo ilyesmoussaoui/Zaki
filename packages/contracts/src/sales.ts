@@ -120,7 +120,7 @@ const headerInput = z.object({
   notes: z.string().trim().max(4000).nullable().optional(),
   /**
    * Left out: the packaging counted on the earlier documents when they are taken over whole, else
-   * what the packagings of the lines call for.
+   * what the packagings of the lines call for. `packagingDepositsTyped` tells which it was.
    */
   packagingDeposits: gated(documentDepositInput.optional(), withDeposits),
   internalNotes: z.string().trim().max(4000).nullable().optional(),
@@ -291,6 +291,8 @@ export const salesDocument = salesDocumentSummary.extend({
   totals: documentTotals,
   /** Returnable packaging. Outside HT and TVA, inside `netPayable`. */
   packagingDeposits: gated(z.array(documentDeposit), withDeposits),
+  /** Counted by hand. Send the rows back at each save, or they are worked out again. */
+  packagingDepositsTyped: gated(z.boolean(), withDeposits),
   packagingDepositTotal: gated(decimalString, withDeposits),
   amountInWords: z.object({ fr: z.string(), ar: z.string() }).nullable(),
   chain: z.array(chainStep),
