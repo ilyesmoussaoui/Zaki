@@ -30,7 +30,10 @@ export type Phone = Awaited<ReturnType<typeof phone>>;
 
 export const visitOf = async (p: Phone, code: string): Promise<string> => {
   const client = p.day.clients.find((c) => c.code === code);
-  const visit = await p.db.visits.where('clientId').equals(client?.id ?? '').first();
+  const visit = await p.db.visits
+    .where('clientId')
+    .equals(client?.id ?? '')
+    .first();
   if (!visit) throw new Error(`No visit for ${code}`);
   return visit.id;
 };

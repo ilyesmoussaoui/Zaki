@@ -38,6 +38,9 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5175, proxy: { '/api': 'http://localhost:3000', '/sync': 'http://localhost:3000' } },
+  server: {
+    port: 5175,
+    proxy: { '/api': 'http://localhost:3000', '/sync': 'http://localhost:3000' },
+  },
   test: { environment: 'jsdom', testTimeout: 15_000, setupFiles: ['test/setup.ts'] },
 });

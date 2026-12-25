@@ -36,7 +36,11 @@ export interface DeviceState {
   readonly key: 'device';
   readonly nodeSeq: string;
   readonly acknowledged: string;
-  readonly head: { readonly chainId: string; readonly sequenceNo: string; readonly recordHash: string };
+  readonly head: {
+    readonly chainId: string;
+    readonly sequenceNo: string;
+    readonly recordHash: string;
+  };
   /** Time never goes back, whatever the phone's clock does. */
   readonly lastInstant: string;
   readonly series: Readonly<Record<string, SeriesState>>;
@@ -64,12 +68,7 @@ export interface StockRow {
 }
 
 export type VisitOutcome =
-  | 'PENDING'
-  | 'SALE'
-  | 'COLLECTION_ONLY'
-  | 'NO_SALE'
-  | 'CLOSED_SHOP'
-  | 'SKIPPED';
+  'PENDING' | 'SALE' | 'COLLECTION_ONLY' | 'NO_SALE' | 'CLOSED_SHOP' | 'SKIPPED';
 
 export interface GeoPoint {
   readonly latitude: string;
@@ -118,14 +117,7 @@ export interface CashRow {
 }
 
 export type JournalKind =
-  | 'BL'
-  | 'FACTURE'
-  | 'RECEIPT'
-  | 'RETURN'
-  | 'EXPENSE'
-  | 'LOADING'
-  | 'DAY_CLOSING'
-  | 'TOUR_CLOSING';
+  'BL' | 'FACTURE' | 'RECEIPT' | 'RETURN' | 'EXPENSE' | 'LOADING' | 'DAY_CLOSING' | 'TOUR_CLOSING';
 
 export interface SalesFigures {
   readonly ht: string;

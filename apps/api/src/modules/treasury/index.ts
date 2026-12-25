@@ -1,1 +1,54 @@
-export {};
+import { D } from '@zaki/fiscal-engine';
+import type { ApiModule } from '../../platform/kernel/index.js';
+import type { ChainSerializer } from '../audit-isca/index.js';
+import type { Treasury } from './contract.js';
+import type { TreasuryDeps } from './ports.js';
+import { portfolioAccount } from './repository/accounts.js';
+import { closingPayloads } from './repository/closings.js';
+import { transactionPayloads } from './repository/transactions.js';
+import { treasuryRoutes } from './routes.js';
+import { collect, quoteStamp } from './use-cases/collect.js';
+import { importClosing, importTransaction } from './use-cases/import-van.js';
+import { transferMoney } from './use-cases/transfer.js';
+
+export type * from './contract.js';
+export type { PurchaseReader, TreasuryDeps } from './ports.js';
+
+export interface TreasuryModule {
+  readonly module: ApiModule;
+  readonly calls: Treasury;
+  /** Registered with the verifier of the hash chain. */
+  readonly serializers: readonly ChainSerializer[];
+}
+
+export function createTreasury(deps: TreasuryDeps): TreasuryModule {
+  return {
+    module: { name: 'treasury', routes: treasuryRoutes(deps) },
+    calls: {
+      collect: (tx, v, request) => collect(deps, tx, v, request),
+      quoteStamp: (tx, ctx, parts) => quoteStamp(deps, tx, ctx, parts),
+      ensureCheckPortfolio: async (tx, v) => {
+        const { id, code } = await portfolioAccount(tx, v);
+        return { id, code };
+      },
+      moveCash: async (tx, v, transfer) => {
+        const amount = D(transfer.amount);
+        const { transferId } = await transferMoney(deps, tx, v, { ...transfer, amount });
+        return { transferId };
+      },
+      importTransaction: (tx, device, record, stamp, details) =>
+        importTransaction(deps, tx, device, record, stamp, details),
+      importClosing: (tx, device, record, stamp) => importClosing(tx, device, record, stamp),
+    },
+    serializers: [
+      {
+        type: 'TREASURY_TRANSACTION',
+        payloads: (tx, ids) =>
+          transactionPayloads(tx, ids, (company, paymentIds) =>
+            deps.partners.ledger.paymentEntries(tx, company, { paymentIds }),
+          ),
+      },
+      { type: 'DAILY_CLOSING', payloads: closingPayloads },
+    ],
+  };
+}

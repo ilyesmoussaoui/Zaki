@@ -17,12 +17,7 @@ import {
   type StockOperationRecord,
 } from '@zaki/fiscal-engine';
 import { allocate, quote, sellable, type Allocation, type QuoteLine } from './quote.js';
-import {
-  partyOf,
-  type CartLine,
-  type ClientStateRow,
-  type VisitRow,
-} from './records.js';
+import { partyOf, type CartLine, type ClientStateRow, type VisitRow } from './records.js';
 import { Refusal } from './refusal.js';
 import { receiptSnapshot, salesSnapshot } from './snapshots.js';
 import { act, stampOf, type Engine, type Writer } from './writer.js';
@@ -52,7 +47,11 @@ const isMoney = (value: string): boolean =>
  * How a payment divides between debt, duty and change. A client who pays `due` in full owes
  * exactly its duty on top. One who pays less gets the largest credit that leaves room for it.
  */
-export function splitPayment(w: Pick<Writer, 'ruleset'>, payment: Payment, due: Amount): PaymentSplit {
+export function splitPayment(
+  w: Pick<Writer, 'ruleset'>,
+  payment: Payment,
+  due: Amount,
+): PaymentSplit {
   const value = payment.method === 'CASH' ? payment.handedOver : payment.amount;
   if (!isMoney(value) || D(value).lte(0)) throw new Refusal('AMOUNT_INVALID');
   if (payment.method === 'CHECK') {
@@ -65,7 +64,10 @@ export function splitPayment(w: Pick<Writer, 'ruleset'>, payment: Payment, due: 
   return splitCash(w.ruleset, value);
 }
 
-export async function clientOf(w: Writer, clientId: string): Promise<{
+export async function clientOf(
+  w: Writer,
+  clientId: string,
+): Promise<{
   readonly client: TourClient;
   readonly account: ClientStateRow;
 }> {
@@ -117,7 +119,7 @@ export async function receive(
       refundOfId: null,
       amount: split.credited,
       stampBase: split.stamp.base,
-      stampTranches: split.stamp.tranches.toNumber(),
+      stampTranches: Number(split.stamp.tranches.toFixed(0)),
       stampRate: split.stamp.rate,
       stampDutyBeforeCap: split.stamp.beforeCap,
       stampDuty: split.stamp.duty,
@@ -141,9 +143,7 @@ export async function receive(
     ...account,
     remaining,
     owed: toAmount(D(account.owed).minus(split.credited)),
-    pendingInstruments: toAmount(
-      D(account.pendingInstruments).plus(check ? split.credited : ZERO),
-    ),
+    pendingInstruments: toAmount(D(account.pendingInstruments).plus(check ? split.credited : ZERO)),
   };
   await w.db.clientStates.put(after);
   w.journal({
@@ -230,7 +230,12 @@ async function alreadySold(engine: Engine, id: string): Promise<SaleResult | nul
     .equals(row.nodeSeq)
     .and((r) => r.kind === 'RECEIPT')
     .first();
-  return { documentId: id, number: row.number ?? '', receiptId: receipt?.id ?? null, change: '0.0000' };
+  return {
+    documentId: id,
+    number: row.number ?? '',
+    receiptId: receipt?.id ?? null,
+    change: '0.0000',
+  };
 }
 
 /** A sale: document, goods out of the van, money in the drawer. All of it, or none. */

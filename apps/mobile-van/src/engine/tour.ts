@@ -51,8 +51,10 @@ export const startTour = (
     const { cashbox } = tour;
     if (D(input.openingCash).isNeg()) throw new Refusal('AMOUNT_INVALID');
     const lastClosedOn =
-      [w.state.cash.lastClosedOn, cashbox.lastClosedOn].filter((d) => d !== null).sort().at(-1) ??
-      null;
+      [w.state.cash.lastClosedOn, cashbox.lastClosedOn]
+        .filter((d) => d !== null)
+        .sort()
+        .at(-1) ?? null;
     const own = w.state.cash;
     // This device closed the cashbox last when it knows a higher number than the office.
     const ahead = BigInt(own.zNumber) > BigInt(cashbox.lastZNumber);
@@ -81,7 +83,8 @@ export const startTour = (
       const total = (planned.get(key)?.total ?? ZERO).plus(line.quantity);
       planned.set(key, { ...line, total });
     }
-    const confirmed: { productId: string; lotId: string | null; sent: string; found: string }[] = [];
+    const confirmed: { productId: string; lotId: string | null; sent: string; found: string }[] =
+      [];
     for (const [key, line] of planned) {
       const found = D(checked.get(key) ?? line.total);
       if (found.isNeg() || found.gt(line.total)) throw new Refusal('AMOUNT_INVALID');
@@ -463,9 +466,7 @@ export const closeTour = (
               proof,
             }),
     });
-    const checks = (await unclosed(w)).filter(
-      (c) => c.method === 'CHECK',
-    );
+    const checks = (await unclosed(w)).filter((c) => c.method === 'CHECK');
     const { closing, difference } = await closeDay(w, input);
 
     const visits = await w.db.visits.where('tourId').equals(w.tour.id).sortBy('position');
