@@ -10,8 +10,10 @@ import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/test
 import { catalog } from './catalog.js';
 import { clients } from './clients.js';
 import { customFields } from './custom-fields.js';
+import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
 import { sales } from './sales.js';
+import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
 import type { MockState } from './state.js';
@@ -74,7 +76,9 @@ const AREAS: readonly MockArea[] = [
   customFields,
   printTemplates,
   sales,
+  stock,
   treasury,
+  fiscal,
 ];
 
 export function createState(): MockState {

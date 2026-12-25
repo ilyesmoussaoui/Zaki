@@ -72,12 +72,13 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'invoices' },
     { key: 'suppliers' },
   ]),
-  section('stock', { module: 'wholesale_core' }, 2, [
+  section('stock', { module: 'wholesale_core' }, null, [
     { key: 'products' },
     { key: 'price-lists' },
     { key: 'levels' },
     { key: 'counts' },
     { key: 'transfers', paper: 'transfert', module: 'multi_warehouse' },
+    { key: 'warehouses', module: 'multi_warehouse' },
     { key: 'lots', module: 'batch_fefo', phase: 4 },
     { key: 'deposits', module: 'packaging_deposits', phase: 4 },
   ]),
