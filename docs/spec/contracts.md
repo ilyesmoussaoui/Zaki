@@ -94,6 +94,8 @@ Each place that can validate a document is a row in `sync_nodes`, with its own E
 
 Each dossier has one **home node**. In `HYBRID_LOCAL` that is the local server, and the cloud holds a read-only replica of its fiscal data.
 
+A local server that is restored, moved or replaced is always registered as a **new** node, with its own chain and series until the end of the year. How a server is activated, copied, backed up and replaced is in [on-premise.md](on-premise.md).
+
 ### Series
 - Key: `(tenant_id, dossier_id, document_type, fiscal_year, series_code)`, with one `owner_node_id`.
 - Main series `series_code = 'MAIN'` prints as `FAC-2027-000001`. Any other series prints its code: `BL-V03-2027-000001`.
@@ -212,11 +214,12 @@ Data is kept and hidden. Before the switch, the owning module runs a preflight a
 
 ## 10. API modules
 
-The 15 modules from the brief, plus three additions:
+The 15 modules from the brief, plus four additions:
 
 - **`purchasing`** (suppliers, purchase orders, goods receipts, supplier invoices). The brief needs these for PMP, deductible TVA and the cash supplier threshold, but lists no module that owns them.
 - **`partners`** (clients and suppliers as legal persons, and the ledger of what each owes). One firm can be both client and supplier, and bounced checks, allocations and balances work the same in both directions. Without it, sales and purchasing would each write the same ledger.
 - **`company`** (the settings a customer changes itself: contacts, delivery-note authorisation, employer numbers, logo).
+- **`node-sync`** (registration of customers' servers, their activation, and their copy in the cloud). The kernel's `sync` folder holds only what vans and servers share.
 
 A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables.
 
@@ -224,7 +227,7 @@ One exception, agreed in Phase 1: `super-admin` writes the vendor's configuratio
 
 | Layer | Modules |
 |---|---|
-| 6 | `super-admin`, `reports-exports`, `scf-accounting` |
+| 6 | `super-admin`, `node-sync`, `reports-exports`, `scf-accounting` |
 | 5 | `cash-van`, `import-d10`, `payroll-hr` |
 | 4 | `treasury` |
 | 3 | `sales-wholesale` (owns client terms, sales documents, commissions), `purchasing` (owns supplier terms, purchase documents) |
@@ -243,7 +246,7 @@ Fiscal arithmetic lives in `packages/fiscal-engine`, pure and dependency-free, b
 
 ## 11. API and event conventions
 
-- `/api/v1` client ERP, `/platform/v1` control plane, `/sync/v1` devices and local nodes. Separate auth audiences; a tenant token is never accepted on `/platform`.
+- `/api/v1` client ERP, `/platform/v1` control plane, `/sync/v1` devices and local nodes. A customer's server signs each call to `/sync/v1` with its own node key. Separate auth audiences; a tenant token is never accepted on `/platform`.
 - Errors: RFC 9457 `application/problem+json` with a stable `code` and translation parameters. The server never sends translated prose.
 - A route behind a disabled module or flag answers `404`, as if it did not exist. Gated response fields are omitted; gated request fields are rejected as unknown.
 - Every tenant response carries `X-Entitlements-Version`, an opaque revision. A client that sees a different value refetches its snapshot.

@@ -44,7 +44,7 @@ Special cases:
 - **The server is newer than the cloud** (`node.cloud_outdated`). Its batches wait. Update the cloud first; an older server always works with a newer cloud.
 - **The old machine comes back.** The cloud answers `device.revoked`. The machine marks itself as retired and validates nothing more.
 
-A new table joins by itself. Its primary key must start with `tenant_id`. A table that must stay out is listed in `zaki_replication_rule`. A job that writes for customers must leave out the ones with a row in `replication_tenants` whose mode is `REPLICA`.
+A new table joins by itself. Its primary key must start with `tenant_id`. A table that must stay out is named in the function `zaki_replication_rule`. A job that writes for customers must leave out the ones with a row in `replication_tenants` whose mode is `REPLICA`.
 
 ## 4. Backup and restore
 
