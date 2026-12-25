@@ -2,38 +2,45 @@ import { api } from '@zaki/contracts';
 import { MockProblem, route } from '@zaki/ui/testing';
 import { found, matches, page, uuid, type MockArea } from './kit.js';
 
+const person = (
+  code: string,
+  fullName: string,
+  extra: Partial<api.SalesRep> = {},
+): api.SalesRep => ({
+  id: uuid(),
+  code,
+  fullName,
+  isDriver: false,
+  user: null,
+  employeeId: null,
+  phone: null,
+  idCardNumber: null,
+  archived: false,
+  version: 1,
+  ...extra,
+});
+
+/** The same people on every screen. */
+export const SAMIR = person('V01', 'Samir Haddad', { phone: '0550 00 00 01' });
+export const LOTFI = person('V02', 'Lotfi Meziane', { phone: '0550 00 00 02' });
+export const RYM = person('V03', 'Rym Cherif', { phone: '0550 00 00 04' });
+export const HOCINE = person('C01', 'Hocine Daoud', {
+  isDriver: true,
+  phone: '0550 00 00 03',
+  idCardNumber: '100000000000000001',
+});
+
 export const salesReps: MockArea = (state) => {
   const account = (username: string) => {
     const user = state.users.find((item) => item.username === username);
     return user ? { id: user.id, fullName: user.fullName } : null;
   };
-  const person = (
-    code: string,
-    fullName: string,
-    extra: Partial<api.SalesRep> = {},
-  ): api.SalesRep => ({
-    id: uuid(),
-    code,
-    fullName,
-    isDriver: false,
-    user: null,
-    employeeId: null,
-    phone: null,
-    idCardNumber: null,
-    archived: false,
-    version: 1,
-    ...extra,
-  });
-  const people = [
-    person('V01', 'Samir Haddad', { user: account('samir'), phone: '0550 00 00 01' }),
-    person('V02', 'Lila Mansouri', { phone: '0550 00 00 02' }),
-    person('C01', 'Hocine Daoud', {
-      isDriver: true,
-      user: account('hocine'),
-      phone: '0550 00 00 03',
-      idCardNumber: '100000000000000001',
-    }),
-    person('V03', 'Reda Belkacem', { archived: true }),
+  const people: api.SalesRep[] = [
+    { ...SAMIR, user: account('samir') },
+    { ...LOTFI },
+    { ...RYM },
+    { ...HOCINE, user: account('hocine') },
+    person('V04', 'Reda Belkacem', { archived: true }),
   ];
   const userOf = (id: string | null | undefined) => {
     if (!id) return null;

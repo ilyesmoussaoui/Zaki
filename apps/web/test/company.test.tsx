@@ -60,7 +60,7 @@ describe('sales reps and drivers', () => {
   it('leaves no trace of payroll for a company without it', async () => {
     const user = typist();
     open('/sales/reps');
-    await user.click(await screen.findByRole('button', { name: 'Modifier, Lila Mansouri' }));
+    await user.click(await screen.findByRole('button', { name: 'Modifier, Lotfi Meziane' }));
     expect(await screen.findByLabelText('Compte Zaki (facultatif)')).toBeTruthy();
     expect(screen.queryByText(/Fiche de paie/)).toBeNull();
   });
@@ -68,7 +68,7 @@ describe('sales reps and drivers', () => {
   it('asks for an account before someone may drive', async () => {
     const user = typist();
     open('/sales/reps');
-    await screen.findByText('Lila Mansouri');
+    await screen.findByText('Lotfi Meziane');
     await user.keyboard('{F3}');
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Nom et prénom'), 'Nabil Ferhat');
@@ -85,13 +85,13 @@ describe('sales reps and drivers', () => {
   it('takes someone archived off the list and finds them again', async () => {
     const user = typist();
     open('/sales/reps');
-    await user.click(await screen.findByRole('button', { name: 'Modifier, Lila Mansouri' }));
+    await user.click(await screen.findByRole('button', { name: 'Modifier, Lotfi Meziane' }));
     await user.click(await screen.findByRole('button', { name: 'Archiver' }));
     await waitFor(() => {
-      expect(screen.queryByText('Lila Mansouri')).toBeNull();
+      expect(screen.queryByText('Lotfi Meziane')).toBeNull();
     });
     await user.click(screen.getByRole('radio', { name: 'Avec les archivés' }));
-    expect(await screen.findByText('Lila Mansouri')).toBeTruthy();
+    expect(await screen.findByText('Lotfi Meziane')).toBeTruthy();
   });
 
   it('gives a client to a seller', async () => {

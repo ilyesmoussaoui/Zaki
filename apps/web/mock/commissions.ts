@@ -1,4 +1,4 @@
-import { api, type ResponseOf } from '@zaki/contracts';
+import { api } from '@zaki/contracts';
 import { MockProblem, route } from '@zaki/ui/testing';
 import {
   add,
@@ -12,29 +12,15 @@ import {
   sum,
 } from '../src/decimal.js';
 import { monthBefore } from '../src/shared/period.js';
-import { found, page, uuid, type MockArea } from './kit.js';
+import { found, uuid, type MockArea } from './kit.js';
 import { DOCUMENTS } from './sales.js';
+import { HOCINE, LOTFI, RYM, SAMIR } from './sales-reps.js';
 import { CLIENTS, FAMILIES, TODAY } from './world.js';
 
 type Plan = api.CommissionPlan;
 type Detail = api.CommissionDetail;
 type Tier = Plan['ladders'][number]['tiers'][number];
 
-const rep = (code: string, fullName: string, isDriver = false): api.SalesRep => ({
-  id: uuid(),
-  code,
-  fullName,
-  isDriver,
-  user: null,
-  phone: null,
-  idCardNumber: null,
-  archived: false,
-  version: 1,
-});
-const SAMIR = rep('V01', 'Samir Haddad');
-const LOTFI = rep('V02', 'Lotfi Meziane');
-const RYM = rep('V03', 'Rym Cherif');
-const HOCINE = rep('C01', 'Hocine Daoud', true);
 const REPS = [SAMIR, LOTFI, RYM, HOCINE];
 const refOf = ({ id, code, fullName }: api.SalesRep) => ({ id, code, fullName });
 
@@ -195,19 +181,6 @@ const DETAILS = MONEY.map((m) => sample(...m));
 const of = (month: string) => DETAILS.filter((d) => d.month === month);
 const rowOf = (d: Detail) => api.commissionRow.parse(d);
 
-const CATEGORIES: ResponseOf<typeof api.expenseCategories.list>['items'] = [
-  ['641', 'Commissions sur ventes', 'عمولات البيع'],
-  ['625', 'Déplacements et missions', 'تنقلات ومهمات'],
-].map(([code = '', nameFr = '', nameAr = '']) => ({
-  id: uuid(),
-  code,
-  nameFr,
-  nameAr,
-  parentId: null,
-  glAccountCode: null,
-  archived: false,
-}));
-
 const familyRef = (id: string | null) => {
   if (id === null) return null;
   const { nameFr, nameAr } = found(FAMILIES.find((f) => f.id === id));
@@ -215,8 +188,6 @@ const familyRef = (id: string | null) => {
 };
 
 export const commissions: MockArea = (state) => [
-  route(api.salesReps.list, () => page(REPS)),
-  route(api.expenseCategories.list, () => ({ items: CATEGORIES })),
   route(api.commissionPlans.list, ({ query }) => ({
     items: PLANS.filter((p) => query.archived === 'true' || !p.archived),
   })),
