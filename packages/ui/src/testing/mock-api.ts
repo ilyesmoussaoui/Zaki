@@ -1,5 +1,8 @@
 import {
   ERRORS,
+  HEADERS,
+  restrict,
+  type EntitlementSnapshot,
   type BodyOf,
   type Endpoint,
   type ErrorCode,
@@ -24,6 +27,8 @@ interface MockRequest<E extends Endpoint> {
   body: z.output<E['body']>;
   /** Exactly what was sent, before defaults. */
   rawBody: BodyOf<E>;
+  /** The supervisor's token, when the call carries one. */
+  approval: string | null;
 }
 export interface MockRoute {
   endpoint: Endpoint;
@@ -58,7 +63,16 @@ const problemResponse = (code: ErrorCode, extra: MockProblem['extra'] = {}) =>
  */
 export function createMockFetch(
   routes: readonly MockRoute[],
-  { headers, delayMs = 0 }: { headers?: () => HeadersInit; delayMs?: number } = {},
+  {
+    headers,
+    delayMs = 0,
+    rights,
+  }: {
+    headers?: () => HeadersInit;
+    delayMs?: number;
+    /** Refuses and removes the fields of what the company did not buy, as the API does. */
+    rights?: () => EntitlementSnapshot;
+  } = {},
 ): typeof fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, 'http://mock.local');
@@ -69,12 +83,17 @@ export function createMockFetch(
       if (!match) continue;
       const rawBody: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       const query = Object.fromEntries(url.searchParams);
+      const snapshot = rights?.();
+      const bodySchema = snapshot ? restrict(endpoint.body, snapshot, 'input') : endpoint.body;
+      const answerSchema = snapshot
+        ? restrict(endpoint.response, snapshot, 'output')
+        : endpoint.response;
       const parsed = {
         params: endpoint.params.safeParse(match.groups ? { ...match.groups } : undefined),
         query: endpoint.query.safeParse(
           url.searchParams.size || !endpoint.query.safeParse(undefined).success ? query : undefined,
         ),
-        body: endpoint.body.safeParse(rawBody),
+        body: bodySchema.safeParse(rawBody),
       };
       if (!parsed.params.success) return problemResponse('resource.not_found');
       for (const part of [parsed.query, parsed.body]) {
@@ -93,8 +112,9 @@ export function createMockFetch(
           query: parsed.query.data,
           body: parsed.body.data,
           rawBody,
+          approval: new Headers(init?.headers).get(HEADERS.approval),
         } as MockRequest<Endpoint>);
-        return json(endpoint.status, endpoint.response.parse(answer), headers?.());
+        return json(endpoint.status, answerSchema.parse(answer), headers?.());
       } catch (error) {
         if (error instanceof MockProblem) return problemResponse(error.code, error.extra);
         console.error(`Mock ${endpoint.id} broke the contract`, error);

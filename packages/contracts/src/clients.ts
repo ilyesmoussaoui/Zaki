@@ -109,8 +109,16 @@ export const client = clientSummary.extend({
   maxOverdueDays: z.int().nullable(),
   blockedReason: z.string().nullable(),
   contacts: z.array(contact),
-  /** Identity fields that are missing or look wrong. They never prevent saving. */
-  warnings: z.array(z.object({ field: z.string(), code: z.enum(['missing', 'unusual_format']) })),
+  /**
+   * Identity fields that are missing or look wrong. They never prevent saving, but a missing one
+   * stops a BL or a Facture, and two clients with one NIF stop the État 104.
+   */
+  warnings: z.array(
+    z.object({
+      field: z.string(),
+      code: z.enum(['missing', 'unusual_format', 'used_by_other_client']),
+    }),
+  ),
   /** Identity and terms change together, under this one version. */
   version,
 });
@@ -232,7 +240,7 @@ export const statement = z.object({
 });
 
 /** A debt that is not fully settled: what a payment can be matched to. */
-export const openItem = z.object({
+export const clientOpenItem = z.object({
   /** Give this id to the payment screen. */
   entryId: uuid,
   kind: ledgerKind,
@@ -386,7 +394,7 @@ export const clients = {
     path: '/api/v1/clients/:id/open-items',
     access: receivable,
     params: idParams,
-    response: z.object({ items: z.array(openItem) }),
+    response: z.object({ items: z.array(clientOpenItem) }),
   }),
   verifications: endpoint({
     id: 'clients.verifications',

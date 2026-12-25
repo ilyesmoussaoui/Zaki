@@ -44,12 +44,6 @@ export const salesPermissions = {
     ar: 'إعداد إشعار دائن أو إلغاء فاتورة',
     sensitive: true,
   },
-  'sales.margin.read': {
-    module: 'wholesale_core',
-    fr: 'Voir le coût et la marge des ventes',
-    ar: 'عرض التكلفة وهامش الربح في المبيعات',
-    sensitive: true,
-  },
   'sales.price.override': {
     module: 'wholesale_core',
     fr: 'Vendre à un autre prix que le tarif',
@@ -84,7 +78,6 @@ export const salesRoles: RoleGrants<typeof salesPermissions> = {
     'sales.document.draft',
     'sales.document.validate',
     'sales.credit_note.create',
-    'sales.margin.read',
     'sales.price.override',
     'sales.margin.override',
     'sales.credit_limit.override',
@@ -105,6 +98,5 @@ export const salesRoles: RoleGrants<typeof salesPermissions> = {
     'sales.client.verify',
     'sales.receivable.read',
     'sales.document.read',
-    'sales.margin.read',
   ],
 };
