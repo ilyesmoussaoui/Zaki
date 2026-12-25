@@ -1,5 +1,5 @@
-import type { api, BodyOf, ResponseOf } from '@zaki/contracts';
-import { PAPERS_OF_KIND, renderDocument } from '@zaki/print';
+import { PAPERS_OF_KIND, type api, type BodyOf, type ResponseOf } from '@zaki/contracts';
+import { renderDocument } from '@zaki/print';
 import {
   checkTemplate,
   previewSample,

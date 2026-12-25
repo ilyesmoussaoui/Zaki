@@ -78,7 +78,6 @@ export const customField = z.object({
   /** Fills a new form. */
   defaultValue: customFieldValue,
   isRequired: z.boolean(),
-  showInList: z.boolean(),
   showOnPrint: z.boolean(),
   isArchived: z.boolean(),
   version,
@@ -95,7 +94,6 @@ const settings = z.object({
   rules: customFieldRules.optional(),
   defaultValue: customFieldValue.optional(),
   isRequired: z.boolean().optional(),
-  showInList: z.boolean().optional(),
   showOnPrint: z.boolean().optional(),
 });
 

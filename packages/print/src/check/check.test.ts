@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TEMPLATE_KINDS } from '../kinds.js';
 import { renderDocument } from '../render-document.js';
 import { sampleFacture, sampleFullFacture } from '../samples/index.js';
-import { PAPERS_OF_KIND } from '../templates/index.js';
+import { PAPERS_OF_KIND } from '../kinds.js';
 import { checkTemplate, starterTemplate, templateFields } from './index.js';
 
 const starter = starterTemplate('FACTURE', 'A4');

@@ -122,7 +122,6 @@ const toField = (row: Row): CustomField => ({
   rules: rules.parse(row.validation ?? { min: null, max: null, maxLength: null }),
   defaultValue: defaultValue.parse(row.defaultValue ?? null),
   isRequired: row.isRequired,
-  showInList: row.showInList,
   showOnPrint: row.showOnPrint,
   isArchived: row.archivedAt !== null,
   version: row.version,
@@ -168,7 +167,6 @@ const columns = (field: Settings) => ({
   validation: field.rules,
   defaultValue: field.defaultValue ?? Prisma.DbNull,
   isRequired: field.isRequired,
-  showInList: field.showInList,
   showOnPrint: field.showOnPrint,
 });
 
