@@ -73,6 +73,7 @@ export const purchaseDocumentPrint = z.object({
         description: z.string().min(1),
         descriptionAr: text,
         packagingLabel: text,
+        packagingLabelAr: text,
         quantity: positiveDecimalString,
         /** `null` on a receipt printed without prices. */
         unitPriceHt: positiveDecimalString.nullable().default(null),
@@ -121,10 +122,12 @@ export const stockSlipPrint = z.object({
         description: z.string().min(1),
         descriptionAr: text,
         packagingLabel: text,
+        packagingLabelAr: text,
         packagingQuantity: positiveDecimalString,
         /** In base units, with their name. */
         baseQuantity: positiveDecimalString,
         baseUnit: z.string(),
+        baseUnitAr: text,
         lots: z.array(printLot).default([]),
       }),
     )

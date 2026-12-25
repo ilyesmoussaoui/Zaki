@@ -9,7 +9,7 @@ import {
   type RowTone,
 } from '@zaki/ui';
 import { formatDate, parseDecimalInput } from '@zaki/i18n';
-import { compare, isPositive, isZero } from '../decimal.js';
+import { compare, isPositive, isZero, typing } from '../decimal.js';
 import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import type { SalesLine } from './documents.js';
@@ -31,15 +31,6 @@ export interface LineActions {
   priceEditable: boolean;
   unitEditable: boolean;
 }
-
-/** The figures as a person would type them: a comma, no trailing zeros. */
-const typing = (value: string | undefined): string =>
-  value === undefined
-    ? ''
-    : value
-        .replace(/(\.\d*?)0+$/, '$1')
-        .replace(/\.$/, '')
-        .replace('.', ',');
 
 export function toneOf(row: LineRow): RowTone | undefined {
   const warnings = row.figures?.warnings ?? [];
@@ -96,19 +87,19 @@ export function useLineColumns({
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.6,
+      share: 0.65,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
       key: 'reference',
       header: t('column.reference'),
-      share: 1.3,
+      share: 1.25,
       cell: (row) => <Figure className="text-ink2">{row.sku ?? '–'}</Figure>,
     },
     {
       key: 'name',
       header: t('column.name'),
-      share: 3.3,
+      share: 3.35,
       cell: (row) => (
         <span className="flex gap-2.5">
           <span className="truncate">{name(row.name, row.nameAr)}</span>
@@ -121,7 +112,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 1.75,
+            share: 2.0,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -143,7 +134,7 @@ export function useLineColumns({
           {
             key: 'warehouse',
             header: t('column.warehouse'),
-            share: 0.95,
+            share: 0.8,
             cell: (row: LineRow) => (
               <bdi>{warehouses.get(row.warehouseId ?? row.figures?.warehouseId ?? '')}</bdi>
             ),
@@ -162,7 +153,7 @@ export function useLineColumns({
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.45,
+      share: 1.35,
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">
@@ -208,7 +199,7 @@ export function useLineColumns({
     {
       key: 'pieces',
       header: t('line.pieces'),
-      share: 0.8,
+      share: 0.9,
       figure: true,
       cell: (row) =>
         row.figures &&
@@ -288,14 +279,14 @@ export function useLineColumns({
     {
       key: 'vat',
       header: t('column.vat'),
-      share: 0.9,
+      share: 0.85,
       figure: true,
       cell: (row) => row.figures && <Rate value={row.figures.tvaRate} className="text-ink2" />,
     },
     {
       key: 'amount',
       header: t('line.amount'),
-      share: 1.9,
+      share: 1.75,
       figure: true,
       cell: (row) => row.figures && <Amount value={row.figures.lineHt} className={stale(row)} />,
     },

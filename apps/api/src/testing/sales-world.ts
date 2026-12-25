@@ -26,6 +26,7 @@ import {
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
 import { fiscalDz, rulesetDefects } from '../modules/fiscal-dz/index.js';
+import { createCustomFields } from '../modules/custom-fields/index.js';
 import { createInventory, provisionInventory } from '../modules/inventory/index.js';
 import { createPartners } from '../modules/partners/index.js';
 import { createTreasury } from '../modules/treasury/index.js';
@@ -161,7 +162,19 @@ export async function createWorld() {
       readPlatform: async () => null,
     },
     snapshots: { current: async (tenantId) => snapshotOf(tenantId) },
-    modules: [products.module, stock.module, createSales(deps), treasury.module, proof.module],
+    modules: [
+      products.module,
+      stock.module,
+      createSales(deps),
+      treasury.module,
+      proof.module,
+      createCustomFields({
+        db,
+        company: () => Promise.reject(new Error('These suites print nothing')),
+        sources: {},
+        renderer: null,
+      }),
+    ],
     clock: () => clock.now,
   });
 

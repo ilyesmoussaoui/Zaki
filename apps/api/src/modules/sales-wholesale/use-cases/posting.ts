@@ -8,6 +8,7 @@ import { Prisma, type TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
 import type { ChainStamp } from '../../audit-isca/index.js';
+import { freezeCustomFields } from '../../custom-fields/index.js';
 import type { LegalNumber } from '../../fiscal-dz/index.js';
 import type { StockResult } from '../../inventory/index.js';
 import { fromDbDate } from '../domain/calendar.js';
@@ -74,6 +75,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
     tx: TenantTx,
     d: DossierContext,
     document: DocumentRow,
+    client: ClientRow,
     rules: LegalRuleset,
     reasons: ReadonlyMap<string, string>,
     payment: PlannedPayment | null,
@@ -107,6 +109,11 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         netPayable: text4(ttc.plus(stampDuty)),
         amountInWordsFr: isBill ? amountInWordsFr(text4(ttc)) : null,
         amountInWordsAr: isBill ? amountInWordsAr(text4(ttc)) : null,
+        // Nobody fills in an avoir or a monthly invoice, so nothing can be missing there.
+        customFields: await freezeCustomFields(tx, d, {
+          ...printedFields(document, client.customFields),
+          allowMissing: document.type === 'AVOIR' || document.invoiceKind === 'RECAPITULATIVE',
+        }),
         belowMarginApprovedById: approvals.margin ?? null,
         creditOverrideById: approvals.credit ?? null,
       },
@@ -412,6 +419,16 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
     announce,
   };
 }
+
+/** Customer-defined fields that end up on paper: the document's, the client's, the products'. */
+export const printedFields = (document: DocumentRow, client: unknown) => ({
+  column: document.customFields,
+  client,
+  lines: document.salesDocumentLines.map((line) => ({
+    lineNo: line.lineNo,
+    product: line.product?.customFields,
+  })),
+});
 
 /** The line that took each credited good out of stock: the BL's, or the invoice's own. */
 async function issuingLines(

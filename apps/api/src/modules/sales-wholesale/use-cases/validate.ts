@@ -109,7 +109,7 @@ export function validationUseCases(deps: SalesDeps) {
       const released = await assess.released(tx, v, document);
 
       await posting.writeParties(tx, v, document, client);
-      await posting.writeLegalFields(tx, v, document, ruleset, reasons, payment, approvals);
+      await posting.writeLegalFields(tx, v, document, client, ruleset, reasons, payment, approvals);
       const legal = await fiscal.allocateNumber(tx, v, { documentType: type, issueDate: date });
       const moved = await posting.moveStock(tx, v, document);
       const costs = await freezeCosts(tx, document, moved);

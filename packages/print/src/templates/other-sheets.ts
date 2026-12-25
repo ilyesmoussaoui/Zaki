@@ -107,7 +107,7 @@ ${headBlock(
     <td>{{description}}${LOTS}</td>
     <td>{{unit}}</td>
     <td class="r">${n('packagingQuantity')}</td>
-    <td class="r">${n('baseQuantity')} {{baseUnit}}</td>
+    <td class="r">{{pieces}}</td>
     <td></td>
   </tr></tbody>
 </table>

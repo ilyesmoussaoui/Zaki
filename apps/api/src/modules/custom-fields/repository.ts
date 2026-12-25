@@ -1,5 +1,6 @@
-import type { Paper, TemplateKind } from '@zaki/contracts';
-import type { TenantTx } from '../../platform/database/index.js';
+import type { CustomField, Paper, TemplateKind } from '@zaki/contracts';
+import { z } from 'zod';
+import { Prisma, type TenantTx } from '../../platform/database/index.js';
 import { AppError, type DossierContext } from '../../platform/kernel/index.js';
 
 type Scope = Pick<DossierContext, 'tenantId' | 'dossierId'>;
@@ -99,8 +100,103 @@ export const countOtherPrints = (
 export const lockPrints = (tx: TenantTx, id: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`zaki-print:${id}`}, 0))`;
 
-export const printedDefinitions = (tx: TenantTx, tenantId: string) =>
-  tx.customFieldDefinition.findMany({
-    where: { tenantId, entity: 'SALES_DOCUMENT', showOnPrint: true, archivedAt: null },
-    orderBy: [{ position: 'asc' }, { key: 'asc' }],
+type Entity = CustomField['entity'];
+const ENTITIES = ['PRODUCT', 'PARTNER', 'SALES_DOCUMENT'] as const;
+const options = z.array(z.object({ value: z.string(), labelFr: z.string(), labelAr: z.string() }));
+const rules = z.object({
+  min: z.string().nullable(),
+  max: z.string().nullable(),
+  maxLength: z.number().nullable(),
+});
+const defaultValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
+
+type Row = Awaited<ReturnType<TenantTx['customFieldDefinition']['findMany']>>[number];
+const toField = (row: Row): CustomField => ({
+  id: row.id,
+  entity: row.entity as Entity,
+  key: row.key,
+  type: row.type,
+  labelFr: row.labelFr,
+  labelAr: row.labelAr,
+  options: options.parse(row.options ?? []),
+  rules: rules.parse(row.validation ?? { min: null, max: null, maxLength: null }),
+  defaultValue: defaultValue.parse(row.defaultValue ?? null),
+  isRequired: row.isRequired,
+  showInList: row.showInList,
+  showOnPrint: row.showOnPrint,
+  isArchived: row.archivedAt !== null,
+  version: row.version,
+});
+
+/** In the order of the forms, retired ones last. */
+export async function listFields(
+  tx: TenantTx,
+  tenantId: string,
+  { entity, withArchived = false }: { entity?: Entity | undefined; withArchived?: boolean },
+): Promise<CustomField[]> {
+  const rows = await tx.customFieldDefinition.findMany({
+    where: {
+      tenantId,
+      entity: entity ?? { in: [...ENTITIES] },
+      ...(withArchived ? {} : { archivedAt: null }),
+    },
+    orderBy: [{ entity: 'asc' }, { position: 'asc' }, { id: 'asc' }],
+  });
+  const fields = rows.map(toField);
+  return [...fields.filter((f) => !f.isArchived), ...fields.filter((f) => f.isArchived)];
+}
+export const activeFields = (tx: TenantTx, tenantId: string, entity: Entity) =>
+  listFields(tx, tenantId, { entity });
+
+export async function readField(tx: TenantTx, tenantId: string, id: string): Promise<CustomField> {
+  const row = await tx.customFieldDefinition.findFirst({
+    where: { tenantId, id, entity: { in: [...ENTITIES] } },
+  });
+  if (!row) throw new AppError('resource.not_found');
+  return toField(row);
+}
+
+/** Keys, order and the number of fields are decided one request at a time. */
+export const lockFields = (tx: TenantTx, tenantId: string, entity: Entity) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`zaki-custom-fields:${tenantId}:${entity}`}, 0))`;
+
+type Settings = Omit<CustomField, 'id' | 'version' | 'isArchived'>;
+const columns = (field: Settings) => ({
+  labelFr: field.labelFr,
+  labelAr: field.labelAr,
+  options: field.options,
+  validation: field.rules,
+  defaultValue: field.defaultValue ?? Prisma.DbNull,
+  isRequired: field.isRequired,
+  showInList: field.showInList,
+  showOnPrint: field.showOnPrint,
+});
+
+export async function insertField(tx: TenantTx, tenantId: string, field: Settings) {
+  const { _max } = await tx.customFieldDefinition.aggregate({
+    where: { tenantId, entity: field.entity },
+    _max: { position: true },
+  });
+  const row = await tx.customFieldDefinition.create({
+    data: {
+      tenantId,
+      entity: field.entity,
+      key: field.key,
+      type: field.type,
+      position: (_max.position ?? -1) + 1,
+      ...columns(field),
+    },
+  });
+  return row.id;
+}
+
+/** Call it under `lockFields`, after comparing the version. */
+export const updateField = (tx: TenantTx, tenantId: string, field: CustomField, now: Date) =>
+  tx.customFieldDefinition.updateMany({
+    where: { tenantId, id: field.id },
+    data: {
+      ...columns(field),
+      archivedAt: field.isArchived ? now : null,
+      version: { increment: 1 },
+    },
   });

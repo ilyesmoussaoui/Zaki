@@ -26,6 +26,7 @@ import { useAction, useApi } from '../api.js';
 import { add, isPositive, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
+import { ReasonDialog } from '../shared/reason-dialog.js';
 import { useNames } from '../shared/names.js';
 import { TotalsLines } from './aside.js';
 import { hrefOf, NEXT, type SalesDocument } from './documents.js';
@@ -379,42 +380,23 @@ function CreditNoteDialog({ document, onClose }: { document: SalesDocument; onCl
 
 function CloseOrderDialog({ document, onClose }: { document: SalesDocument; onClose: () => void }) {
   const t = useT();
-  const [reason, setReason] = useState('');
-  const [tried, setTried] = useState(false);
   const close = useAction(api.salesDocuments.close, {
     refresh: [api.salesDocuments.list, api.salesDocuments.get, api.products.search],
     onDone: onClose,
   });
-  const valid = reason.trim().length >= 5;
   return (
-    <Dialog
+    <ReasonDialog
       title={t('close.title')}
-      onClose={onClose}
-      onSubmit={() => {
-        setTried(true);
-        if (valid) close.mutate({ params: { id: document.id }, body: { reason: reason.trim() } });
+      confirm={t('close.title')}
+      error={close.error}
+      busy={close.isPending}
+      onConfirm={(reason) => {
+        close.mutate({ params: { id: document.id }, body: { reason } });
       }}
-      footer={
-        <>
-          <Button onClick={onClose}>{t('action.cancel')}</Button>
-          <Button type="submit" variant="primary" busy={close.isPending}>
-            {t('close.title')}
-          </Button>
-        </>
-      }
+      onClose={onClose}
     >
-      {close.error && <ErrorNotice error={close.error} />}
       <p>{t('close.text')}</p>
-      <TextAreaField
-        label={t('field.reason')}
-        hint={t('field.reasonHint')}
-        value={reason}
-        error={tried && !valid ? t('field.tooShort', { min: 5 }) : undefined}
-        onChange={(event) => {
-          setReason(event.target.value);
-        }}
-      />
-    </Dialog>
+    </ReasonDialog>
   );
 }
 
