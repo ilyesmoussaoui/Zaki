@@ -39,7 +39,6 @@ function declared(value: unknown): Endpoint[] {
  * against them. Remove a name when its module is added to app.ts. Empty at release.
  */
 const NOT_BUILT_YET: readonly (keyof typeof api)[] = [
-  ...(['stock', 'stockOperations', 'inventoryCounts', 'stockTransfers'] as const),
   ...(['suppliers', 'purchaseDocuments'] as const),
   ...(['salesDocuments'] as const),
   ...([

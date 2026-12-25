@@ -27,7 +27,7 @@ export async function requireAccess(
   const access = await accessOf(tx, at.userId);
   const ids = [...new Set(needs.map((need) => need.warehouseId))];
   const open = await tx.warehouse.findMany({
-    where: { id: { in: ids }, dossierId: at.dossierId },
+    where: { id: { in: ids }, dossierId: at.dossierId, kind: { not: 'TRANSIT' } },
     select: { id: true, code: true, archivedAt: true },
   });
   const known = new Map(open.map((row) => [row.id, row]));
