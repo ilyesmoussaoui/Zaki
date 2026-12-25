@@ -1,4 +1,4 @@
-import { api } from '@zaki/contracts';
+import { api, MODULE_KEYS } from '@zaki/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { issueImpersonationToken, issueTenantToken } from '../domain/session.js';
@@ -239,7 +239,7 @@ describe('who am I', () => {
 
   it('leaves out the rights of a module that is off', async () => {
     const tenant = await world.createTenant();
-    world.modulesOff.set(tenant.tenantId, new Set(['wholesale_core']));
+    world.modulesOff.set(tenant.tenantId, new Set(MODULE_KEYS));
     expect((await me(tenant.owner)).body.dossiers[0]?.permissions).toEqual([]);
   });
 
