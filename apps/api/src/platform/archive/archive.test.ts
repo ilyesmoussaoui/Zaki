@@ -96,4 +96,16 @@ describe('CSV', () => {
       Buffer.from(buildCsv(sheet.columns, [['a "b"; c', '0016', '1.0000', null]])).toString(),
     ).toBe('\ufeff"Nom";"NIF";"HT";"Date"\r\n"a ""b""; c";"0016";1.0000;\r\n');
   });
+
+  it('gives a spreadsheet no formula to run, and leaves harmless text alone', () => {
+    const cells = (value: string) =>
+      Buffer.from(buildCsv(sheet.columns, [[value, '', null, null]]))
+        .toString()
+        .split('\r\n')[1];
+    for (const attack of ['=1+1', '@SUM(A1)', "+cmd|' /C calc'!A0", '-2+HYPERLINK(1)', '\t=1'])
+      expect(cells(attack)).toBe(`"'${attack}";"";;`);
+    const key = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA+/a=\n-----END PUBLIC KEY-----\n';
+    for (const text of ['+213 21 00 00 00', '-aB_3', 'a=b', "l'eau", key])
+      expect(cells(text)).toBe(`"${text}";"";;`);
+  });
 });
