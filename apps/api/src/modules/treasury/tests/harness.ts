@@ -12,8 +12,8 @@ import {
   type PermissionKey,
   type Problem,
 } from '@zaki/contracts';
-import { chainGenesis, ChainVerifier, canonicalize, D } from '@zaki/fiscal-engine';
-import { randomUUID } from 'node:crypto';
+import { D } from '@zaki/fiscal-engine';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { z } from 'zod';
 import { createMemoryCache } from '../../../platform/cache/index.js';
@@ -28,8 +28,8 @@ import {
   newId,
   publishLegalRulesets,
 } from '../../../testing/index.js';
-import { createAuditIsca } from '../../audit-isca/index.js';
-import { fiscalDz } from '../../fiscal-dz/index.js';
+import { createAuditIsca, type ChainSerializer } from '../../audit-isca/index.js';
+import { fiscalDz, rulesetDefects } from '../../fiscal-dz/index.js';
 import { createPartners } from '../../partners/index.js';
 import type { Sales, SalesTotals } from '../../sales-wholesale/index.js';
 import { createTreasury } from '../index.js';
@@ -81,7 +81,17 @@ export async function createWorld() {
 
   const follow = { settlementChanged: async () => undefined };
   const partners = createPartners({ CUSTOMER: follow, SUPPLIER: follow });
-  const auditIsca = createAuditIsca({ db, own: { kind: 'CLOUD' } }).calls;
+  const serializers: ChainSerializer[] = [];
+  const audit = createAuditIsca({
+    db,
+    own: { kind: 'CLOUD' },
+    sealKey: generateKeyPairSync('ed25519').privateKey,
+    serializers,
+    rulesetDefects,
+    tenants: async () => [],
+    clock: () => now,
+  });
+  const auditIsca = audit.calls;
   const salesPort: Sales = {
     flagBouncedCheck: async (_tx, _v, { partnerId }) => void flagged.push(partnerId),
     totalsBetween: async (_tx, _ctx, r) => {
@@ -100,6 +110,7 @@ export async function createWorld() {
       references: async (_tx, ids) => new Map(ids.map((id) => [id, `REF-${id.slice(-4)}`])),
     },
   });
+  serializers.push(...treasury.serializers);
   const snapshot = (tenantId: string): EntitlementSnapshot => ({
     tenantId,
     version: 1,
@@ -129,7 +140,7 @@ export async function createWorld() {
       readPlatform: async () => null,
     },
     snapshots: { current: async (tenantId) => snapshot(tenantId) },
-    modules: [treasury.module],
+    modules: [treasury.module, audit.module],
     clock: () => now,
   });
 
@@ -246,47 +257,15 @@ export async function createWorld() {
   const exposure = (partnerId: string) =>
     validate((tx, v) => partners.ledger.balance(tx, v, { partnerId, side: 'CUSTOMER' }));
 
-  /** Replays the chain, then rebuilds every treasury record from its rows. */
+  /** The auditor's own check: it replays the chain and rebuilds every record from its rows. */
   async function verifyBooks(): Promise<number> {
-    const { tenantId } = current;
-    const entries = await t.sql<Record<string, string> & { occurred_at: Date }>(
-      `SELECT * FROM isca_chain_entries WHERE tenant_id = $1 ORDER BY sequence_no`,
-      [tenantId],
-    );
-    const [first] = entries;
-    if (!first) return 0;
-    const chainId = first.chain_id ?? '';
-    const chain = await t.sql<{ genesis_hash?: string }>(
-      'SELECT * FROM isca_chains WHERE id = $1',
-      [chainId],
-    );
-    const { dossierId, nodeId } = current;
-    const genesis =
-      chain[0]?.genesis_hash ?? chainGenesis({ tenantId, dossierId, nodeId, chainId } as never);
-    const verifier = new ChainVerifier({ chainId, genesis });
-    for (const e of entries) {
-      const findings = verifier.check({
-        sequenceNo: String(e.sequence_no),
-        recordType: String(e.record_type).toLowerCase(),
-        recordId: String(e.record_id),
-        occurredAt: e.occurred_at.toISOString(),
-        canonicalText: String(e.canonical_text),
-        payloadHash: String(e.payload_hash),
-        prevHash: String(e.prev_hash),
-        recordHash: String(e.record_hash),
-      });
-      expect(findings).toEqual([]);
+    const { reports } = await ok(api.integrity.verify, {});
+    let length = 0;
+    for (const report of reports) {
+      expect(report.findings).toEqual([]);
+      length += Number(report.toSequenceNo);
     }
-    for (const serializer of treasury.serializers) {
-      const mine = entries.filter((e) => e.record_type === serializer.type);
-      const ids = mine.map((e) => String(e.record_id));
-      const payloads = await db.withTenant(current, (tx) => serializer.payloads(tx, ids));
-      for (const e of mine) {
-        const payload = payloads.get(String(e.record_id));
-        expect(payload && canonicalize(payload)).toBe(e.canonical_text);
-      }
-    }
-    return entries.length;
+    return length;
   }
 
   return {
