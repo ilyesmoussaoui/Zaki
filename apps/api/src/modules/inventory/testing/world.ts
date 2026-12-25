@@ -24,10 +24,16 @@ import {
   type TenantIdentity,
   type ValidationScope,
 } from '../../../platform/kernel/index.js';
-import { createTenant, createTestDatabase } from '../../../testing/index.js';
+import {
+  createTenant,
+  createTestDatabase,
+  giveHomeNode,
+  publishLegalRulesets,
+} from '../../../testing/index.js';
+import { createAuditIsca } from '../../audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from '../../catalog-colisage/index.js';
+import { fiscalDz } from '../../fiscal-dz/index.js';
 import { createInventory, provisionInventory, type InventoryDeps } from '../index.js';
-import { createHomeNode, testAudit, testFiscal } from './legal-records.js';
 
 export interface Answer<T> {
   readonly status: number;
@@ -51,13 +57,12 @@ const NO_OPTIONS: Record<FlagKey, boolean> = Object.fromEntries(
 ) as Record<FlagKey, boolean>;
 
 /**
- * HTTP, kernel, modules and PostgreSQL as in production. Only login, entitlements and the two
- * legal modules are stand-ins. `more` adds the modules of a higher layer.
+ * HTTP, kernel, modules and PostgreSQL as in production. Only login and entitlements are
+ * stand-ins. `more` adds the modules of a higher layer.
  */
 export async function createWorld(
   more: (parts: {
     readonly deps: InventoryDeps;
-    readonly fiscal: ReturnType<typeof testFiscal>['fiscal'];
     readonly inventory: ReturnType<typeof createInventory>['inventory'];
     readonly catalog: ReturnType<typeof createCatalog>['catalog'];
   }) => readonly ApiModule[] = () => [],
@@ -66,38 +71,16 @@ export async function createWorld(
   const { db } = t;
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
-  const rate = (code: string, value: string) => ({
-    code,
-    rate: value,
-    isExempt: value === '0',
-    legalMentionFr: null,
-    legalMentionAr: null,
-  });
-  const ruleset = {
-    tvaRates: [rate('TVA19', '19'), rate('TVA9', '9'), rate('EXO', '0')],
-    stampBrackets: [],
-    irgBrackets: [],
-    contributionRates: [],
-    paymentModes: [],
-    parameters: [],
-    g50Lines: [],
-    id: randomUUID(),
-    code: 'DZ-TEST',
-    version: 1,
-    legalReference: 'test',
-    effectiveFrom: '2026-01-01',
-    effectiveTo: null,
-    contentSha256: '0'.repeat(64),
-  };
-  const legal = testFiscal(ruleset);
+  await publishLegalRulesets(t);
+  const audit = createAuditIsca({ db, own: { kind: 'CLOUD' } }).calls;
   const tiers = new Map<string, string | null>();
 
-  const deps: InventoryDeps = { db, audit: testAudit, fiscal: legal.fiscal };
+  const deps: InventoryDeps = { db, audit, fiscal: fiscalDz };
   const stock = createInventory(deps);
   const products = createCatalog({
     db,
     stock: stock.stock,
-    tva: tvaRatesFrom(legal.fiscal),
+    tva: tvaRatesFrom(fiscalDz),
     clients: {
       async read(tx, _ctx, clientId) {
         const found = await tx.partner.findFirst({ where: { id: clientId, isCustomer: true } });
@@ -144,7 +127,6 @@ export async function createWorld(
       stock.module,
       ...more({
         deps,
-        fiscal: legal.fiscal,
         inventory: stock.inventory,
         catalog: products.catalog,
       }),
@@ -157,7 +139,7 @@ export async function createWorld(
     const tenant = await createTenant(t);
     const { tenantId, dossierId } = tenant;
     rights.set(tenantId, own);
-    await createHomeNode(t, tenantId, dossierId);
+    await giveHomeNode(t, tenant);
     await db.withTenant({ tenantId }, async (tx) => {
       await provisionCatalog(tx, { tenantId, now: clock.now });
       await provisionInventory(tx, {
@@ -225,7 +207,7 @@ export async function createWorld(
         as: Partial<DossierContext> = {},
       ) =>
         db.withTenant({ tenantId }, async (tx) =>
-          work(tx, await testAudit.begin(tx, { ...context(), ...as })),
+          work(tx, await audit.begin(tx, { ...context(), ...as })),
         ),
       read: <T>(work: (tx: TenantTx) => Promise<T>) => db.withTenant({ tenantId }, work),
     };
@@ -260,10 +242,10 @@ export async function createWorld(
     clock,
     rights,
     tiers,
-    legal,
-    ruleset,
+    audit,
     customer,
     inventory: stock.inventory,
+    vanStock: stock.vanStock,
     catalog: products.catalog,
     async close() {
       await server.close();

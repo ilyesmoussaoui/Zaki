@@ -53,6 +53,8 @@ export const EVENTS = {
     operationType: z.string(),
     /** For `REVERSAL`: the type of the operation it undoes. */
     reversedType: z.string().nullable(),
+    /** For `COST_ASSIGNMENT`: the type of the van operation it values, such as `SALE_ISSUE`. */
+    valuedType: z.string().nullable().optional(),
     /** Signed sum of the movement values. For `COST_ASSIGNMENT`, the change it brings. */
     value: decimalString,
     /** `COST_REVALUATION`: the part that belongs to goods already sold. */
