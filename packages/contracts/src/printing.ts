@@ -26,6 +26,21 @@ export const TEMPLATE_KINDS = [
 export const templateKind = z.enum(TEMPLATE_KINDS);
 export type TemplateKind = z.infer<typeof templateKind>;
 
+/** Papers a tenant can choose for each kind of template. */
+export const PAPERS_OF_KIND: Readonly<Record<TemplateKind, readonly Paper[]>> = {
+  DEVIS: ['A4', 'A5'],
+  BC: ['A4', 'A5'],
+  BL: ['A4', 'A5'],
+  FACTURE: ['A4', 'A5'],
+  AVOIR: ['A4', 'A5'],
+  THERMAL_RECEIPT: ['THERMAL_80', 'THERMAL_58'],
+  LOADING_MANIFEST: ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'],
+  TRANSFER_SLIP: ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'],
+  PAYMENT_RECEIPT: ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'],
+  CUSTOMER_STATEMENT: ['A4'],
+  Z_REPORT: ['A4', 'THERMAL_80', 'THERMAL_58'],
+};
+
 export const printLocale = z.enum(['fr', 'ar']);
 
 export const printRequest = z.strictObject({
@@ -159,7 +174,10 @@ export const printTemplates = {
         z.object({
           /** `buyer.nif`, or `lines.description` for a field of a list. */
           path: z.string(),
-          isList: z.boolean(),
+          /** `list` goes in `data-each`, `condition` in `data-if` or `data-unless`. */
+          use: z.enum(['text', 'list', 'condition']),
+          /** What the preview shows for it. */
+          example: z.string().nullable(),
           /** The law requires it: a layout without it cannot be published. */
           isLegal: z.boolean(),
         }),
@@ -171,7 +189,7 @@ export const printTemplates = {
     id: 'printTemplates.preview',
     method: 'POST',
     path: `${path}/preview`,
-    access,
+    access: { ...access, allowedUntil: 'READ_ONLY' },
     body: source.extend({ kind: templateKind, paper, locale: printLocale.default('fr') }),
     response: z.object({
       /** For the `srcdoc` of a frame with an empty `sandbox`. Null when refused. */
