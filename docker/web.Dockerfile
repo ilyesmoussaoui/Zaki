@@ -2,9 +2,14 @@
 FROM node:24-bookworm-slim AS build
 ARG ZAKI_ROLE=local
 WORKDIR /repo
-RUN npm install -g pnpm@12.30.1
+# Behind a filtering proxy, pass its certificate: --secret id=build_ca,src=proxy-ca.pem
+ENV NODE_EXTRA_CA_CERTS=/run/secrets/build_ca
+RUN --mount=type=secret,id=build_ca,mode=0444 npm install -g pnpm@12.30.1
+# Downloaded again only when the lockfile changes.
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=secret,id=build_ca,mode=0444 pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile \
+RUN --mount=type=secret,id=build_ca,mode=0444 pnpm install --frozen-lockfile --prefer-offline \
   && pnpm turbo run build --filter=@zaki/web... \
   && mkdir -p /srv/super-admin /srv/mobile-van \
   && cp -r apps/web/dist /srv/web \

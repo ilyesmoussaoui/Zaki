@@ -24,7 +24,13 @@ export default tseslint.config(
   { ignores: ['**/dist/**', '**/generated/**', '**/node_modules/**', '**/*.cjs', 'docs/**'] },
   ...tseslint.configs.strict,
   prettier,
-  { rules: { 'no-restricted-syntax': ['error', ...noFloatMoney] } },
+  {
+    rules: {
+      'no-restricted-syntax': ['error', ...noFloatMoney],
+      // `const { price: _price, ...rest } = product` is how a field is left out.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
+  },
   {
     files: ['**/*.test.ts', '**/*.test.tsx'],
     // A missing value fails the test by itself.

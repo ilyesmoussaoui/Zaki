@@ -30,7 +30,10 @@ export function open(path: string, change: (state: MockState) => void = () => un
   change(state);
   const answer = createMockFetch(
     createRoutes(state, () => me),
-    { headers: () => ({ 'x-entitlements-version': state.rights.revision }) },
+    {
+      headers: () => ({ 'x-entitlements-version': state.rights.revision }),
+      rights: () => state.rights,
+    },
   );
   const requests: { url: string; headers: Headers }[] = [];
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
