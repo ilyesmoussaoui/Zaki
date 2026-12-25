@@ -168,7 +168,7 @@ function Month({ month }: { month: string }) {
                 </Line>
               )}
             </Box>
-            <NetPanel label={t(allOpen ? 'month.dueOpen' : 'month.due')} below={t('dza')}>
+            <NetPanel label={t(allOpen ? 'month.dueOpen' : 'month.due')} below={t('net.currency')}>
               {formatAmount(allOpen ? totalOf(rows) : totalOf(toPay))}
             </NetPanel>
           </>

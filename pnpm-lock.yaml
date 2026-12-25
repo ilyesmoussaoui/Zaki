@@ -538,6 +538,9 @@ importers:
       '@zaki/fiscal-engine':
         specifier: workspace:*
         version: link:../../packages/fiscal-engine
+      '@zaki/print':
+        specifier: workspace:*
+        version: link:../../packages/print
       '@zaki/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
