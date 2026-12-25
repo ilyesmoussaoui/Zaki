@@ -16,6 +16,13 @@ import { useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction } from '../api.js';
 import { add, isNegative, isPositive, isZero } from '../decimal.js';
+import {
+  NO_LOT,
+  useFollowsLots,
+  useKnownLot,
+  useLotColumns,
+  type LotFields,
+} from '../lots/columns.js';
 import { GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { useNames } from '../shared/names.js';
 import { useNextUnit } from '../shared/units.js';
@@ -26,7 +33,10 @@ import { LEVELS } from './paths.js';
 import { useWarehouses } from './use-warehouses.js';
 
 type Kind = 'ADJUSTMENT' | 'LOSS' | 'OPENING';
-interface Row extends GoodsLine {
+interface Row extends GoodsLine, LotFields {
+  readonly tracksLots: boolean;
+  /** An existing lot, found by its number. */
+  readonly lotId?: string | undefined;
   readonly unitCost: string | null;
 }
 const SHORTEST_REASON = 5;
@@ -46,6 +56,8 @@ export function OperationSheet() {
   const entry = useRef<HTMLInputElement>(null);
   const { container, focusCell } = useCellFocus();
   const nextUnit = useNextUnit();
+  const lots = useFollowsLots();
+  const knownLot = useKnownLot();
   const warehouseId =
     chosenDepot || (warehouses.find((item) => item.isDefault) ?? warehouses[0])?.id || '';
   const leave = () => {
@@ -53,7 +65,10 @@ export function OperationSheet() {
   };
   useShortcuts([{ combo: 'Escape', label: t('action.close'), run: leave }]);
   const create = useAction(api.stockOperations.create, {
-    refresh: [api.stock.levels, api.stock.movements, api.products.search],
+    refresh: [
+      ...[api.stock.levels, api.stock.movements, api.products.search],
+      ...[api.lots.list, api.lots.expiring, api.lots.trace],
+    ],
     onDone: ({ number }) => {
       toast(t('operation.done', { number: number ?? '' }));
       leave();
@@ -80,7 +95,10 @@ export function OperationSheet() {
       edit(twin, { quantity });
       return quantity;
     }
-    setRows((current) => [...current, { ...line, unitCost: null }]);
+    setRows((current) => [
+      ...current,
+      { ...line, unitCost: null, tracksLots: hit.tracksLots ?? false, ...(lots ? NO_LOT : {}) },
+    ]);
     if (!scanned) focusCell(line.key, 'quantity');
     return undefined;
   };
@@ -94,6 +112,33 @@ export function OperationSheet() {
     void nextUnit(row.productId, row.packagingId).then((pack) => {
       if (pack) edit(row, { ...packFields(pack), unitCost: null });
     });
+  });
+  const lotColumns = useLotColumns<Row>({
+    nameOf: (row) => row.sku,
+    enabled: (row) => row.tracksLots,
+    dated: costly,
+    onLot: (row, lotNumber) => {
+      edit(row, { ...NO_LOT, lotNumber, lotId: undefined });
+      if (lotNumber === null) return;
+      void knownLot(row.productId, lotNumber).then(
+        (known) => {
+          if (!known) return;
+          const { id: lotId, productionDate, expiryDate } = known;
+          setRows((current) =>
+            current.map((item) =>
+              item.key === row.key && item.lotNumber === lotNumber
+                ? { ...item, lotId, productionDate, expiryDate }
+                : item,
+            ),
+          );
+        },
+        // The server still has its say.
+        () => undefined,
+      );
+    },
+    onExpiry: (row, expiryDate) => {
+      edit(row, { expiryDate, lotId: undefined });
+    },
   });
   const costCell = figureCell<Row>({
     label: (row) => t('operation.costOf', { product: row.sku }),
@@ -120,6 +165,7 @@ export function OperationSheet() {
         },
       }),
     },
+    ...lotColumns,
     ...(kind === 'LOSS'
       ? []
       : [
@@ -160,6 +206,18 @@ export function OperationSheet() {
       toast(t('operation.needsCost', { product: free.sku }), 'bad');
       return;
     }
+    const bare = lots && rows.find((row) => row.tracksLots && costly(row) && !row.lotNumber);
+    if (bare) {
+      focusCell(bare.key, 'lot');
+      toast(t('operation.needsLot', { product: bare.sku }), 'bad');
+      return;
+    }
+    const lost = rows.find((row) => !costly(row) && row.lotNumber && !row.lotId);
+    if (lost) {
+      focusCell(lost.key, 'lot');
+      toast(t('operation.unknownLot', { product: lost.sku, lot: lost.lotNumber ?? '' }), 'bad');
+      return;
+    }
     if (badReason) return;
     create.mutate({
       body: {
@@ -171,6 +229,12 @@ export function OperationSheet() {
           packagingId: row.packagingId,
           quantity: row.quantity,
           ...(row.unitCost !== null && costly(row) ? { unitCost: row.unitCost } : {}),
+          // Without a number, goods going out leave first expired, first out.
+          ...(row.lotId
+            ? { lotId: row.lotId }
+            : row.lotNumber
+              ? { newLot: { lotNumber: row.lotNumber, expiryDate: row.expiryDate ?? null } }
+              : {}),
         })),
       },
     });
@@ -224,7 +288,7 @@ export function OperationSheet() {
         rowKey={(row) => row.key}
         rowTone={(row) => (isNegative(row.quantity) || kind === 'LOSS' ? 'warn' : undefined)}
         container={container}
-        minWidth={720}
+        minWidth={lots ? 940 : 720}
         onRemove={(row) => {
           setRows((current) => current.filter((item) => item.key !== row.key));
         }}

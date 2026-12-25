@@ -69,6 +69,7 @@ const summary = (row: HeaderRow): Summary => ({
   totalHt: row.totalHt.toFixed(4),
   totalTva: row.totalTva.toFixed(4),
   totalTtc: row.totalTtc.toFixed(4),
+  netPayable: row.netPayable.toFixed(4),
   settledAmount: row.settledAmount.toFixed(4),
   settlementStatus: row.settlementStatus,
   fulfilmentStatus: row.fulfilmentStatus,
@@ -102,7 +103,7 @@ export async function view(
     notes: row.notes,
     packagingDeposits: [...((await deps.deposits.read(tx, [row.id])).get(row.id) ?? [])],
     packagingDepositTotal: row.packagingDepositTotal.toFixed(4),
-    netPayable: row.netPayable.toFixed(4),
+    packagingDepositsTyped: row.packagingDepositsTyped,
     lines: lines.map((line) => ({
       id: line.id,
       lineNo: line.lineNo,
@@ -122,6 +123,7 @@ export async function view(
       tvaRate: line.tvaRate.toFixed(4),
       sourceLineId: line.purchaseLineLinksAsTargetLine[0]?.sourceLineId ?? null,
       remainingQuantity: text4(left(use.get(line.id))),
+      tracksLots: line.product?.tracksLots ?? false,
       lotNumber: line.lotNumber,
       productionDate: dateOrNull(line.productionDate),
       expiryDate: dateOrNull(line.expiryDate),
@@ -189,6 +191,8 @@ async function warningsOf(
     row,
     lines.flatMap((line) => line.purchaseLineLinksAsTargetLine.map((k) => k.sourceLineId)),
   );
+  // Lines before this one that receive the same line of an order.
+  const taken = new Map<repo.LineUse, Exact>();
   const receives = row.type === 'BON_RECEPTION' || row.type === 'FACTURE_FOURNISSEUR';
   for (const line of lines) {
     const lineNo = String(line.lineNo);
@@ -205,7 +209,10 @@ async function warningsOf(
       warnings.push({ code: 'price_changed', params: { lineNo, lastPriceHt: last.toFixed(4) } });
     }
     const source = sources.get(line.purchaseLineLinksAsTargetLine[0]?.sourceLineId ?? '');
-    if (source?.documentType === 'BON_COMMANDE' && D(line.quantity).gt(left(source))) {
+    if (source?.documentType !== 'BON_COMMANDE') continue;
+    const before = taken.get(source) ?? ZERO;
+    taken.set(source, before.plus(D(line.quantity)));
+    if (before.plus(D(line.quantity)).gt(left(source))) {
       const remaining = text4(left(source));
       warnings.push({ code: 'more_than_ordered', params: { lineNo, remaining } });
     }
@@ -402,8 +409,13 @@ async function checked(
       quantity: text4(base),
     };
   });
-  const used = lines.flatMap((line) => line.sourceLineId ?? []);
-  if (new Set(used).size !== used.length) throw invalidField('lines', 'source_repeated');
+  // What an order asked for once may arrive in two lots. What was received is billed once.
+  const billed = lines.flatMap(({ sourceLineId }) =>
+    sourceLineId && sources.get(sourceLineId)?.documentType !== 'BON_COMMANDE'
+      ? [sourceLineId]
+      : [],
+  );
+  if (new Set(billed).size !== billed.length) throw invalidField('lines', 'source_repeated');
 
   const day = input.supplierDate ?? at.fiscalDate;
   if (input.supplierDate && input.supplierDate > at.fiscalDate) {
@@ -438,6 +450,7 @@ async function checked(
       totalTva: amounts.totalTva,
       totalTtc: amounts.totalTtc,
       netPayable: amounts.totalTtc,
+      packagingDepositsTyped: input.packagingDeposits !== undefined,
     },
     lines,
     amounts,
@@ -690,9 +703,10 @@ export async function convert(
     return [{ line, remaining }];
   });
   if (lines.length === 0) throw new AppError('resource.invalid_state');
-  // The packaging counted at the delivery, unless only a part of it is taken over here.
+  // The packaging typed at the delivery, unless only a part of it is taken over here.
   const isWhole = lines.every(({ line, remaining }) => remaining.eq(D(line.quantity)));
-  const packaging = isWhole && !isAvoir ? await packagingOf(deps, tx, ids) : [];
+  const wasTyped = sources.some((source) => source.packagingDepositsTyped);
+  const packaging = isWhole && !isAvoir && wasTyped ? await packagingOf(deps, tx, ids) : undefined;
   const products = await findProducts(
     tx,
     lines.flatMap(({ line }) => line.productId ?? []),
@@ -707,7 +721,7 @@ export async function convert(
       returnsGoods: isAvoir,
       paymentMode: isAvoir ? null : first.paymentMode,
       discountAmount: text4(discount.toDecimalPlaces(2)),
-      ...(packaging.length > 0 ? { packagingDeposits: packaging } : {}),
+      ...(packaging ? { packagingDeposits: packaging } : {}),
       lines: lines.map(({ line, remaining }) => ({
         productId: line.productId,
         description: line.description,

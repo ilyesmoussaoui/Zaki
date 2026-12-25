@@ -1,12 +1,13 @@
 import { api, type ApiClient, type BodyOf } from '@zaki/contracts';
 import { add, compare, isZero, multiply, quotient, round } from '../decimal.js';
+import { NO_LOT, type LotFields } from '../lots/columns.js';
 import { AutosaveStore, type Saved } from '../shared/autosave.js';
 import type { Purchase, PurchaseType } from './documents.js';
 
 type Body = BodyOf<typeof api.purchaseDocuments.create>;
 type ServerLine = Purchase['lines'][number];
 
-export interface PurchaseDraftLine {
+export interface PurchaseDraftLine extends LotFields {
   readonly key: string;
   /** Null for a charge, such as transport. */
   readonly productId: string | null;
@@ -23,6 +24,8 @@ export interface PurchaseDraftLine {
   /** Only for a charge: goods follow the catalogue. */
   readonly tvaCode?: string | undefined;
   readonly sourceLineId: string | null;
+  /** The product follows lots, so the line needs one before goods enter. */
+  readonly tracksLots: boolean;
 }
 
 export type PurchaseHeader = Partial<Omit<Body, 'type' | 'supplierId' | 'lines'>>;
@@ -57,6 +60,10 @@ export const lineFrom = (line: ServerLine, key = newKey()): PurchaseDraftLine =>
   discountRate: line.discountRate,
   tvaCode: line.productId === null ? line.tvaCode : undefined,
   sourceLineId: line.sourceLineId,
+  tracksLots: line.tracksLots ?? false,
+  lotNumber: line.lotNumber,
+  productionDate: line.productionDate,
+  expiryDate: line.expiryDate,
 });
 
 /** The TVA the supplier printed, where it is not the one we compute. */
@@ -67,6 +74,14 @@ export const printedTva = (document: Purchase) =>
         compare(tax.tvaAmount, round(quotient(multiply(tax.baseHt, tax.tvaRate), '100'), 2)) !== 0,
     )
     .map(({ tvaCode, tvaAmount }) => ({ tvaCode, tvaAmount }));
+
+export type PackagingInput = NonNullable<Body['packagingDeposits']>;
+export const packagingOf = ({ packagingDeposits = [] }: Purchase): PackagingInput =>
+  packagingDeposits.map(({ returnableId, quantity, unitDeposit }) => ({
+    returnableId,
+    quantity,
+    unitDeposit,
+  }));
 
 const headerFrom = (document: Purchase): PurchaseHeader => {
   const supplierTva = printedTva(document);
@@ -82,6 +97,7 @@ const headerFrom = (document: Purchase): PurchaseHeader => {
     correctsId: document.correctsId,
     returnsGoods: document.returnsGoods,
     ...(supplierTva.length > 0 ? { supplierTva } : {}),
+    ...(document.packagingDepositsTyped ? { packagingDeposits: packagingOf(document) } : {}),
   };
 };
 const figuresOf = (lines: readonly PurchaseDraftLine[], document: Purchase) =>
@@ -116,6 +132,14 @@ const blank = (type: PurchaseType): PurchaseState => ({
   error: null,
 });
 
+/** Dates wait for the number of their lot: alone, the server cannot tell which goods they mean. */
+const lotOf = ({ lotNumber, productionDate, expiryDate }: PurchaseDraftLine) =>
+  lotNumber === undefined
+    ? {}
+    : lotNumber
+      ? { lotNumber, productionDate, expiryDate }
+      : { lotNumber };
+
 /** A purchase paper being written. Every figure on screen is the server's. */
 export class PurchaseStore extends AutosaveStore<Purchase, PurchaseState> {
   readonly #call: ApiClient;
@@ -140,12 +164,25 @@ export class PurchaseStore extends AutosaveStore<Purchase, PurchaseState> {
     if ('discountAmount' in change) delete header.supplierTva;
     this.touch({ header });
   }
+  /** What was counted, or null to work it out from the cartons again. */
+  setPackaging(items: PackagingInput | null) {
+    const { packagingDeposits: _typed, ...header } = this.snapshot().header;
+    this.touch({ header: items ? { ...header, packagingDeposits: items } : header });
+  }
   #setLines(lines: readonly PurchaseDraftLine[]) {
     const { supplierTva: _printed, ...header } = this.snapshot().header;
     this.touch({ lines, header });
   }
   insert(line: PurchaseDraftLine) {
     this.#setLines([...this.snapshot().lines, line]);
+  }
+  /** Another line for the same goods, for what arrived in a second lot. */
+  split(key: string, twin: string) {
+    this.#setLines(
+      this.snapshot().lines.flatMap((line) =>
+        line.key === key ? [line, { ...line, key: twin, quantity: '1', ...NO_LOT }] : [line],
+      ),
+    );
   }
   update(key: string, change: Partial<Omit<PurchaseDraftLine, 'key'>>) {
     this.#setLines(
@@ -179,6 +216,7 @@ export class PurchaseStore extends AutosaveStore<Purchase, PurchaseState> {
         unitPriceHt: line.unitPriceHt,
         discountRate: line.discountRate,
         sourceLineId: line.sourceLineId,
+        ...lotOf(line),
       })),
     };
     return document

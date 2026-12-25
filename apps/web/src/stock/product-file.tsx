@@ -24,6 +24,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { compare } from '../decimal.js';
+import { ProductCrates } from '../deposits/crates.js';
 import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
@@ -88,6 +89,7 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
   const [, navigate] = useLocation();
   const [search] = useState(() => window.location.search);
   const lots = allows({ module: 'batch_fefo' }, access);
+  const crates = allows({ module: 'packaging_deposits' }, access);
   const [initial] = useState(() => {
     const blank = draftOf(product, units.find(({ code }) => code === 'PCE') ?? units[0]);
     const given = new URLSearchParams(search).get('name');
@@ -314,6 +316,13 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
                   />
                 </div>
               )}
+            </Part>
+          )}
+          {product && draft.kind === 'GOODS' && crates && (
+            <Part title={t('page.stock.deposits')}>
+              <div className={FULL}>
+                <ProductCrates product={product} />
+              </div>
             </Part>
           )}
           <Part title={t('part.other')}>

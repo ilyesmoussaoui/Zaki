@@ -119,7 +119,7 @@ export function PurchaseList({ kind }: { kind: ListKind }) {
             share: 1.4,
             figure: true,
             cell: (row: PurchaseSummary) => {
-              const left = subtract(row.totalTtc, row.settledAmount);
+              const left = subtract(row.netPayable, row.settledAmount);
               return (
                 row.status === 'VALIDATED' &&
                 isPositive(left) && <Amount value={left} className="font-semibold" />
@@ -251,14 +251,14 @@ function GroupDialog({ onClose }: { onClose: () => void }) {
                   />
                   <Figure>{item.number}</Figure>
                   <DateText value={item.issueDate} />
-                  <Amount value={item.totalTtc} className="ms-auto" />
+                  <Amount value={item.netPayable} className="ms-auto" />
                 </label>
               </li>
             ))}
           </ul>
           <p className="flex justify-between font-semibold">
-            {t('total.ttc')}
-            <Amount value={sum(taken.map(({ totalTtc }) => totalTtc))} />
+            {t('net.title')}
+            <Amount value={sum(taken.map(({ netPayable }) => netPayable))} />
           </p>
         </>
       )}

@@ -11,12 +11,14 @@ import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
-import { imports } from './imports.js';
+import { deposits } from './deposits.js';
+import { fiscal } from './fiscal.js';
+import { lots } from './lots.js';
 import { payroll } from './payroll.js';
 import { owner } from './owner.js';
 import { company } from './company.js';
 import { customFields } from './custom-fields.js';
-import { fiscal } from './fiscal.js';
+import { imports } from './imports.js';
 import { printTemplates } from './print-templates.js';
 import { prints } from './prints.js';
 import { purchasing } from './purchasing.js';
@@ -101,6 +103,8 @@ const AREAS: readonly MockArea[] = [
   purchasing,
   imports,
   stock,
+  lots,
+  deposits,
   treasury,
   fiscal,
   tours,

@@ -27,6 +27,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { call, useAction, useApi, useApiPages } from '../api.js';
 import { add, compare, isNegative, isPositive, multiply, subtract, typing } from '../decimal.js';
+import { useLotColumns, type LotFields } from '../lots/columns.js';
 import { GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
 import { AutosaveStore, useAutosave, type Saved } from '../shared/autosave.js';
@@ -535,7 +536,7 @@ function TransferEditor({
   );
 }
 
-interface ReceiveRow extends GoodsLine {
+interface ReceiveRow extends GoodsLine, LotFields {
   readonly line: TransferLine;
   /** Still on the road, in base units. */
   readonly left: string;
@@ -574,6 +575,8 @@ function TransferView({ document }: { document: Api.StockTransfer }) {
     ...goodsOf(line),
     line,
     left: subtract(line.quantity, line.receivedQuantity),
+    lotNumber: line.lot?.lotNumber,
+    expiryDate: line.lot?.expiryDate,
   }));
   const now = (row: ReceiveRow) => arrived.get(row.key) ?? row.left;
   const short = rows.filter((row) => compare(now(row), row.left) < 0);
@@ -593,8 +596,11 @@ function TransferView({ document }: { document: Api.StockTransfer }) {
       },
     });
   };
+  // Chosen when the truck was loaded: one line for each lot.
+  const lots = useLotColumns<ReceiveRow>();
   const columns: EntryColumn<ReceiveRow>[] = [
     ...useGoodsColumns<ReceiveRow>(),
+    ...lots,
     {
       key: 'sent',
       header: t('transfer.sent'),

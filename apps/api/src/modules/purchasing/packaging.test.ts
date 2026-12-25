@@ -245,8 +245,8 @@ async function buying(s: Awaited<ReturnType<typeof bottler>>) {
           returnsGoods: doc.returnsGoods,
           supplierNumber: `F-${id.slice(-6)}`,
           supplierDate: '2026-06-14',
-          ...(doc.packagingDeposits && {
-            packagingDeposits: doc.packagingDeposits.map(({ returnableId, quantity }) => ({
+          ...(doc.packagingDepositsTyped && {
+            packagingDeposits: doc.packagingDeposits?.map(({ returnableId, quantity }) => ({
               returnableId,
               quantity,
             })),
@@ -287,7 +287,11 @@ describe('packaging and lots of a supplier', () => {
 
     const invoice = await b.signed((await b.convert('FACTURE_FOURNISSEUR', receipt.id)).id);
     // The eight crates that were counted, not the ten the cartons would call for.
-    expect(invoice).toMatchObject({ packagingDepositTotal: '1200.0000', netPayable: '13100.0000' });
+    expect(invoice).toMatchObject({
+      packagingDepositsTyped: true,
+      packagingDepositTotal: '1200.0000',
+      netPayable: '13100.0000',
+    });
     ok(await b.validate(invoice.id));
     expect(await s.held(b.supplier.id)).toEqual([-8, -1200]);
     expect(await s.owed('SUPPLIER', b.supplier.id)).toBe(13100);
@@ -297,7 +301,10 @@ describe('packaging and lots of a supplier', () => {
     expect(await s.owed('SUPPLIER', b.supplier.id)).toBe(12650);
 
     const avoir = await b.signed((await b.convert('AVOIR_FOURNISSEUR', invoice.id)).id);
-    expect(avoir.packagingDepositTotal).toBe('750.0000');
+    expect(avoir).toMatchObject({
+      packagingDepositsTyped: false,
+      packagingDepositTotal: '750.0000',
+    });
     ok(await b.validate(avoir.id));
     expect(await s.held(b.supplier.id)).toEqual([0, 0]);
     expect(await s.owed('SUPPLIER', b.supplier.id)).toBe(0);
@@ -349,6 +356,44 @@ describe('packaging and lots of a supplier', () => {
       ['L1', 240],
       ['L2', 240],
     ]);
+  });
+
+  it('receives one line of an order in two lots, and bills each once', async () => {
+    const s = await bottler();
+    const b = await buying(s);
+    const order = ok(await b.create('BON_COMMANDE'));
+    ok(await b.validate(order.id));
+    const sourceLineId = (await b.read(order.id)).lines[0]?.id;
+    const line = { productId: s.water.id, packagingId: s.carton, unitPriceHt: '1000' };
+    const lot = (lotNumber: string, quantity: string) => ({
+      ...line,
+      ...{ sourceLineId, lotNumber, quantity, expiryDate: '2027-06-01' },
+    });
+    const receive = async (lines: object[]) => ok(await b.create('BON_RECEPTION', { lines }));
+
+    const much = await receive([lot('A', '6'), lot('B', '5')]);
+    expect(much.warnings).toEqual([
+      expect.objectContaining({
+        code: 'more_than_ordered',
+        params: expect.objectContaining({ lineNo: '2' }),
+      }),
+    ]);
+    const receipt = await receive([lot('A', '6'), lot('B', '4')]);
+    expect(receipt.warnings).toEqual([]);
+    ok(await b.validate(receipt.id));
+    expect((await b.read(order.id)).fulfilmentStatus).toBe('COMPLETE');
+
+    const invoice = await b.convert('FACTURE_FOURNISSEUR', receipt.id);
+    expect(invoice.lines.map((x) => [x.lotNumber, Number(x.packagingQuantity)])).toEqual([
+      ['A', 6],
+      ['B', 4],
+    ]);
+    const received = invoice.lines[0]?.sourceLineId;
+    expect(
+      await b.create('FACTURE_FOURNISSEUR', {
+        lines: ['A', 'B'].map((x) => ({ ...lot(x, '3'), sourceLineId: received })),
+      }),
+    ).toMatchObject({ status: 400, problem: { fields: [{ code: 'source_repeated' }] } });
   });
 });
 

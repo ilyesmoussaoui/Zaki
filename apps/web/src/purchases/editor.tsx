@@ -1,4 +1,5 @@
 import {
+  allows,
   Amount,
   Box,
   Button,
@@ -21,6 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { call, useAction, useApi } from '../api.js';
 import { compare } from '../decimal.js';
+import { NO_LOT, useFollowsLots, useKnownLot } from '../lots/columns.js';
 import { GoodsEntry, SupplierPicker, useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
 import { useAllPages } from '../shared/all-pages.js';
@@ -33,10 +35,12 @@ import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { DetailsDialog, PrintedTvaDialog } from './details-dialog.js';
 import { KINDS, SUPPLIERS, type Purchase, type PurchaseType } from './documents.js';
-import { newKey, oneMore, PurchaseStore } from './draft.js';
+import { newKey, oneMore, PurchaseStore, type PurchaseDraftLine } from './draft.js';
+import { LotDialog } from './lot-dialog.js';
+import { PackagingDialog } from './packaging-dialog.js';
 import { toneOf, usePurchaseColumns, type PurchaseRow } from './lines.js';
 import { useT } from './messages.js';
-import { LinkStrip, PurchaseTotals, SupplierBlock } from './parts.js';
+import { LinkStrip, PurchaseTotals, SupplierBlock, useNetLabel } from './parts.js';
 
 /** Everything else that shows purchase figures, to be asked again after a validation. */
 /** Three ways to buy without TVA, which the books keep apart. */
@@ -55,6 +59,11 @@ const TOUCHED = [
   api.products.search,
   api.stock.levels,
   api.stock.movements,
+  api.lots.list,
+  api.lots.expiring,
+  api.packagingDeposits.balances,
+  api.packagingDeposits.ofPartner,
+  api.packagingDeposits.movements,
 ];
 
 export function PurchaseEditor({
@@ -72,7 +81,11 @@ export function PurchaseEditor({
   const name = useNames();
   const toast = useToast();
   const cache = useQueryClient();
-  const { can } = useSession();
+  const { can, access } = useSession();
+  const lots = useFollowsLots();
+  const knownLot = useKnownLot();
+  const crates = allows({ module: 'packaging_deposits' }, access);
+  const netLabel = useNetLabel();
   const [location, navigate] = useLocation();
   const created = useRef(onCreated);
   useEffect(() => {
@@ -113,8 +126,9 @@ export function PurchaseEditor({
   const { container, focusCell } = useCellFocus();
   const entry = useRef<HTMLInputElement>(null);
   const [choosing, setChoosing] = useState(start === undefined);
-  const [open, setOpen] = useState<'details' | 'discard' | 'tva' | null>(null);
+  const [open, setOpen] = useState<'details' | 'discard' | 'tva' | 'packaging' | null>(null);
   const [tvaOf, setTvaOf] = useState<string | null>(null);
+  const [lotOf, setLotOf] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
@@ -160,6 +174,8 @@ export function PurchaseEditor({
       unitPriceHt: priceOf(hit.id, pack.id),
       discountRate: '0',
       sourceLineId: null,
+      tracksLots: hit.tracksLots ?? false,
+      ...(lots ? NO_LOT : {}),
     });
     if (!scanned) focusCell(key, 'quantity');
     return undefined;
@@ -185,6 +201,7 @@ export function PurchaseEditor({
       discountRate: '0',
       tvaCode: usual.code,
       sourceLineId: null,
+      tracksLots: false,
     });
     focusCell(key, 'price');
   };
@@ -209,6 +226,21 @@ export function PurchaseEditor({
       });
     });
   };
+  /** A lot already in stock brings its dates: the same number with other dates is refused. */
+  const nameLot = (line: PurchaseDraftLine, lotNumber: string | null) => {
+    store.update(line.key, { lotNumber });
+    if (lotNumber === null || line.productId === null) return;
+    void knownLot(line.productId, lotNumber).then(
+      (known) => {
+        const now = store.snapshot().lines.find(({ key }) => key === line.key);
+        if (!known || now?.lotNumber !== lotNumber || now.expiryDate) return;
+        const { productionDate, expiryDate } = known;
+        store.update(line.key, { productionDate, expiryDate });
+      },
+      // Only a convenience: the dates can still be typed.
+      () => undefined,
+    );
+  };
   const warnings = document?.warnings ?? [];
   const rows = lines.map((line): PurchaseRow => {
     const own = figures.get(line.key);
@@ -219,7 +251,8 @@ export function PurchaseEditor({
       warnings: own ? warnings.filter(({ params }) => params?.lineNo === String(own.lineNo)) : [],
     };
   });
-  const columns = usePurchaseColumns({
+  const columns = usePurchaseColumns(type, {
+    nameLot,
     update: (key, change) => {
       store.update(key, change);
     },
@@ -230,6 +263,8 @@ export function PurchaseEditor({
   });
   const currentLine = lines.find(({ key }) => key === current) ?? lines.at(-1);
 
+  const receives = type === 'BON_RECEPTION' || type === 'FACTURE_FOURNISSEUR';
+  const lotLine = type !== 'BON_COMMANDE' && currentLine?.tracksLots ? currentLine : undefined;
   const validate = async () => {
     if (busy) return;
     if (globalThis.document.activeElement instanceof HTMLElement) {
@@ -245,16 +280,22 @@ export function PurchaseEditor({
       toEntry();
       return;
     }
+    const bare = receives && lines.find((line) => line.tracksLots && line.lotNumber === null);
+    if (bare) {
+      toast(t('validate.lot', { product: bare.sku ?? bare.name }), 'bad');
+      focusCell(bare.key, 'lot');
+      return;
+    }
     setBusy(true);
     setRefusal(null);
     try {
-      const shown = document?.totalTtc;
+      const shown = document?.netPayable;
       const wasPending = store.snapshot().pending;
       const saved = await store.flush();
       if (!saved) return;
       // Nobody validates a total they have not seen.
-      if (wasPending && shown !== undefined && compare(shown, saved.totalTtc) !== 0) {
-        toast(t('validate.newTotal', { total: formatAmount(saved.totalTtc) }));
+      if (wasPending && shown !== undefined && compare(shown, saved.netPayable) !== 0) {
+        toast(t('validate.newTotal', { total: formatAmount(saved.netPayable) }));
         return;
       }
       const done = await call(api.purchaseDocuments.validate, {
@@ -297,6 +338,17 @@ export function PurchaseEditor({
         if (currentLine && currentLine.sourceLineId === null) nextUnit(currentLine);
       },
     },
+    ...(lots && type !== 'BON_COMMANDE'
+      ? [
+          {
+            combo: 'F7',
+            label: t('key.lot'),
+            run: () => {
+              if (lotLine) setLotOf(lotLine.key);
+            },
+          },
+        ]
+      : []),
     {
       combo: 'F8',
       label: t('key.discount'),
@@ -317,6 +369,7 @@ export function PurchaseEditor({
   const depots = (warehouses.data?.items ?? []).filter((item) => !item.isArchived);
   const depotId =
     header.warehouseId ?? document?.warehouseId ?? depots.find((item) => item.isDefault)?.id ?? '';
+  const lotEdited = lines.find(({ key }) => key === lotOf);
   const credit = type === 'AVOIR_FOURNISSEUR';
   const order = type === 'BON_COMMANDE';
   const identity = warnings.find(({ code }) => code === 'supplier_identity_incomplete');
@@ -346,6 +399,32 @@ export function PurchaseEditor({
               >
                 <PurchaseTotals document={document} />
               </Box>
+              {crates && (
+                <Box
+                  title={t('packaging.title')}
+                  action={
+                    <Button
+                      variant="quiet"
+                      className="text-[13px]"
+                      onClick={() => {
+                        setOpen('packaging');
+                      }}
+                    >
+                      {t('action.edit')}
+                    </Button>
+                  }
+                >
+                  <p className="text-ink2">
+                    {t(
+                      document.packagingDepositsTyped
+                        ? 'packaging.typed'
+                        : (document.packagingDeposits?.length ?? 0) > 0
+                          ? 'packaging.computed'
+                          : 'packaging.none',
+                    )}
+                  </p>
+                </Box>
+              )}
               {credit && (
                 <Box title={t('return.title')}>
                   <CheckField
@@ -358,17 +437,8 @@ export function PurchaseEditor({
                   />
                 </Box>
               )}
-              <NetPanel
-                label={t(
-                  credit
-                    ? 'net.credit'
-                    : type === 'FACTURE_FOURNISSEUR'
-                      ? 'net.title'
-                      : 'total.ttc',
-                )}
-                below={t('dza')}
-              >
-                {formatAmount(document.totalTtc)}
+              <NetPanel label={netLabel(document)} below={t('dza')}>
+                {formatAmount(document.netPayable)}
               </NetPanel>
             </>
           )
@@ -515,7 +585,7 @@ export function PurchaseEditor({
             store.remove(row.key);
           }}
           onEnd={toEntry}
-          minWidth={860}
+          minWidth={lots ? 1000 : 860}
           entry={
             <GoodsEntry
               count={lines.length}
@@ -570,6 +640,37 @@ export function PurchaseEditor({
           }}
           onClose={() => {
             setOpen(null);
+          }}
+        />
+      )}
+      {open === 'packaging' && document && (
+        <PackagingDialog
+          document={document}
+          onSave={(items) => {
+            store.setPackaging(items);
+            setOpen(null);
+          }}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
+      {lotEdited && (
+        <LotDialog
+          line={lotEdited}
+          onSave={(fields) => {
+            store.update(lotEdited.key, fields);
+            setLotOf(null);
+            focusCell(lotEdited.key, 'price');
+          }}
+          onSplit={() => {
+            const twin = newKey();
+            store.split(lotEdited.key, twin);
+            setLotOf(null);
+            focusCell(twin, 'quantity');
+          }}
+          onClose={() => {
+            setLotOf(null);
           }}
         />
       )}

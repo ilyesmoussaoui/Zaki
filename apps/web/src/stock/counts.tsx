@@ -29,6 +29,7 @@ import { useMemo, useState } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { call, useAction, useApi, useApiPages } from '../api.js';
 import { add, isNegative, isZero, multiply, subtract, typing } from '../decimal.js';
+import { useFollowsLots, useLotColumns, type LotFields } from '../lots/columns.js';
 import { useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
 import { useAllPages } from '../shared/all-pages.js';
@@ -37,6 +38,7 @@ import { LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useWarehouses } from './use-warehouses.js';
+import { FoundLotDialog } from './found-lot.js';
 import { useT } from './messages.js';
 import { inPacks } from './packs.js';
 
@@ -217,10 +219,11 @@ function NewCountDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-type SheetLine = Api.InventoryCountLine & {
-  pack: Api.Packaging | undefined;
-  base: Api.Packaging | undefined;
-};
+type SheetLine = Api.InventoryCountLine &
+  LotFields & {
+    pack: Api.Packaging | undefined;
+    base: Api.Packaging | undefined;
+  };
 type Show = 'all' | 'missing' | 'different';
 
 function CountScreen({ id }: { id: string }) {
@@ -233,7 +236,13 @@ function CountScreen({ id }: { id: string }) {
       const known = packs.get(line.productId) ?? [];
       const [base] = known;
       const pack = known.find((item) => item.isSalesDefault);
-      return { ...line, base, pack: pack === base ? undefined : pack };
+      return {
+        ...line,
+        base,
+        pack: pack === base ? undefined : pack,
+        lotNumber: line.lot?.lotNumber,
+        expiryDate: line.lot?.expiryDate,
+      };
     });
   }, [lines.data, products.data]);
   const failed = count.error ?? lines.error ?? products.error;
@@ -256,13 +265,14 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
   const [, navigate] = useLocation();
   const warehouses = useWarehouses();
   const [show, setShow] = useState<Show>('all');
-  const [asking, setAsking] = useState<'validate' | 'discard' | null>(null);
+  const [asking, setAsking] = useState<'validate' | 'discard' | 'lot' | null>(null);
   // What was typed is shown at once; the server adds it up and stays the one that counts.
   const [typed, setTyped] = useState<ReadonlyMap<string, string>>(new Map());
   const [failure, setFailure] = useState<unknown>(null);
   const { container, focusCell } = useCellFocus();
   const open = count.status === 'COUNTING' || count.status === 'DRAFT' || count.status === 'REVIEW';
   const mayCount = open && can(api.inventoryCounts.saveLines);
+  const lots = useFollowsLots();
   const depot = warehouses.find(({ id }) => id === count.warehouseId);
   const back = () => {
     navigate(COUNTS);
@@ -285,7 +295,7 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
   const discard = useAction(api.inventoryCounts.discard, { refresh: REFRESH, onDone: back });
 
   const rows = lines.map((line) => {
-    const mine = typed.get(line.productId);
+    const mine = typed.get(line.id);
     if (mine === undefined) return line;
     return {
       ...line,
@@ -313,7 +323,7 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
     const packs = parts.packs ?? '0';
     const rest = parts.rest ?? '0';
     const total = add(pack ? multiply(packs, pack.baseQuantity) : '0', rest);
-    setTyped((current) => new Map(current).set(row.productId, total));
+    setTyped((current) => new Map(current).set(row.id, total));
     setFailure(null);
     call(api.inventoryCounts.saveLines, {
       params: { id: count.id },
@@ -321,6 +331,7 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
         lines: [
           {
             productId: row.productId,
+            ...(row.lot ? { lotId: row.lot.lotId } : {}),
             counted: [
               ...(pack ? [{ packagingId: pack.id, quantity: packs }] : []),
               { packagingId: base.id, quantity: rest },
@@ -336,7 +347,7 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
         // The figure goes back to what the server has: nobody must think it was kept.
         setTyped((current) => {
           const kept = new Map(current);
-          kept.delete(row.productId);
+          kept.delete(row.id);
           return kept;
         });
         setFailure(error);
@@ -355,8 +366,10 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
   );
   useShortcuts([{ combo: 'Escape', label: t('action.close'), run: back }]);
 
+  const what = (row: SheetLine) => (row.lot ? `${row.sku}, ${row.lot.lotNumber}` : row.sku);
+  const lotColumns = useLotColumns<SheetLine>();
   const cell = (part: 'packs' | 'rest'): NonNullable<EntryColumn<SheetLine>['edit']> => ({
-    label: (row) => t(part === 'packs' ? 'count.packsOf' : 'count.restOf', { product: row.sku }),
+    label: (row) => t(part === 'packs' ? 'count.packsOf' : 'count.restOf', { product: what(row) }),
     value: (row) => typing(partsOf(row)[part]),
     enabled: (row) => part === 'rest' || row.pack !== undefined,
     commit: (row, text) => {
@@ -381,6 +394,7 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
       share: 3,
       cell: (row) => <bdi>{name(row.nameFr, row.nameAr)}</bdi>,
     },
+    ...lotColumns,
     {
       key: 'pack',
       header: t('column.unit'),
@@ -471,16 +485,28 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
             {count.notes && <bdi>{count.notes}</bdi>}
           </p>
         </div>
-        {open && can(api.inventoryCounts.discard) && (
-          <Button
-            variant="quiet"
-            onClick={() => {
-              setAsking('discard');
-            }}
-          >
-            {t('count.discard')}
-          </Button>
-        )}
+        <div className="flex gap-5">
+          {mayCount && lots && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setAsking('lot');
+              }}
+            >
+              {t('count.newLot')}
+            </Button>
+          )}
+          {open && can(api.inventoryCounts.discard) && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setAsking('discard');
+              }}
+            >
+              {t('count.discard')}
+            </Button>
+          )}
+        </div>
       </div>
       <Lanes<Show>
         label={t('count.show')}
@@ -500,7 +526,7 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
         rowKey={(row) => row.id}
         rowTone={(row) => (differs(row) ? 'warn' : isDone(row) ? 'ok' : undefined)}
         container={container}
-        minWidth={900}
+        minWidth={lots ? 1080 : 900}
       />
       {shown.length === 0 && (
         <p className="px-5 py-4 text-ink2">
@@ -519,6 +545,14 @@ function CountSheet({ count, lines }: { count: Count; lines: readonly SheetLine[
         >
           {t('count.validate')}
         </PrimaryAction>
+      )}
+      {asking === 'lot' && (
+        <FoundLotDialog
+          countId={count.id}
+          onClose={() => {
+            setAsking(null);
+          }}
+        />
       )}
       {asking === 'validate' && (
         <ConfirmDialog

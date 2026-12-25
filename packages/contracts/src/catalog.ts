@@ -230,6 +230,7 @@ const productBase = z.object({
   tvaRate: rateString.nullable(),
   unit: unit.pick({ id: true, code: true, nameFr: true, nameAr: true, allowsDecimals: true }),
   packagings: z.array(packaging),
+  tracksLots: gated(z.boolean(), { module: 'batch_fefo' }),
 });
 export const product = productBase.extend({
   familyId: uuid.nullable(),
@@ -240,7 +241,6 @@ export const product = productBase.extend({
   maxStock: z.string().nullable(),
   hsCode: z.string().nullable(),
   originCountry: z.string().nullable(),
-  tracksLots: gated(z.boolean(), { module: 'batch_fefo' }),
   customFields: customFieldsOutput,
   version,
 });
