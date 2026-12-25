@@ -216,6 +216,21 @@ describe('the G50 of January 2027', () => {
     const report = await verify(api.integrity.verify, ctx);
     expect(report).toMatchObject({ reports: [{ result: 'VALID', findings: [] }] });
 
+    // Paper shows the first 16 characters of the hash.
+    const [entry] = await t.sql<{ hash: string; id: string }>(
+      `SELECT record_hash AS hash, record_id AS id FROM isca_chain_entries
+        WHERE tenant_id = $1 ORDER BY sequence_no DESC LIMIT 1`,
+      [c.tenantId],
+    );
+    const printed = { query: { recordHash: entry?.hash.slice(0, 16) ?? '' } };
+    expect(await verify(api.integrity.lookup, ctx, printed)).toMatchObject({
+      recordId: entry?.id,
+    });
+    const other = tenantContext(await company(), FEBRUARY);
+    await expect(verify(api.integrity.lookup, other, printed)).rejects.toMatchObject({
+      code: 'resource.not_found',
+    });
+
     const checked = (now: Date) =>
       t.db.withTenant(c, (tx) => isca.declarationCheck(tx, { dossierId: c.dossierId, now }));
     expect(await checked(FEBRUARY)).toMatchObject([{ code: 'CHAIN_VERIFIED', severity: 'OK' }]);
@@ -266,6 +281,33 @@ describe('the G50 of January 2027', () => {
 describe('from month to month', () => {
   const buy = { kind: 'TVA_DEDUCTIBLE', rate: '19', baseHt: '1000', taxAmount: '190' } as const;
   const sell = { rate: '19', baseHt: '500', taxAmount: '95' } as const;
+
+  it('counts an invoice with two rates once', async () => {
+    const c = await company();
+    const [first, second] = [await newId(t), await newId(t)];
+    const bought = (sourceId: string, rate: string, taxAmount: string) => ({
+      kind: 'TVA_DEDUCTIBLE' as const,
+      sourceId,
+      sourceLineKey: rate,
+      rate,
+      baseHt: '1000',
+      taxAmount,
+    });
+    const entries = [
+      bought(first, '19', '190'),
+      bought(first, '9', '90'),
+      bought(second, '19', '190'),
+      { ...bought(second, '9', '90'), isCapitalGood: true },
+    ];
+    await record(c, entries, '2027-01-20');
+    const month = await get(c, '2027-01');
+    expect(lineOf(month, 'DEDUCTIBLE_GOODS_SERVICES')).toMatchObject({
+      base: '3000.0000',
+      amount: '470.0000',
+      documents: 2,
+    });
+    expect(lineOf(month, 'DEDUCTIBLE_CAPITAL_GOODS')).toMatchObject({ documents: 1 });
+  });
 
   it('carries the credit, and lists the months of the year', async () => {
     const c = await company();

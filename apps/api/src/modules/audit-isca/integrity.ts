@@ -139,7 +139,9 @@ export function lookUp(
 ): Answer<typeof api.integrity.lookup> {
   const { dossierId } = inDossier(ctx);
   return deps.db.withTenant(ctx, async (tx) => {
-    const entry = await tx.iscaChainEntry.findFirst({ where: { recordHash, dossierId } });
+    const entry = await tx.iscaChainEntry.findFirst({
+      where: { recordHash: { startsWith: recordHash }, dossierId },
+    });
     if (!entry) throw new AppError('resource.not_found');
     return {
       chainId: entry.chainId,

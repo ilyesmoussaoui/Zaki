@@ -159,12 +159,12 @@ describe('the proof', () => {
     open('/fiscal/integrity');
     const field = await screen.findByLabelText('Empreinte');
     await user.type(field, 'abc{Enter}');
-    expect(await screen.findByText(/compte 64 chiffres/)).toBeTruthy();
+    expect(await screen.findByText(/au moins 16 caractères/)).toBeTruthy();
     await user.clear(field);
     await user.type(field, `${'b'.repeat(64)}{Enter}`);
     expect(await screen.findByText('Empreinte inconnue')).toBeTruthy();
     await user.clear(field);
-    await user.type(field, `${'a'.repeat(64)}{Enter}`);
+    await user.type(field, 'A1B2 c3d4 e5f6 0718{Enter}');
     expect(await screen.findByText(/^FAC-/)).toBeTruthy();
   });
 
