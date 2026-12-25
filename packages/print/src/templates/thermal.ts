@@ -164,7 +164,7 @@ ${company('company')}
   <div class="line" data-each="lines">
     <p class="name">{{description}}</p>
     <p class="small" data-each="lots">{{t.lot}} ${n('code')} ${n('expiry')}</p>
-    <div class="row"><span>${n('packagingQuantity')} {{unit}}</span><span>${n('baseQuantity')} {{baseUnit}}</span></div>
+    <div class="row"><span>{{packages}}</span><span>{{pieces}}</span></div>
   </div>
 </section>
 <section class="sums">

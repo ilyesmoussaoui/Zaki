@@ -183,6 +183,13 @@ describe('data written on the page', () => {
   });
 });
 
+it('keeps a number in front of its unit, whichever language the unit is in', () => {
+  const { html } = render(SAMPLES.chargement, { locale: 'ar', paper: 'THERMAL_80' });
+  // One isolated piece: the browser orders it by its first letter.
+  expect(html).toContain('<bdi>90\u00a0Fardeau × 6</bdi>');
+  expect(html).toContain('<bdi>20\u00a0كرتون × 24</bdi>');
+});
+
 describe('proof', () => {
   const proof = {
     sellerNif: '000016000012345',

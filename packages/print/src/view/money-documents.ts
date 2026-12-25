@@ -41,7 +41,8 @@ const RECEIPT_WORDS = {
     titleKey: 'PAYMENT_RECEIVED',
     introKey: 'wordsReceipt',
     totalKey: 'totalReceived',
-    partnerKey: 'customer',
+    // A client, or a supplier who gives money back.
+    partnerKey: 'payer',
   },
   REFUNDED: {
     titleKey: 'PAYMENT_REFUNDED',
