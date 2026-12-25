@@ -9,4 +9,6 @@ export const purchasingErrors = {
   'purchasing.credit_exceeds_invoice': 409,
   /** The TVA typed is more than one dinar away from ours. `params`: tvaCode, expected. */
   'purchasing.supplier_tva_mismatch': 409,
+  /** The charges of an import file are credited in the file, where their cost is taken back too. */
+  'purchasing.belongs_to_import': 409,
 } as const satisfies Record<string, number>;

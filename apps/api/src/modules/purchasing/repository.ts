@@ -38,6 +38,12 @@ export const findDocuments = (
     orderBy: { id: 'asc' },
   });
 
+/** False for an invoice of charges only. */
+export const hasGoods = async (tx: TenantTx, documentId: string): Promise<boolean> =>
+  (await tx.purchaseDocumentLine.count({
+    where: { documentId, product: { kind: 'GOODS' } },
+  })) > 0;
+
 /** For the verifier, which checks every company of a customer. */
 export const findAnywhere = (tx: TenantTx, ids: readonly string[]): Promise<DocumentRow[]> =>
   tx.purchaseDocument.findMany({ where: { id: { in: [...ids] } }, include: parts });

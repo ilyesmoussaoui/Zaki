@@ -871,13 +871,13 @@ model Currency {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  supplierAccounts  SupplierAccount[]
-  purchaseDocuments PurchaseDocument[]
-  treasuryAccounts  TreasuryAccount[]
-  exchangeRates     ExchangeRate[]
-  importFiles       ImportFile[]
-  importInvoices    ImportInvoice[]
-  importCharges     ImportCharge[]
+  supplierAccounts      SupplierAccount[]
+  purchaseDocuments     PurchaseDocument[]
+  treasuryAccounts      TreasuryAccount[]
+  exchangeRates         ExchangeRate[]
+  importFiles           ImportFile[]
+  importInvoices        ImportInvoice[]
+  importChargeDocuments ImportChargeDocument[]
 
   @@map("currencies")
 }
@@ -1388,6 +1388,7 @@ model User {
   idempotencyKeys                       IdempotencyKey[]
   supervisorApprovalsAsRequestedBy      SupervisorApproval[]       @relation("SupervisorApproval_requestedBy")
   supervisorApprovalsAsApprovedBy       SupervisorApproval[]       @relation("SupervisorApproval_approvedBy")
+  importCostings                        ImportCosting[]
 
   @@id([tenantId, id])
   @@unique([tenantId, username])
@@ -2052,6 +2053,7 @@ model ProductPackaging {
   productReturnables            ProductReturnable[]
   salesDocumentLines            SalesDocumentLine[]
   purchaseDocumentLines         PurchaseDocumentLine[]
+  importInvoiceLines            ImportInvoiceLine[]
 
   @@id([tenantId, id])
   @@unique([tenantId, productId, level, baseQuantity])
@@ -2327,10 +2329,10 @@ model Partner {
   deliveryRouteStops             DeliveryRouteStop[]
   tourVisits                     TourVisit[]
   importFiles                    ImportFile[]
-  importCharges                  ImportCharge[]
   journalEntryLines              JournalEntryLine[]
   lettrageGroups                 LettrageGroup[]
   portalUsers                    PortalUser[]
+  importChargeDocuments          ImportChargeDocument[]
 
   @@id([tenantId, id])
   @@unique([tenantId, code])
@@ -2631,6 +2633,7 @@ model Warehouse {
   purchaseDocuments             PurchaseDocument[]
   purchaseDocumentLines         PurchaseDocumentLine[]
   vehicle                       Vehicle?
+  importFiles                   ImportFile[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -3685,16 +3688,18 @@ model PurchaseDocument {
   validatedBy   User?             @relation("PurchaseDocument_validatedBy", fields: [tenantId, validatedById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   chain         IscaChain?        @relation(fields: [tenantId, dossierId, chainId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  stockOperations               StockOperation[]
-  packagingDepositMovements     PackagingDepositMovement[]
-  purchaseDocumentsAsCorrects   PurchaseDocument[]         @relation("PurchaseDocument_corrects")
-  purchaseDocumentLines         PurchaseDocumentLine[]
-  purchaseDocumentTaxes         PurchaseDocumentTax[]
-  purchaseDocumentLinksAsSource PurchaseDocumentLink[]     @relation("PurchaseDocumentLink_source")
-  purchaseDocumentLinksAsTarget PurchaseDocumentLink[]     @relation("PurchaseDocumentLink_target")
-  partnerLedgerEntries          PartnerLedgerEntry[]
-  paymentSchedules              PaymentSchedule[]
-  importCharges                 ImportCharge[]
+  stockOperations                 StockOperation[]
+  packagingDepositMovements       PackagingDepositMovement[]
+  purchaseDocumentsAsCorrects     PurchaseDocument[]         @relation("PurchaseDocument_corrects")
+  purchaseDocumentLines           PurchaseDocumentLine[]
+  purchaseDocumentTaxes           PurchaseDocumentTax[]
+  purchaseDocumentLinksAsSource   PurchaseDocumentLink[]     @relation("PurchaseDocumentLink_source")
+  purchaseDocumentLinksAsTarget   PurchaseDocumentLink[]     @relation("PurchaseDocumentLink_target")
+  partnerLedgerEntries            PartnerLedgerEntry[]
+  paymentSchedules                PaymentSchedule[]
+  importInvoices                  ImportInvoice[]
+  importChargeDocumentsAsPurchase ImportChargeDocument[]     @relation("ImportChargeDocument_purchase")
+  importChargeDocumentsAsCredit   ImportChargeDocument[]     @relation("ImportChargeDocument_credit")
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -5637,9 +5642,32 @@ enum ImportChargeKind {
   DEMURRAGE
   BANK_FEE
   INLAND_TRANSPORT
+  /// Précompte on goods for resale: an advance on income tax, never a cost
+  INCOME_TAX_ADVANCE
+  /// The part of a TVA that cannot be deducted, for example under a prorata
+  TVA_NOT_RECOVERED
   OTHER
 
   @@map("import_charge_kind")
+}
+
+enum ImportChargeDocumentKind {
+  /// Customs declaration (D10) and what is paid with it
+  CUSTOMS
+  /// Invoice of a carrier, forwarding agent, port or bank
+  SUPPLIER
+
+  @@map("import_charge_document_kind")
+}
+
+enum ImportChargeDocumentStatus {
+  /// Counts in the cost, and is not owed yet
+  ESTIMATE
+  /// Registered as a supplier invoice
+  POSTED
+  CANCELLED
+
+  @@map("import_charge_document_status")
 }
 
 enum AllocationKey {
@@ -5696,46 +5724,59 @@ model ImportFile {
   shippedOn        DateTime?        @map("shipped_on") @db.Date
   arrivedOn        DateTime?        @map("arrived_on") @db.Date
   clearedOn        DateTime?        @map("cleared_on") @db.Date
+  /// Where the goods enter stock
+  warehouseId      String?          @map("warehouse_id") @db.Uuid
+  receivedOn       DateTime?        @map("received_on") @db.Date
   costedAt         DateTime?        @map("costed_at") @db.Timestamptz(3)
+  closedAt         DateTime?        @map("closed_at") @db.Timestamptz(3)
   notes            String?          @db.Text
-  /// Optimistic lock, incremented on every update
+  /// Optimistic lock, incremented on every update of the file or of anything in it
   version          Int              @default(1)
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  dossier  Dossier  @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  partner  Partner  @relation(fields: [tenantId, partnerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  currency Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  dossier   Dossier    @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  partner   Partner    @relation(fields: [tenantId, partnerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  currency  Currency   @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  warehouse Warehouse? @relation(fields: [tenantId, dossierId, warehouseId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  purchaseDocuments PurchaseDocument[]
-  importInvoices    ImportInvoice[]
-  importCharges     ImportCharge[]
+  purchaseDocuments     PurchaseDocument[]
+  importInvoices        ImportInvoice[]
+  importChargeDocuments ImportChargeDocument[]
+  importCostings        ImportCosting[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
   @@unique([tenantId, dossierId, number])
   @@index([tenantId, partnerId])
+  @@index([tenantId, dossierId, warehouseId])
   @@map("import_files")
 }
 
 model ImportInvoice {
-  tenantId      String   @map("tenant_id") @db.Uuid
-  dossierId     String   @map("dossier_id") @db.Uuid
-  id            String   @default(uuid(7)) @db.Uuid
-  importFileId  String   @map("import_file_id") @db.Uuid
-  number        String   @db.VarChar(80)
-  invoiceDate   DateTime @map("invoice_date") @db.Date
-  currencyCode  String   @map("currency_code") @db.VarChar(3)
-  exchangeRate  Decimal  @map("exchange_rate") @db.Decimal(18, 8)
-  amountForeign Decimal  @map("amount_foreign") @db.Decimal(18, 4)
-  amountDzd     Decimal  @map("amount_dzd") @db.Decimal(18, 4)
-  fileId        String?  @map("file_id") @db.Uuid
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenantId           String    @map("tenant_id") @db.Uuid
+  dossierId          String    @map("dossier_id") @db.Uuid
+  id                 String    @default(uuid(7)) @db.Uuid
+  importFileId       String    @map("import_file_id") @db.Uuid
+  number             String    @db.VarChar(80)
+  invoiceDate        DateTime  @map("invoice_date") @db.Date
+  currencyCode       String    @map("currency_code") @db.VarChar(3)
+  exchangeRate       Decimal   @map("exchange_rate") @db.Decimal(18, 8)
+  amountForeign      Decimal   @map("amount_foreign") @db.Decimal(18, 4)
+  amountDzd          Decimal   @map("amount_dzd") @db.Decimal(18, 4)
+  fileId             String?   @map("file_id") @db.Uuid
+  dueDate            DateTime? @map("due_date") @db.Date
+  /// Our registration of it, written when the goods are received
+  purchaseDocumentId String?   @map("purchase_document_id") @db.Uuid
+  /// DZD paid above (positive) or below the amount recorded, once the difference is settled
+  exchangeDifference Decimal?  @map("exchange_difference") @db.Decimal(18, 4)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  importFile ImportFile  @relation(fields: [tenantId, dossierId, importFileId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
-  currency   Currency    @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
-  file       StoredFile? @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  importFile       ImportFile        @relation(fields: [tenantId, dossierId, importFileId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
+  currency         Currency          @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  file             StoredFile?       @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  purchaseDocument PurchaseDocument? @relation(fields: [tenantId, dossierId, purchaseDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
   importInvoiceLines ImportInvoiceLine[]
 
@@ -5743,27 +5784,39 @@ model ImportInvoice {
   @@unique([tenantId, dossierId, id])
   @@unique([tenantId, importFileId, number])
   @@index([tenantId, dossierId, importFileId])
+  @@index([tenantId, dossierId, purchaseDocumentId])
   @@map("import_invoices")
 }
 
 model ImportInvoiceLine {
-  tenantId         String   @map("tenant_id") @db.Uuid
-  dossierId        String   @map("dossier_id") @db.Uuid
-  id               String   @default(uuid(7)) @db.Uuid
-  invoiceId        String   @map("invoice_id") @db.Uuid
-  lineNo           Int      @map("line_no")
-  productId        String   @map("product_id") @db.Uuid
-  hsCode           String?  @map("hs_code") @db.VarChar(20)
-  quantity         Decimal  @db.Decimal(18, 4)
-  unitPriceForeign Decimal  @map("unit_price_foreign") @db.Decimal(18, 4)
-  amountForeign    Decimal  @map("amount_foreign") @db.Decimal(18, 4)
-  netWeightKg      Decimal? @map("net_weight_kg") @db.Decimal(18, 4)
-  volumeM3         Decimal? @map("volume_m3") @db.Decimal(18, 4)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenantId          String    @map("tenant_id") @db.Uuid
+  dossierId         String    @map("dossier_id") @db.Uuid
+  id                String    @default(uuid(7)) @db.Uuid
+  invoiceId         String    @map("invoice_id") @db.Uuid
+  lineNo            Int       @map("line_no")
+  productId         String    @map("product_id") @db.Uuid
+  hsCode            String?   @map("hs_code") @db.VarChar(20)
+  packagingId       String?   @map("packaging_id") @db.Uuid
+  packagingQuantity Decimal   @map("packaging_quantity") @db.Decimal(18, 4)
+  /// In base units
+  quantity          Decimal   @db.Decimal(18, 4)
+  /// For one packaging
+  unitPriceForeign  Decimal   @map("unit_price_foreign") @db.Decimal(18, 4)
+  amountForeign     Decimal   @map("amount_foreign") @db.Decimal(18, 4)
+  /// Of the whole line
+  netWeightKg       Decimal?  @map("net_weight_kg") @db.Decimal(18, 4)
+  volumeM3          Decimal?  @map("volume_m3") @db.Decimal(18, 4)
+  lotNumber         String?   @map("lot_number") @db.VarChar(80)
+  productionDate    DateTime? @map("production_date") @db.Date
+  expiryDate        DateTime? @map("expiry_date") @db.Date
+  /// DZD already in the stock ledger or in the cost of sales. Null until the goods are received
+  bookedCost        Decimal?  @map("booked_cost") @db.Decimal(18, 4)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  invoice ImportInvoice @relation(fields: [tenantId, dossierId, invoiceId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
-  product Product       @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  invoice   ImportInvoice     @relation(fields: [tenantId, dossierId, invoiceId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
+  product   Product           @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  packaging ProductPackaging? @relation(fields: [tenantId, packagingId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   landedCostAllocations LandedCostAllocation[]
 
@@ -5772,42 +5825,122 @@ model ImportInvoiceLine {
   @@unique([tenantId, invoiceId, lineNo])
   @@index([tenantId, dossierId, invoiceId])
   @@index([tenantId, productId])
+  @@index([tenantId, packagingId])
   @@map("import_invoice_lines")
 }
 
-model ImportCharge {
-  tenantId           String           @map("tenant_id") @db.Uuid
-  dossierId          String           @map("dossier_id") @db.Uuid
-  id                 String           @default(uuid(7)) @db.Uuid
-  importFileId       String           @map("import_file_id") @db.Uuid
-  kind               ImportChargeKind
-  partnerId          String?          @map("partner_id") @db.Uuid
-  purchaseDocumentId String?          @map("purchase_document_id") @db.Uuid
-  label              String           @db.VarChar(240)
-  amountForeign      Decimal?         @map("amount_foreign") @db.Decimal(18, 4)
-  currencyCode       String?          @map("currency_code") @db.VarChar(3)
-  exchangeRate       Decimal?         @map("exchange_rate") @db.Decimal(18, 8)
-  amountDzd          Decimal          @map("amount_dzd") @db.Decimal(18, 4)
-  tvaAmount          Decimal          @default(0) @map("tva_amount") @db.Decimal(18, 4)
-  /// False for recoverable TVA, which never enters the cost
-  isCapitalised      Boolean          @default(true) @map("is_capitalised")
-  allocationKey      AllocationKey    @default(VALUE) @map("allocation_key")
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+/// One paper that brings charges: the customs declaration, or an invoice of a third party.
+/// Before it arrives, the same row holds the estimate.
+model ImportChargeDocument {
+  tenantId           String                     @map("tenant_id") @db.Uuid
+  dossierId          String                     @map("dossier_id") @db.Uuid
+  id                 String                     @default(uuid(7)) @db.Uuid
+  importFileId       String                     @map("import_file_id") @db.Uuid
+  kind               ImportChargeDocumentKind
+  status             ImportChargeDocumentStatus @default(ESTIMATE)
+  partnerId          String?                    @map("partner_id") @db.Uuid
+  number             String?                    @db.VarChar(80)
+  documentDate       DateTime?                  @map("document_date") @db.Date
+  dueDate            DateTime?                  @map("due_date") @db.Date
+  currencyCode       String                     @map("currency_code") @db.VarChar(3)
+  exchangeRate       Decimal                    @default(1) @map("exchange_rate") @db.Decimal(18, 8)
+  /// Our registration of it, once posted
+  purchaseDocumentId String?                    @map("purchase_document_id") @db.Uuid
+  /// The avoir that cancelled it
+  creditDocumentId   String?                    @map("credit_document_id") @db.Uuid
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   importFile       ImportFile        @relation(fields: [tenantId, dossierId, importFileId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
   partner          Partner?          @relation(fields: [tenantId, partnerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  purchaseDocument PurchaseDocument? @relation(fields: [tenantId, dossierId, purchaseDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
-  currency         Currency?         @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  currency         Currency          @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  purchaseDocument PurchaseDocument? @relation("ImportChargeDocument_purchase", fields: [tenantId, dossierId, purchaseDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  creditDocument   PurchaseDocument? @relation("ImportChargeDocument_credit", fields: [tenantId, dossierId, creditDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  landedCostAllocations LandedCostAllocation[]
+  importCharges     ImportCharge[]
+  importChargeTaxes ImportChargeTax[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
   @@index([tenantId, dossierId, importFileId])
   @@index([tenantId, partnerId])
   @@index([tenantId, dossierId, purchaseDocumentId])
+  @@index([tenantId, dossierId, creditDocumentId])
+  @@map("import_charge_documents")
+}
+
+model ImportCharge {
+  tenantId      String           @map("tenant_id") @db.Uuid
+  dossierId     String           @map("dossier_id") @db.Uuid
+  id            String           @default(uuid(7)) @db.Uuid
+  documentId    String           @map("document_id") @db.Uuid
+  lineNo        Int              @map("line_no")
+  kind          ImportChargeKind
+  label         String           @db.VarChar(240)
+  /// In the currency of the document
+  amountForeign Decimal          @map("amount_foreign") @db.Decimal(18, 4)
+  amountDzd     Decimal          @map("amount_dzd") @db.Decimal(18, 4)
+  tvaCode       String?          @map("tva_code") @db.VarChar(20)
+  /// False for what is recovered later and never enters the cost
+  isCapitalised Boolean          @default(true) @map("is_capitalised")
+  allocationKey AllocationKey    @default(VALUE) @map("allocation_key")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  document ImportChargeDocument @relation(fields: [tenantId, dossierId, documentId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  landedCostAllocations LandedCostAllocation[]
+
+  @@id([tenantId, id])
+  @@unique([tenantId, dossierId, id])
+  @@unique([tenantId, documentId, lineNo])
+  @@index([tenantId, dossierId, documentId])
   @@map("import_charges")
+}
+
+/// TVA of a charge document, in dinars, as printed on it
+model ImportChargeTax {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  dossierId  String   @map("dossier_id") @db.Uuid
+  id         String   @default(uuid(7)) @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  tvaCode    String   @map("tva_code") @db.VarChar(20)
+  baseHt     Decimal  @map("base_ht") @db.Decimal(18, 4)
+  tvaAmount  Decimal  @map("tva_amount") @db.Decimal(18, 4)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  document ImportChargeDocument @relation(fields: [tenantId, dossierId, documentId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@unique([tenantId, documentId, tvaCode])
+  @@index([tenantId, dossierId, documentId])
+  @@map("import_charge_taxes")
+}
+
+/// Each time the landed cost was carried to stock. Rows are only added.
+model ImportCosting {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  dossierId    String   @map("dossier_id") @db.Uuid
+  id           String   @default(uuid(7)) @db.Uuid
+  importFileId String   @map("import_file_id") @db.Uuid
+  costedOn     DateTime @map("costed_on") @db.Date
+  userId       String?  @map("user_id") @db.Uuid
+  /// Landed cost of the whole file after this step
+  totalCost    Decimal  @map("total_cost") @db.Decimal(18, 4)
+  /// Added to the value of goods still in stock
+  stockPart    Decimal  @map("stock_part") @db.Decimal(18, 4)
+  /// Added to the cost of goods already sold
+  soldPart     Decimal  @map("sold_part") @db.Decimal(18, 4)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  importFile ImportFile @relation(fields: [tenantId, dossierId, importFileId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  user       User?      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@index([tenantId, dossierId, importFileId])
+  @@index([tenantId, userId])
+  @@map("import_costings")
 }
 
 /// Share of one charge carried by one product line. The sum equals the charge exactly.

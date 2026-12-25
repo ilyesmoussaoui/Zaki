@@ -5,6 +5,7 @@ export { files } from './files.js';
 export * from './catalog.js';
 export * from './inventory.js';
 export * from './purchasing.js';
+export * from './imports.js';
 export * from './clients.js';
 export * from './sales.js';
 export * from './treasury.js';
