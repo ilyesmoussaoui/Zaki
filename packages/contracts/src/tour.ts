@@ -206,8 +206,10 @@ export const tourClient = legalParty.extend({
   /** Null: no ceiling. */
   creditLimit: decimalString.nullable(),
   blocksOnCreditLimit: z.boolean(),
-  /** Invoices, uninvoiced BLs and cheques not yet cashed, less payments, at loading. */
-  exposure: decimalString,
+  /** Invoices and uninvoiced BLs, less payments, at loading. */
+  owed: decimalString,
+  /** Checks and drafts received but not yet cashed. They still count against the ceiling. */
+  pendingInstruments: positiveDecimalString,
   openItems: z.array(openItem),
   /** Place in the tour. Null: known client, not on today's route. */
   position: z.int().nullable(),
@@ -248,6 +250,8 @@ export const tourPlan = z.object({
   route: z.object({ id: uuid, name: z.string() }).nullable(),
   driver: z.object({
     id: uuid,
+    /** The account every action of this tour is recorded under. */
+    userId: uuid,
     fullName: z.string(),
     /** Printed on a BL that stands in for an invoice (decree 05-468, art. 15). */
     idNumber: nullableText,
@@ -263,6 +267,8 @@ export const tourPlan = z.object({
     lastClosedOn: fiscalDate.nullable(),
     cumulativeSalesTtc: decimalString,
   }),
+  /** Where checks go. They never enter the cashbox. Null: this company takes no checks. */
+  checkPortfolio: z.object({ id: uuid, code: z.string() }).nullable(),
   /** The slip that travels with the goods: `BT-2027-000012`. */
   loadingSlip: z.object({ transferId: uuid, number: z.string(), date: fiscalDate }),
   load: z.array(loadLine),
