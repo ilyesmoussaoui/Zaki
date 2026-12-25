@@ -3641,73 +3641,75 @@ enum PurchaseDocumentType {
 }
 
 model PurchaseDocument {
-  tenantId              String               @map("tenant_id") @db.Uuid
-  dossierId             String               @map("dossier_id") @db.Uuid
-  id                    String               @default(uuid(7)) @db.Uuid
-  type                  PurchaseDocumentType
-  status                DocumentStatus       @default(DRAFT)
-  draftRef              String?              @map("draft_ref") @db.VarChar(40)
-  seriesId              String?              @map("series_id") @db.Uuid
-  fiscalYear            Int?                 @map("fiscal_year")
-  numberValue           BigInt?              @map("number_value")
+  tenantId               String               @map("tenant_id") @db.Uuid
+  dossierId              String               @map("dossier_id") @db.Uuid
+  id                     String               @default(uuid(7)) @db.Uuid
+  type                   PurchaseDocumentType
+  status                 DocumentStatus       @default(DRAFT)
+  draftRef               String?              @map("draft_ref") @db.VarChar(40)
+  seriesId               String?              @map("series_id") @db.Uuid
+  fiscalYear             Int?                 @map("fiscal_year")
+  numberValue            BigInt?              @map("number_value")
   /// Our internal reference
-  number                String?              @db.VarChar(60)
+  number                 String?              @db.VarChar(60)
   /// The number printed by the supplier
-  supplierNumber        String?              @map("supplier_number") @db.VarChar(80)
-  supplierDate          DateTime?            @map("supplier_date") @db.Date
-  correctsId            String?              @map("corrects_id") @db.Uuid
+  supplierNumber         String?              @map("supplier_number") @db.VarChar(80)
+  supplierDate           DateTime?            @map("supplier_date") @db.Date
+  correctsId             String?              @map("corrects_id") @db.Uuid
   /// AVOIR_FOURNISSEUR: goods went back. False for a price reduction
-  returnsGoods          Boolean              @default(false) @map("returns_goods")
-  issueDate             DateTime             @map("issue_date") @db.Date
-  dueDate               DateTime?            @map("due_date") @db.Date
-  expectedOn            DateTime?            @map("expected_on") @db.Date
-  establishmentId       String?              @map("establishment_id") @db.Uuid
-  partnerId             String               @map("partner_id") @db.Uuid
-  warehouseId           String?              @map("warehouse_id") @db.Uuid
-  importFileId          String?              @map("import_file_id") @db.Uuid
-  rulesetId             String?              @map("ruleset_id") @db.Uuid
-  paymentMode           PaymentMode?         @map("payment_mode")
-  currencyCode          String               @map("currency_code") @db.VarChar(3)
-  exchangeRate          Decimal              @default(1) @map("exchange_rate") @db.Decimal(18, 8)
-  totalHt               Decimal              @default(0) @map("total_ht") @db.Decimal(18, 4)
-  discountAmount        Decimal              @default(0) @map("discount_amount") @db.Decimal(18, 4)
-  totalTva              Decimal              @default(0) @map("total_tva") @db.Decimal(18, 4)
-  totalTtc              Decimal              @default(0) @map("total_ttc") @db.Decimal(18, 4)
-  stampDuty             Decimal              @default(0) @map("stamp_duty") @db.Decimal(18, 4)
-  packagingDepositTotal Decimal              @default(0) @map("packaging_deposit_total") @db.Decimal(18, 4)
-  netPayable            Decimal              @default(0) @map("net_payable") @db.Decimal(18, 4)
+  returnsGoods           Boolean              @default(false) @map("returns_goods")
+  issueDate              DateTime             @map("issue_date") @db.Date
+  dueDate                DateTime?            @map("due_date") @db.Date
+  expectedOn             DateTime?            @map("expected_on") @db.Date
+  establishmentId        String?              @map("establishment_id") @db.Uuid
+  partnerId              String               @map("partner_id") @db.Uuid
+  warehouseId            String?              @map("warehouse_id") @db.Uuid
+  importFileId           String?              @map("import_file_id") @db.Uuid
+  rulesetId              String?              @map("ruleset_id") @db.Uuid
+  paymentMode            PaymentMode?         @map("payment_mode")
+  currencyCode           String               @map("currency_code") @db.VarChar(3)
+  exchangeRate           Decimal              @default(1) @map("exchange_rate") @db.Decimal(18, 8)
+  totalHt                Decimal              @default(0) @map("total_ht") @db.Decimal(18, 4)
+  discountAmount         Decimal              @default(0) @map("discount_amount") @db.Decimal(18, 4)
+  totalTva               Decimal              @default(0) @map("total_tva") @db.Decimal(18, 4)
+  totalTtc               Decimal              @default(0) @map("total_ttc") @db.Decimal(18, 4)
+  stampDuty              Decimal              @default(0) @map("stamp_duty") @db.Decimal(18, 4)
+  packagingDepositTotal  Decimal              @default(0) @map("packaging_deposit_total") @db.Decimal(18, 4)
+  /// Typed or counted on the draft, so no longer worked out from the lines
+  packagingDepositsTyped Boolean              @default(false) @map("packaging_deposits_typed")
+  netPayable             Decimal              @default(0) @map("net_payable") @db.Decimal(18, 4)
   /// Frozen at validation, needed to deduct the TVA
-  supplierRc            String?              @map("supplier_rc") @db.VarChar(30)
-  supplierNif           String?              @map("supplier_nif") @db.VarChar(20)
-  supplierLegalName     String?              @map("supplier_legal_name") @db.VarChar(240)
-  scanFileId            String?              @map("scan_file_id") @db.Uuid
-  notes                 String?              @db.Text
-  customFields          Json                 @default("{}") @map("custom_fields") @db.JsonB
-  createdById           String?              @map("created_by_id") @db.Uuid
-  validatedById         String?              @map("validated_by_id") @db.Uuid
-  validatedAt           DateTime?            @map("validated_at") @db.Timestamptz(3)
-  discardedAt           DateTime?            @map("discarded_at") @db.Timestamptz(3)
-  discardReason         String?              @map("discard_reason") @db.Text
+  supplierRc             String?              @map("supplier_rc") @db.VarChar(30)
+  supplierNif            String?              @map("supplier_nif") @db.VarChar(20)
+  supplierLegalName      String?              @map("supplier_legal_name") @db.VarChar(240)
+  scanFileId             String?              @map("scan_file_id") @db.Uuid
+  notes                  String?              @db.Text
+  customFields           Json                 @default("{}") @map("custom_fields") @db.JsonB
+  createdById            String?              @map("created_by_id") @db.Uuid
+  validatedById          String?              @map("validated_by_id") @db.Uuid
+  validatedAt            DateTime?            @map("validated_at") @db.Timestamptz(3)
+  discardedAt            DateTime?            @map("discarded_at") @db.Timestamptz(3)
+  discardReason          String?              @map("discard_reason") @db.Text
   /// Projection
-  settledAmount         Decimal              @default(0) @map("settled_amount") @db.Decimal(18, 4)
+  settledAmount          Decimal              @default(0) @map("settled_amount") @db.Decimal(18, 4)
   /// Projection
-  creditedAmount        Decimal              @default(0) @map("credited_amount") @db.Decimal(18, 4)
+  creditedAmount         Decimal              @default(0) @map("credited_amount") @db.Decimal(18, 4)
   /// Projection
-  settlementStatus      SettlementStatus     @default(UNPAID) @map("settlement_status")
+  settlementStatus       SettlementStatus     @default(UNPAID) @map("settlement_status")
   /// Projection
-  cancellationStatus    CancellationStatus   @default(NONE) @map("cancellation_status")
+  cancellationStatus     CancellationStatus   @default(NONE) @map("cancellation_status")
   /// Projection
-  fulfilmentStatus      FulfilmentStatus     @default(NOT_APPLICABLE) @map("fulfilment_status")
+  fulfilmentStatus       FulfilmentStatus     @default(NOT_APPLICABLE) @map("fulfilment_status")
   /// Set when the row is validated
-  chainId               String?              @map("chain_id") @db.Uuid
+  chainId                String?              @map("chain_id") @db.Uuid
   /// Position in the chain, not the document number
-  sequenceNo            BigInt?              @map("sequence_no")
-  prevHash              String?              @map("prev_hash") @db.Char(64)
-  recordHash            String?              @map("record_hash") @db.Char(64)
+  sequenceNo             BigInt?              @map("sequence_no")
+  prevHash               String?              @map("prev_hash") @db.Char(64)
+  recordHash             String?              @map("record_hash") @db.Char(64)
   /// Optimistic lock, incremented on every update
-  version               Int                  @default(1)
-  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version                Int                  @default(1)
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   dossier       Dossier           @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   series        NumberingSeries?  @relation(fields: [tenantId, dossierId, seriesId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -7192,22 +7194,22 @@ enum ReplicationMode {
 
 /// One row per tenant that lives on its own server. None for a cloud tenant
 model ReplicationTenant {
-  tenantId      String          @id @map("tenant_id") @db.Uuid
+  tenantId      String              @id @map("tenant_id") @db.Uuid
   mode          ReplicationMode
   /// The server that writes
-  nodeId        String          @map("node_id") @db.Uuid
+  nodeId        String              @map("node_id") @db.Uuid
   /// Last batch sealed (SOURCE) or applied (REPLICA)
-  lastSeq       BigInt          @default(0) @map("last_seq")
-  lastHash      String          @map("last_hash") @db.Char(64)
+  lastSeq       BigInt              @default(0) @map("last_seq")
+  lastHash      String              @map("last_hash") @db.Char(64)
   /// Vendor bundle installed here, so an unchanged one is not sent again
-  bundleHash    String?         @map("bundle_hash") @db.Char(64)
-  lastContactAt DateTime?       @map("last_contact_at") @db.Timestamptz(3)
+  bundleHash    String?             @map("bundle_hash") @db.Char(64)
+  lastContactAt DateTime?           @map("last_contact_at") @db.Timestamptz(3)
   /// Health of the server: version, last backup, disk space
-  report        Json?           @db.JsonB
+  report        Json?               @db.JsonB
   /// Copying starts when every transaction that began before this one has ended
   startedXid    Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()")) @map("started_xid")
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   node SyncNode @relation(fields: [tenantId, nodeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 

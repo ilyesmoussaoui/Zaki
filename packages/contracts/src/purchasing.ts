@@ -254,6 +254,8 @@ const summaryShape = {
   totalHt: z.string(),
   totalTva: z.string(),
   totalTtc: z.string(),
+  /** What is owed: TTC plus the deposits on packaging. */
+  netPayable: z.string(),
   settledAmount: z.string(),
   settlementStatus: z.enum(['UNPAID', 'PARTIAL', 'PAID']),
   /** For an order: what has been received. For a receipt: what has been invoiced. */
@@ -307,8 +309,8 @@ export const purchaseDocument = z.object({
   /** Returnable packaging of the supplier. Outside HT and TVA, inside `netPayable`. */
   packagingDeposits: gated(z.array(documentDeposit), withDeposits),
   packagingDepositTotal: gated(z.string(), withDeposits),
-  /** What is owed: TTC plus deposits. */
-  netPayable: z.string(),
+  /** Typed or counted, so no longer worked out from the packagings of the lines. */
+  packagingDepositsTyped: gated(z.boolean(), withDeposits),
   taxes: z.array(
     z.object({
       tvaCode: z.string(),
@@ -370,6 +372,7 @@ const purchaseInput = z.object({
         discountRate: rateString.default('0'),
         /** The product's code when left out. Required for a charge. */
         tvaCode: z.string().max(20).optional(),
+        /** Two lines may receive the same line of an order, one for each lot. */
         sourceLineId: uuid.nullable().optional(),
         /**
          * Goods that follow lots need a number and an expiry date to be received. The date may
@@ -382,7 +385,7 @@ const purchaseInput = z.object({
     )
     .min(1)
     .max(1000),
-  /** Left out: what the packagings of the lines call for. */
+  /** Left out: what the packagings of the lines call for. Typed ones must be sent every time. */
   packagingDeposits: gated(documentDepositInput.optional(), withDeposits),
   /**
    * The TVA printed by the supplier, when it differs from ours by rounding. Accepted up to one
