@@ -1,10 +1,9 @@
-export { allocateNumber, type LegalNumber, type NumberedDocument } from './numbering.js';
-export type { DossierScope } from './ports.js';
-export { rulesetById, rulesetFor, type LegalRuleset } from './rulesets.js';
-export {
-  recordTaxEntries,
-  type NewTaxEntry,
-  type PartnerSnapshot,
-  type RecordedTaxEntry,
-} from './tax-entries.js';
-export type { NonDeductibleReason } from './domain/tax-point.js';
+import type { FiscalDz } from './contract.js';
+import { numbering } from './numbering.js';
+import { rulesetById, rulesetOn } from './rulesets.js';
+import { taxEntries } from './tax-entries.js';
+
+export type * from './contract.js';
+
+/** What other modules call while they validate a document. It holds no state. */
+export const fiscalDz: FiscalDz = { rulesetOn, rulesetById, ...numbering, ...taxEntries };

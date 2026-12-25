@@ -56,6 +56,12 @@ export interface RulesetHeader {
   readonly effectiveTo: string | null;
 }
 
+/** A published ruleset, as the API gives it to the engine, the browser and the van. */
+export interface LegalRuleset extends RulesetHeader, RulesetContent {
+  readonly id: string;
+  readonly contentSha256: string;
+}
+
 // --- Reading ----------------------------------------------------------------------------
 
 const missing = (key: string) => new FiscalError('RULESET_INCOMPLETE', { key });

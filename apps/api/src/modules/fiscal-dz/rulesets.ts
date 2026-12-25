@@ -1,22 +1,9 @@
-import { rulesetHash, toAmount, type RulesetContent } from '@zaki/fiscal-engine';
+import { rulesetHash, toAmount, type LegalRuleset, type RulesetContent } from '@zaki/fiscal-engine';
 import type { Prisma, TenantTx } from '../../platform/database/index.js';
 import { AppError } from '../../platform/kernel/index.js';
 import { fromDbDate, toDbDate, type IsoDate } from './domain/dates.js';
 
-/** A published ruleset with everything the engine computes from. */
-export interface LegalRuleset {
-  readonly id: string;
-  readonly code: string;
-  readonly version: number;
-  readonly legalReference: string;
-  readonly effectiveFrom: IsoDate;
-  readonly effectiveTo: IsoDate | null;
-  /** Goes into every hashed document, next to the code and version. */
-  readonly sha256: string;
-  readonly content: RulesetContent;
-}
-
-const parts = {
+export const rulesetParts = {
   legalTvaRates: { orderBy: { code: 'asc' } },
   legalStampBrackets: { orderBy: { lowerExclusive: 'asc' } },
   legalIrgBrackets: { orderBy: { lowerExclusive: 'asc' } },
@@ -25,12 +12,12 @@ const parts = {
   legalParameters: { orderBy: { key: 'asc' } },
   legalG50Lines: { orderBy: { position: 'asc' } },
 } satisfies Prisma.LegalRulesetInclude;
-type Row = Prisma.LegalRulesetGetPayload<{ include: typeof parts }>;
+type Row = Prisma.LegalRulesetGetPayload<{ include: typeof rulesetParts }>;
 
 const amount = (value: { toFixed(): string }) => toAmount(value.toFixed());
 const optional = (value: { toFixed(): string } | null) => (value === null ? null : amount(value));
 
-const toContent = (row: Row): RulesetContent => ({
+export const toContent = (row: Row): RulesetContent => ({
   tvaRates: row.legalTvaRates.map((r) => ({
     code: r.code,
     rate: amount(r.rate),
@@ -76,28 +63,27 @@ const toContent = (row: Row): RulesetContent => ({
 });
 
 function toRuleset(row: Row): LegalRuleset {
-  const ruleset = {
-    id: row.id,
+  const content = toContent(row);
+  const header = {
     code: row.code,
     version: row.version,
     legalReference: row.legalReference,
     effectiveFrom: fromDbDate(row.effectiveFrom),
     effectiveTo: row.effectiveTo && fromDbDate(row.effectiveTo),
-    content: toContent(row),
   };
-  const sha256 = rulesetHash(ruleset, ruleset.content);
+  const contentSha256 = rulesetHash(header, content);
   // Rates that no longer match what was published must not reach an invoice.
-  if (sha256 !== row.contentSha256) {
+  if (contentSha256 !== row.contentSha256) {
     throw new AppError('fiscal.ruleset_invalid', { params: { code: row.code } });
   }
-  return { ...ruleset, sha256 };
+  return { id: row.id, ...header, ...content, contentSha256 };
 }
 
 /**
  * The one published ruleset for a date. There is no fallback: without one, nothing legal can
  * be validated for that date. Which date to ask for is in fiscal-dz.md, section 2.3.
  */
-export async function rulesetFor(tx: TenantTx, date: IsoDate): Promise<LegalRuleset> {
+export async function rulesetOn(tx: TenantTx, date: IsoDate): Promise<LegalRuleset> {
   const day = toDbDate(date);
   const row = await tx.legalRuleset.findFirst({
     where: {
@@ -105,7 +91,7 @@ export async function rulesetFor(tx: TenantTx, date: IsoDate): Promise<LegalRule
       effectiveFrom: { lte: day },
       OR: [{ effectiveTo: null }, { effectiveTo: { gte: day } }],
     },
-    include: parts,
+    include: rulesetParts,
   });
   if (!row) throw new AppError('fiscal.ruleset_missing', { params: { date } });
   return toRuleset(row);
@@ -115,7 +101,7 @@ export async function rulesetFor(tx: TenantTx, date: IsoDate): Promise<LegalRule
 export async function rulesetById(tx: TenantTx, id: string): Promise<LegalRuleset> {
   const row = await tx.legalRuleset.findFirst({
     where: { id, status: { not: 'DRAFT' } },
-    include: parts,
+    include: rulesetParts,
   });
   if (!row) throw new AppError('resource.not_found');
   return toRuleset(row);

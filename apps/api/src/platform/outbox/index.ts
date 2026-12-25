@@ -1,3 +1,4 @@
+import type { EventPayload, EventType } from '@zaki/contracts';
 import type { Database, Prisma, TenantTx } from '../database/index.js';
 import type { ApiModule, DomainEvent, EventHandler } from '../kernel/index.js';
 
@@ -25,6 +26,15 @@ export async function publishEvent(tx: TenantTx, e: NewEvent): Promise<void> {
     },
   });
 }
+
+/** Events that other modules rely on. Their shape is in packages/contracts/src/events.ts. */
+export const publishDomainEvent = <T extends EventType>(
+  tx: TenantTx,
+  e: Omit<NewEvent, 'type' | 'payload'> & {
+    readonly type: T;
+    readonly payload: EventPayload<T>;
+  },
+): Promise<void> => publishEvent(tx, { ...e, payload: e.payload as Prisma.InputJsonValue });
 
 export interface Log {
   info(details: object, message: string): void;
