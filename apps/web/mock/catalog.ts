@@ -319,12 +319,11 @@ export const catalog: MockArea = () => [
   route(api.products.update, ({ params, body }) => {
     const product = productOf(params.id);
     if (product.version !== body.version) throw new MockProblem('resource.version_conflict');
-    const { packagings, baseUnitId, ...changes } = body;
+    const { packagings, ...changes } = body;
     Object.assign(product, changes, {
       version: product.version + 1,
       tvaRate: TVA[body.tvaCode ?? product.tvaCode] ?? null,
       ...(packagings ? { packagings: packsFrom(packagings) } : {}),
-      ...(baseUnitId ? { unit: found(UNITS.find(({ id }) => id === baseUnitId)) } : {}),
     });
     return plainProduct(product);
   }),

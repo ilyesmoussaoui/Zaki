@@ -153,6 +153,7 @@ model PlatformUser {
   publisherCommitments  PublisherCommitment[]
   impersonationSessions ImpersonationSession[]
   legalRulesets         LegalRuleset[]
+  nodeEnrollments       NodeEnrollment[]
 
   @@map("platform_users")
 }
@@ -1523,17 +1524,20 @@ model SyncNode {
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   license License? @relation(fields: [tenantId, licenseId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  dossiers          Dossier[]
-  userSessions      UserSession[]
-  auditLogs         AuditLog[]
-  dailyClosings     DailyClosing[]
-  numberingSerieses NumberingSeries[]
-  iscaChains        IscaChain[]
-  iscaTenantSeals   IscaTenantSeal[]
-  vehicles          Vehicle[]
-  vanTours          VanTour[]
-  syncEnvelopes     SyncEnvelope[]
-  syncCursors       SyncCursor[]
+  dossiers           Dossier[]
+  userSessions       UserSession[]
+  auditLogs          AuditLog[]
+  dailyClosings      DailyClosing[]
+  numberingSerieses  NumberingSeries[]
+  iscaChains         IscaChain[]
+  iscaTenantSeals    IscaTenantSeal[]
+  vehicles           Vehicle[]
+  vanTours           VanTour[]
+  syncEnvelopes      SyncEnvelope[]
+  syncCursors        SyncCursor[]
+  replicationTenants ReplicationTenant[]
+  replicationBatches ReplicationBatch[]
+  nodeEnrollments    NodeEnrollment[]
 
   @@id([tenantId, id])
   @@unique([tenantId, code])
@@ -3474,6 +3478,9 @@ model SalesDocumentTax {
   tvaRate         Decimal  @map("tva_rate") @db.Decimal(9, 4)
   baseHt          Decimal  @map("base_ht") @db.Decimal(18, 4)
   tvaAmount       Decimal  @map("tva_amount") @db.Decimal(18, 4)
+  /// Part of the base that belongs to services. Its TVA falls due when the client pays
+  serviceHt       Decimal  @default(0) @map("service_ht") @db.Decimal(18, 4)
+  serviceTva      Decimal  @default(0) @map("service_tva") @db.Decimal(18, 4)
   exemptionReason String?  @map("exemption_reason") @db.Text
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -4227,6 +4234,8 @@ model TreasuryTransaction {
   reversesId      String?                 @map("reverses_id") @db.Uuid
   reference       String?                 @db.VarChar(120)
   label           String                  @db.VarChar(240)
+  /// What it settled when it was recorded, as hashed. Later matches are not added
+  settles         Json                    @default("[]") @db.JsonB
   createdById     String?                 @map("created_by_id") @db.Uuid
   /// Set when the row is validated
   chainId         String?                 @map("chain_id") @db.Uuid
@@ -4254,6 +4263,7 @@ model TreasuryTransaction {
   @@unique([tenantId, dossierId, id])
   @@unique([tenantId, dossierId, chainId, sequenceNo])
   @@index([tenantId, dossierId, accountId, occurredAt])
+  @@index([tenantId, dossierId, accountId, sequenceNo])
   @@index([tenantId, dossierId, paymentId])
   @@index([tenantId, dossierId, instrumentId])
   @@index([tenantId, dossierId, sessionId])
@@ -4745,6 +4755,7 @@ model IscaChainEntry {
   @@unique([tenantId, chainId, sequenceNo])
   @@unique([tenantId, recordType, recordId])
   @@index([tenantId, dossierId, chainId])
+  @@index([tenantId, dossierId, occurredAt])
   @@map("isca_chain_entries")
 }
 
@@ -4829,6 +4840,10 @@ model ChainVerification {
   result                VerificationResult
   firstBrokenSequenceNo BigInt?            @map("first_broken_sequence_no")
   findings              Json               @default("[]") @db.JsonB
+  /// All of them; `findings` keeps the first 200
+  findingsCount         Int                @default(0) @map("findings_count")
+  /// Record types whose rows were compared field by field
+  comparedTypes         String[]           @default([]) @map("compared_types")
   runById               String?            @map("run_by_id") @db.Uuid
   createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -7042,4 +7057,99 @@ model IdempotencyKey {
   @@unique([tenantId, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+// Replication between a customer's own server and the cloud --------------------------------
+// docs/spec/on-premise.md
+
+enum ReplicationMode {
+  /// This installation writes and sends its changes up
+  SOURCE
+  /// This installation holds a read-only copy
+  REPLICA
+
+  @@map("replication_mode")
+}
+
+/// One row per tenant that lives on its own server. None for a cloud tenant
+model ReplicationTenant {
+  tenantId      String          @id @map("tenant_id") @db.Uuid
+  mode          ReplicationMode
+  /// The server that writes
+  nodeId        String          @map("node_id") @db.Uuid
+  /// Last batch sealed (SOURCE) or applied (REPLICA)
+  lastSeq       BigInt          @default(0) @map("last_seq")
+  lastHash      String          @map("last_hash") @db.Char(64)
+  /// Vendor bundle installed here, so an unchanged one is not sent again
+  bundleHash    String?         @map("bundle_hash") @db.Char(64)
+  lastContactAt DateTime?       @map("last_contact_at") @db.Timestamptz(3)
+  /// Health of the server: version, last backup, disk space
+  report        Json?           @db.JsonB
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  node SyncNode @relation(fields: [tenantId, nodeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("replication_tenants")
+}
+
+/// Changes not yet sealed into a batch. Written by a trigger only
+model ReplicationLog {
+  tenantId  String              @map("tenant_id") @db.Uuid
+  seq       BigInt              @default(autoincrement())
+  /// Tells which transactions have ended
+  xid       Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()"))
+  tableName String              @map("table_name") @db.VarChar(63)
+  operation String              @db.Char(1)
+  rowData   Json                @map("row_data") @db.JsonB
+
+  @@id([tenantId, seq])
+  @@map("replication_log")
+}
+
+/// Signed, hash-linked batches of changes. Kept for a while on both sides, for recovery
+model ReplicationBatch {
+  tenantId       String    @map("tenant_id") @db.Uuid
+  nodeId         String    @map("node_id") @db.Uuid
+  nodeSeq        BigInt    @map("node_seq")
+  /// The exact text that was hashed
+  payload        String    @db.Text
+  payloadHash    String    @map("payload_hash") @db.Char(64)
+  prevHash       String    @map("prev_hash") @db.Char(64)
+  batchHash      String    @map("batch_hash") @db.Char(64)
+  signature      String    @db.Text
+  changeCount    Int       @map("change_count")
+  sealedAt       DateTime  @map("sealed_at") @db.Timestamptz(3)
+  /// When the cloud confirmed it
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+
+  node SyncNode @relation(fields: [tenantId, nodeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, nodeId, nodeSeq])
+  @@map("replication_batches")
+}
+
+/// One-time code that links a server to a customer
+model NodeEnrollment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  nodeId         String    @map("node_id") @db.Uuid
+  codeHash       String    @unique @map("code_hash") @db.Char(64)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(3)
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  /// The first licence, agreed when the code is made
+  licenseDays    Int       @map("license_days")
+  graceDays      Int       @map("grace_days")
+  /// The lost server whose records the new one takes over
+  replacesNodeId String?   @map("replaces_node_id") @db.Uuid
+  createdById    String    @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  node      SyncNode     @relation(fields: [tenantId, nodeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy PlatformUser @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, nodeId])
+  @@index([createdById])
+  @@map("node_enrollments")
 }

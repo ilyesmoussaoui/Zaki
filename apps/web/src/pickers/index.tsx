@@ -8,6 +8,7 @@ import {
   problemOf,
   Quantity,
   useScanner,
+  useShortcuts,
   useToast,
   type LookupColumn,
 } from '@zaki/ui';
@@ -15,7 +16,7 @@ import { api, type api as Api } from '@zaki/contracts';
 import { formatQuantity } from '@zaki/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { keyOf } from '@zaki/ui/data';
-import { useDeferredValue, useState, type Ref } from 'react';
+import { useDeferredValue, useState, type Ref, type RefObject } from 'react';
 import { call, useApi } from '../api.js';
 import { quotient, sum } from '../decimal.js';
 import { useNames } from '../shared/names.js';
@@ -291,7 +292,15 @@ export function GoodsEntry({
   count,
   onUp,
   ...picker
-}: Parameters<typeof ProductPicker>[0] & { count: number; onUp?: () => void }) {
+}: Omit<Parameters<typeof ProductPicker>[0], 'inputRef'> & {
+  count: number;
+  inputRef: RefObject<HTMLInputElement | null>;
+  onUp?: () => void;
+}) {
+  const t = useT();
+  useShortcuts([
+    { combo: 'F2', label: t('key.product'), run: () => picker.inputRef.current?.focus() },
+  ]);
   return (
     <div
       className="flex h-10 items-center gap-3 ps-5 pe-3"

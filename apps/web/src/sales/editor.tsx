@@ -334,7 +334,6 @@ export function DraftEditor({
     ...(credit
       ? []
       : [
-          { combo: 'F2', label: t('key.product'), run: toEntry },
           {
             combo: 'F4',
             label: t('key.client'),

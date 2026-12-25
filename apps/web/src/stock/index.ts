@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import type { AreaScreens } from '../areas.js';
+import type { AreaScreens } from '../area-screens.js';
 
 export const stock: AreaScreens = {
   '/stock/products': lazy(async () => ({ default: (await import('./products.js')).Products })),

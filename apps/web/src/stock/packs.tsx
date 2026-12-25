@@ -1,6 +1,6 @@
-import { Figure } from '@zaki/ui';
+import { Figure, Quantity } from '@zaki/ui';
 import type { api } from '@zaki/contracts';
-import { compare, isNegative, multiply, quotient, subtract, typing } from '../decimal.js';
+import { compare, isNegative, isZero, multiply, quotient, subtract, typing } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 
 type Pack = Pick<api.Packaging, 'nameFr' | 'nameAr' | 'containsQuantity' | 'baseQuantity' | 'id'>;
@@ -38,4 +38,22 @@ export function inPacks(
   const packs = quotient(size, pack.baseQuantity).replace(/\..*$/, '');
   const rest = subtract(size, multiply(packs, pack.baseQuantity));
   return { packs: negative && packs !== '0' ? `-${packs}` : packs, rest };
+}
+
+/** "412 Carton + 6": a figure in base units, said the way the depot counts. */
+export function InPacks({ quantity, pack }: { quantity: string; pack: api.Packaging | undefined }) {
+  const name = useNames();
+  const parts = inPacks(quantity, pack);
+  if (!parts || !pack) return null;
+  return (
+    <>
+      <Quantity value={parts.packs} /> {name(pack.nameFr, pack.nameAr)}
+      {!isZero(parts.rest) && (
+        <>
+          {' + '}
+          <Quantity value={parts.rest} />
+        </>
+      )}
+    </>
+  );
 }

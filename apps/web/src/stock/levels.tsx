@@ -29,7 +29,7 @@ import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
 import { OperationSheet } from './operation.js';
-import { inPacks } from './packs.js';
+import { InPacks } from './packs.js';
 import { PRODUCTS } from './products.js';
 
 export const LEVELS = '/stock/levels';
@@ -344,7 +344,6 @@ function ProductCard({ productId }: { productId: string }) {
         ]
       : []),
   ];
-  const packs = held && inPacks(held.onHand, pack);
   return (
     <Workspace
       aside={
@@ -364,15 +363,14 @@ function ProductCard({ productId }: { productId: string }) {
               <Line label={t('levels.available')} strong ruled>
                 <Quantity value={held.available} />
               </Line>
-              {packs && pack && (
+              {!isZero(held.inTransit) && (
+                <Line label={t('levels.inTransit')}>
+                  <Quantity value={held.inTransit} />
+                </Line>
+              )}
+              {pack && (
                 <p className="text-end text-label text-ink2">
-                  <Quantity value={packs.packs} /> {name(pack.nameFr, pack.nameAr)}
-                  {!isZero(packs.rest) && (
-                    <>
-                      {' + '}
-                      <Quantity value={packs.rest} />
-                    </>
-                  )}
+                  <InPacks quantity={held.onHand} pack={pack} />
                 </p>
               )}
               <Line label={t('levels.min')}>

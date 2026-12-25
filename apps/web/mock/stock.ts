@@ -110,6 +110,15 @@ PRODUCTS.forEach((product, seat) => {
 });
 MOVEMENTS.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
+/** Shipped and not yet received, over every transfer. */
+const onRoad = (productId: string) =>
+  sum(
+    TRANSFERS.filter(({ status }) => status === 'IN_TRANSIT' || status === 'PARTIALLY_RECEIVED')
+      .flatMap(({ lines }) => lines)
+      .filter((line) => line.productId === productId)
+      .map((line) => subtract(line.quantity, line.receivedQuantity)),
+  );
+
 const levelOf = (product: SampleProduct, warehouseId?: string): api.StockLevel => {
   const holds = product.stock.filter((item) => !warehouseId || item.warehouseId === warehouseId);
   const onHand = sum(holds.map((item) => item.onHand));
@@ -119,6 +128,7 @@ const levelOf = (product: SampleProduct, warehouseId?: string): api.StockLevel =
     onHand,
     reserved,
     available: subtract(onHand, reserved),
+    inTransit: warehouseId ? '0' : onRoad(product.id),
     minQuantity: product.minStock,
     isLow: compare(onHand, product.minStock) <= 0,
     warehouses: holds.map((item) => ({

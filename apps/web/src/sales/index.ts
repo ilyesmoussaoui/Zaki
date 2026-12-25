@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import type { AreaScreens } from '../areas.js';
+import type { AreaScreens } from '../area-screens.js';
 
 const page = () => import('./page.js');
 export const sales: AreaScreens = {

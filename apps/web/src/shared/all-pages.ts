@@ -22,7 +22,7 @@ export function useAllPages<E extends Endpoint>(
         const page = (await call(
           endpoint,
           {
-            ...input,
+            ...(input as object),
             query: { ...query, limit: 100, ...(cursor ? { cursor } : {}) },
           } as CallInput<E>,
           { signal },

@@ -29,7 +29,7 @@ import { backWith, changesOf, FULL, HALF, Part, THIRD, wayBack } from '../shared
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
-import { inPacks } from './packs.js';
+import { InPacks } from './packs.js';
 import {
   bodyOf,
   draftOf,
@@ -149,6 +149,7 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
   );
   const figure = { code: true, inputMode: 'decimal' } as const;
   const none = { value: '', label: t('product.noFamily') };
+  const noBrand = { value: '', label: t('product.noBrand') };
 
   return (
     <>
@@ -258,7 +259,7 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
               disabled={!mayEdit}
               value={draft.brandId}
               options={[
-                none,
+                noBrand,
                 ...(brands.data?.items.map((item) => ({ value: item.id, label: item.name })) ?? []),
               ]}
               onChange={(brandId) => {
@@ -557,25 +558,11 @@ function StockAside({ product }: { product: Api.Product }) {
           {hit.stock.length === 0 && <p className="text-ink2">{t('aside.empty')}</p>}
           {hit.stock.map((item) => {
             const depot = warehouses.data?.items.find(({ id }) => id === item.warehouseId);
-            const packs = inPacks(item.onHand, pack);
             return (
               <Line
                 key={item.warehouseId}
                 label={depot && name(depot.name, depot.nameAr)}
-                note={
-                  packs &&
-                  pack && (
-                    <>
-                      <Quantity value={packs.packs} /> {name(pack.nameFr, pack.nameAr)}
-                      {packs.rest !== '0' && (
-                        <>
-                          {' + '}
-                          <Quantity value={packs.rest} />
-                        </>
-                      )}
-                    </>
-                  )
-                }
+                note={<InPacks quantity={item.onHand} pack={pack} />}
               >
                 <Quantity value={item.onHand} />
               </Line>
