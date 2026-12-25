@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { endpoint } from './endpoint.js';
+import { fileAnswer } from './files.js';
 import { gated } from './gating.js';
 import {
   decimalString,
@@ -849,6 +850,16 @@ export const expenses = {
     params: idParams,
     response: expense,
   }),
+  /** The photo or scan added with the expense. */
+  receipt: endpoint({
+    id: 'expenses.receipt',
+    method: 'GET',
+    path: '/api/v1/expenses/:id/receipt',
+    access: readExpenses,
+    params: idParams,
+    response: fileAnswer,
+    download: true,
+  }),
   /** Recorded and paid at once. Reverse its payment to undo it. */
   create: endpoint({
     id: 'expenses.create',
@@ -1048,6 +1059,11 @@ const closingFigures = {
 export const closingPreview = z.object({
   ...closingFigures,
   denominations: z.array(denomination),
+  /**
+   * What the centimes of the day can leave missing or extra, since nobody can pay them in cash.
+   * A difference within these needs no reason and no approval.
+   */
+  rounding: z.object({ missing: decimalString, extra: decimalString }),
   /** False when this day is already closed or has not begun. */
   canClose: z.boolean(),
 });
@@ -1057,6 +1073,8 @@ export const dailyClosing = z.object({
   counted: decimalString,
   difference: decimalString,
   differenceReason: z.string().nullable(),
+  /** The difference is only centimes that could not be paid in cash. */
+  isRounding: z.boolean(),
   /** Null when only the total was counted. */
   counts: counts.nullable(),
   closedBy: personName,
@@ -1092,6 +1110,7 @@ export const dailyClosings = {
         expected: decimalString,
         counted: decimalString,
         difference: decimalString,
+        isRounding: z.boolean(),
         closedBy: personName,
         closedAt: instant,
       }),
@@ -1115,7 +1134,8 @@ export const dailyClosings = {
     response: closingPreview,
   }),
   /**
-   * Final. A difference needs a reason, and `treasury.closing.difference` or a supervisor's PIN.
+   * Final. A difference larger than `rounding` needs a reason, and `treasury.closing.difference`
+   * or a supervisor's PIN.
    * For the PIN: subject `treasury_account`, the cashbox id, facts `businessDate`, `expected`,
    * `counted`.
    */

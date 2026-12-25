@@ -12,6 +12,7 @@ import {
   sum,
 } from '../src/decimal.js';
 import { openItemsOf } from './clients.js';
+import { files } from './company.js';
 import { found, page, uuid, type Answer, type MockArea } from './kit.js';
 import { PURCHASES, SUPPLIERS } from './purchasing.js';
 import {
@@ -418,7 +419,12 @@ function addExpense(
   label: string,
   tax: { ht: string; tva: string; code: string | null; deductible: boolean },
   part: Part,
-  { date = TODAY, quiet = false, partnerId = null as string | null } = {},
+  {
+    date = TODAY,
+    quiet = false,
+    partnerId = null as string | null,
+    receiptFileId = null as string | null,
+  } = {},
 ): Expense {
   const total = add(tax.ht, tax.tva);
   const payment = pay(
@@ -439,7 +445,7 @@ function addExpense(
     tvaAmount: tax.tva,
     tvaDeductible: tax.deductible,
     amountTtc: total,
-    receiptFileId: null,
+    receiptFileId,
     payment: {
       id: payment.id,
       number: payment.number,
@@ -511,20 +517,38 @@ function preview(account: Account): Preview {
     firstSequenceNo: today.at(-1)?.sequenceNo ?? null,
     lastSequenceNo: today[0]?.sequenceNo ?? null,
     denominations: [...api.DENOMINATIONS],
+    rounding: roundingOf(today),
     canClose: account.lastClosedOn !== businessDate,
   };
 }
+/** The centimes of the day: what nobody could hand over, or give back. */
+function roundingOf(moves: typeof MOVEMENTS): Preview['rounding'] {
+  const parts = moves.flatMap(({ amount, direction }) => {
+    const above = `0.${amount.split('.')[1] ?? '0'}`;
+    if (isZero(above)) return [];
+    const below = subtract('1', above);
+    return [
+      direction === 'IN' ? { missing: above, extra: below } : { missing: below, extra: above },
+    ];
+  });
+  return {
+    missing: sum(parts.map(({ missing }) => missing)),
+    extra: sum(parts.map(({ extra }) => extra)),
+  };
+}
 function seal(account: Account, counts: Closing['counts'], extra: Partial<Closing> = {}): Closing {
-  const { denominations: _, canClose: __, ...figures } = preview(account);
+  const { denominations: _, canClose: __, rounding: ___, ...figures } = preview(account);
   const counted = sum(
     Object.entries(counts ?? {}).map(([coin, count]) => multiply(coin, String(count))),
   );
+  const difference = extra.difference ?? subtract(counted, figures.expected);
   const closing: Closing = {
     ...figures,
     id: uuid(),
     counted,
-    difference: subtract(counted, figures.expected),
+    difference,
     differenceReason: null,
+    isRounding: !isZero(difference) && !extra.differenceReason,
     counts,
     closedBy: CASHIER,
     closedAt: new Date().toISOString(),
@@ -641,7 +665,7 @@ function seed() {
     { ...past, date: day(-1), unallocated: '0' },
   );
   spend(1, 'Loyer du dépôt Blida', '180000', { account: BANK, date: day(-4), ...past });
-  spend(0, 'Gasoil camion 2', '4550', past);
+  spend(0, 'Gasoil camion 2', '4550.6', past);
   spend(2, 'Réparation du transpalette', '12000', { tva: '2280', date: day(-2), ...past });
   const cash = (client: { id: string } | undefined, amount: string, advance = '0') =>
     pay(
@@ -1013,6 +1037,9 @@ export const treasury: MockArea = () => [
     ),
   ),
   route(api.expenses.get, ({ params }) => found(EXPENSES.find(({ id }) => id === params.id))),
+  route(api.expenses.receipt, ({ params }) =>
+    found(files.get(EXPENSES.find(({ id }) => id === params.id)?.receiptFileId ?? '')),
+  ),
   route(api.expenses.create, ({ body }) => {
     const { id, code, nameFr, nameAr } = found(
       CATEGORIES.find((item) => item.id === body.categoryId),
@@ -1027,7 +1054,7 @@ export const treasury: MockArea = () => [
         deductible: body.tva?.deductible ?? false,
       },
       body,
-      { partnerId: body.partnerId ?? null },
+      { partnerId: body.partnerId ?? null, receiptFileId: body.receiptFileId ?? null },
     );
   }),
 

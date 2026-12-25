@@ -118,8 +118,12 @@ export function eventHandlers(deps: OwnerDeps): EventHandler[] {
       });
     }),
     known('treasury.day.closed.v1', async (w, day, event) => {
-      const { accountName, date, counted, difference } = day;
-      if (!D(difference).eq(ZERO) && reaches(w.rule('CASH_DIFFERENCE'), difference)) {
+      const { accountName, date, counted, difference, isRounding } = day;
+      if (
+        !isRounding &&
+        !D(difference).eq(ZERO) &&
+        reaches(w.rule('CASH_DIFFERENCE'), difference)
+      ) {
         await w.tell({
           facts: { code: 'CASH_DIFFERENCE', data: { accountName, date, counted, difference } },
           key: event.aggregateId,

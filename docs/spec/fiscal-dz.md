@@ -479,11 +479,13 @@ Content:
 
 ```
 expected   = opening + cash receipts + stamp received − refunds − expenses ± transfers
-difference = counted − expected            (posted as its own treasury entry, reason required)
+difference = counted − expected            (posted as its own treasury entry, reason required beyond rounding)
 opening(n) = counted(n − 1)
 running(n) = running(n − 1) + sales TTC of the day − avoirs TTC of the day
 ```
 Example: opening 5,000.00; receipts 21,438.42; stamp 215.00; expense 1,200.00; transfer to bank 20,000.00. Expected **5,453.42**. Counted 5,450.00. Difference **−3.42**.
+
+**Rounding.** Centimes cannot be paid in cash, so each cash movement that has some is settled at the dinar just below or just above. A difference that these centimes can explain needs no reason and is shown as rounding. A larger one is a cash difference. This is a software choice, not a rule of law.
 
 A van closes its own cashbox at the end of its tour, on the device. Its stock count is a separate hashed operation.
 

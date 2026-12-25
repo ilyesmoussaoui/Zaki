@@ -1,4 +1,5 @@
 import { api } from '@zaki/contracts';
+import { D, type Decimal } from '@zaki/fiscal-engine';
 import { renderDocument, type PrintSnapshotInput } from '@zaki/print';
 import { sampleSeller } from '@zaki/print/samples';
 import { randomUUID } from 'node:crypto';
@@ -169,6 +170,40 @@ describe('the daily closing', () => {
     expect(await w.balanceOf(cash)).toBe('4500.0000');
     w.at('2027-03-11T17:00:00Z');
     expect(await preview()).toMatchObject({ opening: '4500.0000', expected: '4500.0000' });
+    await w.verifyBooks();
+  });
+
+  it('takes missing centimes as rounding, without a reason or a supervisor', async () => {
+    await receive('200.42');
+    const seen = await preview();
+    const { expected, businessDate, rounding } = seen;
+    const whole = D(expected).floor();
+    expect(D(rounding.missing).toFixed(4)).toBe(D(expected).minus(whole).toFixed(4));
+    const without = ['treasury.closing.difference'] as const;
+    const count = (total: Decimal) => ({
+      businessDate,
+      expected,
+      counts: { 1: Number(total.toFixed(0)) },
+    });
+    // One dinar less is no longer rounding.
+    const short = await close(count(whole.minus('1')), { without });
+    expect(short.code).toBe('treasury.difference_reason_required');
+
+    const { body, code } = await close(count(whole), { without });
+    expect(code).toBeUndefined();
+    const difference = `-${rounding.missing}`;
+    expect(body).toMatchObject({ difference, differenceReason: null, isRounding: true });
+    expect((await w.ok(api.dailyClosings.list)).items[0]).toMatchObject({ isRounding: true });
+    // It is still a movement of its own, and the drawer holds what was counted.
+    expect(await w.balanceOf(cash)).toBe(whole.toFixed(4));
+    const { items } = await w.ok(api.treasuryMovements.list, { query: { accountId: cash } });
+    expect(items[0]).toMatchObject({ kind: 'CASH_DIFFERENCE', closingId: body.id });
+    const [event] = await w.t.sql<{ rounding: boolean }>(
+      `SELECT (payload->>'isRounding')::boolean AS rounding FROM outbox_events
+        WHERE aggregate_id = $1`,
+      [body.id],
+    );
+    expect(event?.rounding).toBe(true);
     await w.verifyBooks();
   });
 

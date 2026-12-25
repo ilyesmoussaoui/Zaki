@@ -3,9 +3,11 @@ import {
   cashDayTotals,
   countedTotal,
   D,
+  isRoundingGap,
   runningTotal,
   toAmount,
   ZERO,
+  type CashRounding,
   type DailyClosingRecord,
 } from '@zaki/fiscal-engine';
 import type { z } from 'zod';
@@ -69,7 +71,12 @@ async function draftClosing(
   tx: TenantTx,
   v: ValidationScope,
   account: AccountRow,
-): Promise<{ figures: Draft; canClose: boolean; movementIds: string[] }> {
+): Promise<{
+  figures: Draft;
+  canClose: boolean;
+  movementIds: string[];
+  rounding: CashRounding;
+}> {
   const { oldestOpenDay, lastClosedOn } = await positionOf(tx, account);
   const next = lastClosedOn && addDays(lastClosedOn, 1);
   // Days close in order, starting with the oldest that has movements.
@@ -149,6 +156,7 @@ async function draftClosing(
   return {
     canClose: next === null || day >= next ? day <= v.fiscalDate : false,
     movementIds: movements.map((m) => m.id),
+    rounding: cash.rounding,
     figures: {
       tenantId: v.tenantId,
       dossierId: v.dossierId,
@@ -191,10 +199,11 @@ export async function previewClosing(
   if (request.identity.impersonation) throw new AppError('tenant.read_only');
   const v = await deps.auditIsca.begin(tx, inDossier(request));
   const account = await getCashbox(tx, v, accountId);
-  const { figures, canClose } = await draftClosing(deps, tx, v, account);
+  const { figures, canClose, rounding } = await draftClosing(deps, tx, v, account);
   return {
     ...presentFigures(figures, account.name),
     denominations: [...DENOMINATIONS],
+    rounding: { missing: toAmount(rounding.missing), extra: toAmount(rounding.extra) },
     canClose,
   };
 }
@@ -208,7 +217,7 @@ export async function closeDay(
   const ctx = inDossier(request);
   const v = await deps.auditIsca.begin(tx, ctx);
   const account = await getCashbox(tx, v, body.accountId);
-  const { figures, canClose, movementIds } = await draftClosing(deps, tx, v, account);
+  const { figures, canClose, movementIds, rounding } = await draftClosing(deps, tx, v, account);
   const { businessDate, expectedBalance } = figures;
   if (!canClose || businessDate !== body.businessDate) {
     throw new AppError('treasury.day_not_open', { params: { businessDate } });
@@ -221,8 +230,10 @@ export async function closeDay(
   const counted = countedTotal(body.counts);
   const difference = counted.minus(expected);
   const reason = body.differenceReason ?? null;
+  const isRounding = isRoundingGap(difference, rounding);
+  const isGap = !difference.isZero() && !isRounding;
   let approvedBy: string | null = null;
-  if (!difference.isZero()) {
+  if (isGap) {
     if (!reason) {
       throw new AppError('treasury.difference_reason_required', {
         params: { difference: toAmount(difference) },
@@ -234,13 +245,15 @@ export async function closeDay(
       subjectId: account.id,
       facts: { businessDate, expected, counted: toAmount(counted) },
     });
+  }
+  if (!difference.isZero()) {
     const movement = await recordMovement(deps, tx, v, {
       account,
       kind: 'CASH_DIFFERENCE',
       direction: difference.gt(0) ? 'IN' : 'OUT',
       mode: 'CASH',
       amount: difference.abs(),
-      label: `Écart de caisse du ${businessDate.split('-').reverse().join('/')}`,
+      label: `${isRounding ? 'Arrondi' : 'Écart'} de caisse du ${businessDate.split('-').reverse().join('/')}`,
       closingDay: businessDate,
       fact: true,
     });
@@ -253,7 +266,8 @@ export async function closeDay(
     id: await newId(tx),
     countedBalance: counted,
     difference,
-    differenceReason: difference.isZero() ? null : reason,
+    // Without a reason, the difference is only rounding: see `isRounding` in the repository.
+    differenceReason: isGap ? reason : null,
     denominations: Object.fromEntries(
       Object.entries(body.counts).flatMap(([value, n]) => (n ? [[value, n]] : [])),
     ),
@@ -271,7 +285,7 @@ export async function closeDay(
     where: { id: { in: movementIds }, dossierId: v.dossierId, closingId: null },
     data: { closingId: record.id },
   });
-  if (!difference.isZero()) {
+  if (isGap) {
     await recordAudit(tx, request, {
       action: 'treasury.cash_difference.accepted',
       entityType: 'treasury_account',
@@ -301,6 +315,7 @@ export async function closeDay(
       expected,
       counted: toAmount(counted),
       difference: toAmount(difference),
+      isRounding,
     },
   });
   return readClosing(tx, ctx, record.id);

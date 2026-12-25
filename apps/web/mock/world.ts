@@ -487,7 +487,7 @@ const account = (
   overdueClosing: null,
   ...extra,
 });
-export const CASH = account('CAISSE1', 'Caisse 1', 'الصندوق 1', 'CASHBOX', '412600');
+export const CASH = account('CAISSE1', 'Caisse 1', 'الصندوق 1', 'CASHBOX', '412599.4');
 export const CASH_BLIDA = account('CAISSE2', 'Caisse Blida', 'صندوق البليدة', 'CASHBOX', '86450', {
   lastClosedOn: day(-3),
   overdueClosing: day(-1),

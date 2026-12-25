@@ -260,7 +260,9 @@ export function zClosingView(closing: ZClosingPrint, locale: PrintLocale): Docum
         expected: formatAmount(cash.expected),
         counted: formatAmount(cash.counted),
         difference: formatAmount(cash.difference),
-        differenceReason: cash.differenceReason ?? '',
+        // Without a reason, a difference is only centimes that nobody could pay.
+        differenceReason:
+          cash.differenceReason ?? (new Decimal(cash.difference).isZero() ? '' : t('rounding')),
       },
       denominations: closing.denominations
         .filter((item) => item.count > 0)

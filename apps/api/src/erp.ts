@@ -173,6 +173,7 @@ export function createErp(parts: {
   });
   const treasury = createTreasury({
     db,
+    files,
     partners,
     fiscalDz,
     auditIsca: audit,
