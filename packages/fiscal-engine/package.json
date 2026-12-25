@@ -20,6 +20,7 @@
     "@noble/hashes": "2.5.1"
   },
   "devDependencies": {
-    "@zaki/tsconfig": "workspace:*"
+    "@zaki/tsconfig": "workspace:*",
+    "fast-check": "^5.0.1"
   }
 }

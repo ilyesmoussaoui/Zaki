@@ -482,6 +482,9 @@ importers:
       '@zaki/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
 
   packages/i18n:
     devDependencies:
