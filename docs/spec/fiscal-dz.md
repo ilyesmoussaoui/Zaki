@@ -735,6 +735,16 @@ Example, January 2027:
 13. The items left for payroll in section 10.2, and the CNAS rates against the decrees.
 14. The 10-year retention rule and its exact source.
 
+### Imports (`import_d10`), for an Algerian accountant
+18. Solidarity contribution on imports: 3 % in 2026 (LF 2026 art. 136, B). Confirm it for 2027. We store no rate: the user copies the receipt.
+19. The 2 % advance on goods imported for resale as they are (LF 2022 art. 113) is treated as an asset, never as a cost. Confirm this and the account.
+20. Goods and debt are valued at the rate of the invoice. The rate of the declaration only serves duties and import TVA.
+21. An exchange difference at payment goes to gain or loss (766, 666) and does not change the cost of the stock.
+22. Import TVA is deducted at the date of the declaration, with the declaration as proof. TVA that cannot be deducted joins the cost.
+23. The bank domiciliation tax: part of the cost of the goods, or a charge of the month? The user can choose for each charge.
+24. Customs value proposed as price plus freight and insurance up to the port. The user can overwrite every amount.
+25. Accounts 380 for charges that join the cost, and 444 for the advance.
+
 ### For the commerce administration
 15. One numbered series per van, for BLs and for invoices.
 16. How a van should invoice an occasional client.
