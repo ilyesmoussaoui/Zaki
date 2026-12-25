@@ -30,6 +30,7 @@ export {
 } from './custom-fields.js';
 export {
   PAPERS,
+  PAPERS_OF_KIND,
   TEMPLATE_ISSUES,
   TEMPLATE_KINDS,
   type Paper,

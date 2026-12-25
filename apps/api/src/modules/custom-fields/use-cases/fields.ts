@@ -125,7 +125,6 @@ export function createFieldUseCases({ db }: { db: Database }) {
         rules: body.rules ?? NO_RULES,
         defaultValue: body.defaultValue ?? null,
         isRequired: body.isRequired ?? false,
-        showInList: body.showInList ?? false,
         showOnPrint: body.showOnPrint ?? false,
       });
       const id = await insertField(tx, tenantId, field);
@@ -154,7 +153,6 @@ export function createFieldUseCases({ db }: { db: Database }) {
           // Null empties it.
           defaultValue: defaultValue === undefined ? field.defaultValue : defaultValue,
           isRequired: body.isRequired ?? field.isRequired,
-          showInList: body.showInList ?? field.showInList,
           showOnPrint: body.showOnPrint ?? field.showOnPrint,
         });
       }),

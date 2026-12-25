@@ -275,31 +275,38 @@ export async function issueCosts(
 
 // Lots ---------------------------------------------------------------------------------
 
-export async function findOrCreateLot(
+/**
+ * Lots that left on a sales line and have not come back, last to expire first: a client sends
+ * back what they received last. Later documents point to the line directly or through an invoice.
+ */
+export async function returnableLots(
   tx: TenantTx,
-  at: Company,
-  lot: {
-    readonly productId: string;
-    readonly number: string;
-    readonly manufacturedOn: string | null;
-    readonly expiresOn: string | null;
-  },
-): Promise<string> {
-  const key = { dossierId: at.dossierId, productId: lot.productId, lotNumber: lot.number };
-  const date = (text: string | null) => (text === null ? null : new Date(`${text}T00:00:00.000Z`));
-  await tx.productLot.createMany({
-    data: [
-      {
-        ...key,
-        tenantId: at.tenantId,
-        productionDate: date(lot.manufacturedOn),
-        expiryDate: date(lot.expiresOn),
-      },
-    ],
-    skipDuplicates: true,
-  });
-  const { id } = await tx.productLot.findFirstOrThrow({ where: key, select: { id: true } });
-  return id;
+  salesLineIds: readonly string[],
+): Promise<Map<string, { lotId: string; quantity: Exact }[]>> {
+  const rows = await tx.$queryRaw<{ origin: string; lot_id: string; quantity: Prisma.Decimal }[]>`
+    WITH RECURSIVE family AS (
+      SELECT id AS origin, id AS line_id FROM unnest(${[...salesLineIds]}::uuid[]) id
+      UNION
+      SELECT f.origin, k.target_line_id FROM family f
+        JOIN sales_line_links k ON k.tenant_id = (SELECT zaki_current_tenant())
+             AND k.source_line_id = f.line_id)
+    SELECT f.origin, m.lot_id, -sum(m.quantity) AS quantity
+      FROM family f
+      JOIN stock_movements m ON m.tenant_id = (SELECT zaki_current_tenant())
+           AND m.sales_line_id = f.line_id
+      JOIN stock_operations o ON o.tenant_id = m.tenant_id AND o.id = m.operation_id
+      JOIN product_lots b ON b.tenant_id = m.tenant_id AND b.id = m.lot_id
+     WHERE (o.type = 'SALE_ISSUE' AND f.line_id = f.origin) OR o.type = 'SALE_RETURN'
+     GROUP BY f.origin, m.lot_id, b.expiry_date
+    HAVING sum(m.quantity) < 0
+     ORDER BY b.expiry_date DESC NULLS FIRST, m.lot_id DESC`;
+  const found = new Map<string, { lotId: string; quantity: Exact }[]>();
+  for (const row of rows) {
+    const lots = found.get(row.origin) ?? [];
+    lots.push({ lotId: row.lot_id, quantity: D(row.quantity) });
+    found.set(row.origin, lots);
+  }
+  return found;
 }
 
 // Reservations -------------------------------------------------------------------------

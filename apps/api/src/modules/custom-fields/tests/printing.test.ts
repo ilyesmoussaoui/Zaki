@@ -234,7 +234,12 @@ describe('templates', () => {
 
   it('show the reasons in the preview, and are refused on save', async () => {
     const { html, css, fields } = await starter();
-    expect(fields).toContainEqual({ path: 'buyer.nif', isList: false, isLegal: true });
+    expect(fields).toContainEqual({
+      path: 'buyer.nif',
+      use: 'text',
+      example: sampleFacture.buyer.nif,
+      isLegal: true,
+    });
     const preview = (source: { html: string; css: string }) =>
       call(api.printTemplates.preview, { body: { kind: 'FACTURE', paper: 'A4', ...source } });
     expect((await preview({ html, css })).page).toContain('SARL Tell Négoce');

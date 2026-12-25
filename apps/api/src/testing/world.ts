@@ -119,6 +119,7 @@ export async function createWorld(
       resolvedAt: '2026-01-01T00:00:00Z',
     };
   };
+  const snapshots = { current: async (tenantId: string) => snapshotOf(tenantId) };
   const server = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',
@@ -133,7 +134,7 @@ export async function createWorld(
       readTenant: async (cookies) => people.get(cookies.as ?? '') ?? null,
       readPlatform: async () => null,
     },
-    snapshots: { current: async (tenantId) => snapshotOf(tenantId) },
+    snapshots,
     modules: [
       products.module,
       stock.module,
@@ -255,6 +256,8 @@ export async function createWorld(
     t,
     db,
     clock,
+    deps,
+    snapshots,
     rights,
     tiers,
     audit,

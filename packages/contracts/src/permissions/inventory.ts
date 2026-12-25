@@ -35,6 +35,22 @@ export const inventoryPermissions = {
     fr: 'Expédier et recevoir les transferts',
     ar: 'إرسال التحويلات واستلامها',
   },
+  'inventory.lot.manage': {
+    module: 'batch_fefo',
+    fr: 'Bloquer un lot et corriger ses dates',
+    ar: 'حجز دفعة وتصحيح تواريخها',
+    sensitive: true,
+  },
+  'inventory.deposit.read': {
+    module: 'packaging_deposits',
+    fr: 'Voir les emballages consignés',
+    ar: 'عرض الأغلفة المسترجعة',
+  },
+  'inventory.deposit.manage': {
+    module: 'packaging_deposits',
+    fr: "Enregistrer les retours d'emballages",
+    ar: 'تسجيل إرجاع الأغلفة',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export const inventoryRoles: RoleGrants<typeof inventoryPermissions> = {
@@ -46,8 +62,17 @@ export const inventoryRoles: RoleGrants<typeof inventoryPermissions> = {
     'inventory.count.manage',
     'inventory.count.validate',
     'inventory.transfer.manage',
+    'inventory.lot.manage',
+    'inventory.deposit.read',
+    'inventory.deposit.manage',
   ],
-  SALES: ['inventory.stock.read'],
-  STOREKEEPER: ['inventory.stock.read', 'inventory.count.manage', 'inventory.transfer.manage'],
-  ACCOUNTANT: ['inventory.stock.read', 'inventory.cost.read'],
+  SALES: ['inventory.stock.read', 'inventory.deposit.read'],
+  STOREKEEPER: [
+    'inventory.stock.read',
+    'inventory.count.manage',
+    'inventory.transfer.manage',
+    'inventory.deposit.read',
+    'inventory.deposit.manage',
+  ],
+  ACCOUNTANT: ['inventory.stock.read', 'inventory.cost.read', 'inventory.deposit.read'],
 };

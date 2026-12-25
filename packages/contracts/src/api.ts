@@ -4,6 +4,8 @@ export * from './company.js';
 export { files } from './files.js';
 export * from './catalog.js';
 export * from './inventory.js';
+export * from './lots.js';
+export * from './deposits.js';
 export * from './purchasing.js';
 export * from './clients.js';
 export * from './sales.js';
