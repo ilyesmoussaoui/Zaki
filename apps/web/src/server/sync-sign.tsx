@@ -18,6 +18,8 @@ import { useSession } from '../session.js';
 
 type ServerSync = ResponseOf<typeof nodes.serverSync.read>;
 const LOOK_AGAIN_MS = 60_000;
+/** What is being sent is usually gone by then, and the sign must not say otherwise for a minute. */
+const WHILE_SENDING_MS = 5_000;
 
 const DOT: Record<ServerSync['state'], string> = {
   UP_TO_DATE: 'bg-devis',
@@ -32,13 +34,14 @@ export function SyncSign() {
   const { data, error, refetch } = useApi(nodes.serverSync.read, {});
   const [isOpen, setOpen] = useState(false);
   const absent = error instanceof ApiError && error.problem.status === 404;
+  const isSending = data?.state === 'SENDING';
   useEffect(() => {
     if (absent) return;
-    const timer = setInterval(() => void refetch(), LOOK_AGAIN_MS);
+    const timer = setInterval(() => void refetch(), isSending ? WHILE_SENDING_MS : LOOK_AGAIN_MS);
     return () => {
       clearInterval(timer);
     };
-  }, [absent, refetch]);
+  }, [absent, isSending, refetch]);
   if (!data) return null;
   return (
     <>

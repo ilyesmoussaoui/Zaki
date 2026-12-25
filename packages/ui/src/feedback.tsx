@@ -122,8 +122,9 @@ export function ToastProvider({
       <div
         ref={stack}
         popover="manual"
+        // `h-auto`: a popover is `fit-content` high, which WebKit takes for the height of the window.
         className={cx(
-          'fixed inset-auto end-4 z-50 m-0 justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 open:grid',
+          'fixed inset-auto end-4 z-50 m-0 h-auto justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 open:grid',
           className ?? 'bottom-16',
         )}
       >
