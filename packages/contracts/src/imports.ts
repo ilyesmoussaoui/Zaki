@@ -226,6 +226,8 @@ export const importFile = z.object({
   missingMeasures: z.array(z.object({ lineId: uuid, measure: z.enum(['WEIGHT', 'VOLUME']) })),
   /** Landed cost that stock does not hold yet. Zero before the reception. */
   toCarry: decimalString,
+  /** True even when the total did not change but its share between products did. */
+  needsCarrying: z.boolean(),
   costings: z.array(
     z.object({
       id: uuid,
@@ -269,7 +271,7 @@ const invoiceInput = z.object({
   number: z.string().trim().min(1).max(80),
   invoiceDate: fiscalDate,
   dueDate: day,
-  currencyCode: currency,
+  /** From the currency of the file. */
   exchangeRate: rate,
   /** The scan, uploaded first with `files.upload`. */
   fileId: uuid.nullable().optional(),
@@ -498,6 +500,16 @@ export const importFiles = {
     access: validate,
     params: idParams,
     body: versionOnly,
+    response: importFile,
+  }),
+  /** A charge that arrives late opens the file again. */
+  reopen: endpoint({
+    id: 'importFiles.reopen',
+    method: 'POST',
+    path: `${base}/:id/reopen`,
+    access: validate,
+    params: idParams,
+    body: z.object({ version, reason }),
     response: importFile,
   }),
   /**

@@ -197,6 +197,9 @@ ALTER TABLE "import_costings" ADD CONSTRAINT "import_costings_tenant_id_user_id_
 -- PostgreSQL refuses to use them in the transaction that adds them.
 ALTER TABLE import_charges
   ADD CONSTRAINT ck_import_charges_advance CHECK (kind::text <> 'INCOME_TAX_ADVANCE' OR NOT is_capitalised),
+  -- Import TVA now has its own table: it is recovered, and its base is not the charge.
+  DROP CONSTRAINT ck_import_charges_tva,
+  ADD CONSTRAINT ck_import_charges_tva CHECK (kind <> 'CUSTOMS_TVA'),
   ADD CONSTRAINT ck_import_charges_amount CHECK (amount_foreign >= 0 AND amount_dzd >= 0);
 ALTER TABLE import_charge_documents
   ADD CONSTRAINT ck_import_charge_documents_rate CHECK (exchange_rate > 0),

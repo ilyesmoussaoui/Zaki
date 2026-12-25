@@ -10,6 +10,7 @@ import {
   g50Serializer,
   type DeclarationProbe,
 } from './modules/fiscal-dz/index.js';
+import { createImportD10, importPreflight } from './modules/import-d10/index.js';
 import {
   createInventory,
   multiWarehousePreflight,
@@ -53,6 +54,7 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
   payrollPreflight,
+  importPreflight,
 ];
 
 /** What a new company starts with. */
@@ -110,6 +112,14 @@ export function createErp(parts: {
     catalog.module,
     stock.module,
     purchasing.module,
+    createImportD10({
+      db,
+      audit,
+      fiscal: fiscalDz,
+      partners,
+      inventory: stock.inventory,
+      purchases: purchasing.purchases,
+    }),
     createSales({ db, audit, partners }).module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
     createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
