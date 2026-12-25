@@ -21,7 +21,11 @@ export interface TreasuryTransactionRecord {
   readonly method: string;
   /** What really moved, stamp duty included. */
   readonly amount: Amount;
-  readonly balanceAfter: Amount;
+  /**
+   * Null only for a check that a van device put in the portfolio: the device cannot know the
+   * balance of an account that others write to.
+   */
+  readonly balanceAfter: Amount | null;
   /** Cash day, `YYYY-MM-DD`. */
   readonly transactionDate: string;
   /** UTC with milliseconds. */
@@ -78,7 +82,7 @@ export function treasuryTransactionPayload(t: TreasuryTransactionRecord): Canoni
     direction: t.direction,
     method: t.method,
     amount: toAmount(t.amount),
-    balance_after: toAmount(t.balanceAfter),
+    balance_after: t.balanceAfter === null ? null : toAmount(t.balanceAfter),
     transaction_date: t.transactionDate,
     occurred_at: t.occurredAt,
     reference: t.reference,

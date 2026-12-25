@@ -28,7 +28,17 @@ export interface Partners {
     partnerId: string,
     date: string,
   ): Promise<{ readonly id: string; readonly certificateNumber: string } | null>;
+  /** Code and name for lists. Unknown ids are absent. */
+  summaries(tx: TenantTx, partnerIds: readonly string[]): Promise<readonly PartnerSummary[]>;
+  /** Ids of partners whose code or name contains the text, for the search box of other lists. */
+  search(tx: TenantTx, text: string, limit: number): Promise<readonly string[]>;
   readonly ledger: PartnerLedger;
+}
+
+export interface PartnerSummary {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
 }
 
 /**
@@ -88,6 +98,37 @@ export interface PartnerLedger {
       readonly documentIds?: readonly string[];
     },
   ): Promise<readonly OpenItem[]>;
+  /** The entries posted with these payments, oldest first, and what each was matched to. */
+  paymentEntries(
+    tx: TenantTx,
+    ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
+    filter: { readonly paymentIds: readonly string[] },
+  ): Promise<readonly PaymentEntry[]>;
+}
+
+export interface PaymentEntry {
+  readonly entryId: string;
+  readonly paymentId: string;
+  readonly partnerId: string;
+  readonly side: $Enums.LedgerSide;
+  readonly kind: $Enums.LedgerEntryKind;
+  readonly reversesId: string | null;
+  /** Signed like the entry. `remaining` has the same sign. */
+  readonly amount: string;
+  readonly remaining: string;
+  readonly matches: readonly LedgerMatch[];
+}
+export interface LedgerMatch {
+  readonly counterpartEntryId: string;
+  readonly salesDocumentId: string | null;
+  readonly purchaseDocumentId: string | null;
+  readonly reference: string | null;
+  readonly amount: string;
+  readonly date: string;
+  /** `now` of the validation that wrote it. */
+  readonly at: Date;
+  /** Undone later. The opposite rows themselves are not listed. */
+  readonly released: boolean;
 }
 
 export interface NewLedgerEntry {
