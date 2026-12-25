@@ -1,65 +1,31 @@
 import { z } from 'zod';
+import { coreErrors } from './errors/core.js';
+import { catalogErrors } from './errors/catalog.js';
+import { inventoryErrors } from './errors/inventory.js';
+import { purchasingErrors } from './errors/purchasing.js';
+import { salesErrors } from './errors/sales.js';
+import { treasuryErrors } from './errors/treasury.js';
+import { fiscalErrors } from './errors/fiscal.js';
+import { printingErrors } from './errors/printing.js';
+import { payrollErrors } from './errors/payroll.js';
+import { accountingErrors } from './errors/accounting.js';
+import { vansErrors } from './errors/vans.js';
+import { reportsErrors } from './errors/reports.js';
 
 /** Stable error codes and their HTTP status. The interface translates `errors.<code>`. */
 export const ERRORS = {
-  'request.invalid': 400,
-  'request.idempotency_key_required': 400,
-  'auth.unauthenticated': 401,
-  'auth.invalid_credentials': 401,
-  'auth.forbidden': 403,
-  'auth.password_change_required': 403,
-  'auth.approval_invalid': 403,
-  'auth.temporary_password_expired': 403,
-  /** The actor would manage someone, or hand out a right, above their own rights. */
-  'auth.rights_exceeded': 403,
-  'auth.last_owner': 409,
-  'tenant.read_only': 403,
-  'resource.not_found': 404,
-  'request.idempotency_key_reused': 409,
-  'request.in_progress': 409,
-  'resource.version_conflict': 409,
-  'resource.already_exists': 409,
-  'resource.in_use': 409,
-  'resource.invalid_state': 409,
-  'quota.exceeded': 409,
-  'entitlements.preview_stale': 409,
-  'entitlements.preflight_blocked': 409,
-  'entitlements.dependency_missing': 409,
-  'entitlements.module_not_available': 409,
-  'license.invalid': 409,
-  'license.clock_rollback': 409,
-  'fiscal.ruleset_missing': 409,
-  'fiscal.ruleset_overlap': 409,
-  'fiscal.ruleset_invalid': 409,
-  'fiscal.ruleset_not_approved': 409,
-  /** Whoever wrote a legal ruleset cannot also approve it. */
-  'fiscal.ruleset_self_approval': 409,
-  'billing.period_not_payable': 409,
-  'billing.price_missing': 409,
-  /** `params`: limit, exposureAfter. `approvable` when a supervisor can let it pass. */
-  'sales.credit_limit_exceeded': 409,
-  'sales.client_blocked': 409,
-  'sales.client_overdue': 409,
-  /** `params.missing`: the identity fields the law needs on this document, comma-separated. */
-  'sales.client_identity_incomplete': 409,
-  'sales.client_unverified': 409,
-  /** `params`: lineNo, marginRate, minimum. */
-  'sales.margin_below_minimum': 409,
-  /** `params`: lineNo, unitPriceHt, resolvedPriceHt. */
-  'sales.price_override': 409,
-  /** The server's total differs from the one on the screen. `params`: expected, actual. */
-  'sales.total_changed': 409,
-  /** `params`: lineNo, remaining. */
-  'sales.quantity_exceeds_source': 409,
-  'sales.document_empty': 409,
-  'sales.date_before_last': 409,
-  'sales.bl_authorization_missing': 409,
-  'sales.recap_month_open': 409,
-  'sales.recap_nothing_to_invoice': 409,
-  'sales.tax_exemption_missing': 409,
-  'request.rate_limited': 429,
-  'server.unexpected': 500,
-  'server.unavailable': 503,
+  ...coreErrors,
+  ...catalogErrors,
+  ...inventoryErrors,
+  ...purchasingErrors,
+  ...salesErrors,
+  ...treasuryErrors,
+  ...fiscalErrors,
+  ...printingErrors,
+  ...payrollErrors,
+  ...accountingErrors,
+  ...vansErrors,
+  ...reportsErrors,
 } as const;
 export type ErrorCode = keyof typeof ERRORS;
 

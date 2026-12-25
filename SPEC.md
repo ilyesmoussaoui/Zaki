@@ -73,7 +73,7 @@ flowchart TB
   L4["treasury"]
   L3["sales-wholesale · purchasing"]
   L2["inventory"]
-  L1["catalog-colisage"]
+  L1["catalog-colisage, partners"]
   L0["entitlements · auth-rbac · custom-fields · fiscal-dz · audit-isca"]
   L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
@@ -208,8 +208,8 @@ Any earlier step can be skipped. Lines keep a link to their source line, so part
 
 | Document | Stock | Client balance | Tax entry | Legal number | Hashed |
 |---|---|---|---|---|---|
-| Devis | none | none | none | yes | no |
-| BC | optional reservation | none | none | yes | no |
+| Devis | none | none | none | yes | yes |
+| BC | optional reservation | none | none | yes | yes |
 | BL | issues stock | not-yet-invoiced exposure | none; its Facture declares the TVA in the delivery month | yes | yes |
 | Facture from BL | none, already issued | adds debt | yes | yes | yes |
 | Direct Facture | issues stock | adds debt | yes | yes | yes |
@@ -227,7 +227,8 @@ sequenceDiagram
   participant F as fiscal-dz
   participant A as audit-isca
   U->>S: validate(draft, version, idempotency key)
-  S->>S: lock, recompute totals, check credit and margin
+  S->>A: begin, lock the company chain
+  S->>S: recompute totals, check credit and margin
   S->>I: issue stock (lots by FEFO when enabled)
   S->>F: allocate number, record tax entries
   S->>A: append to chain

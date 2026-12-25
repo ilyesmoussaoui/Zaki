@@ -1,115 +1,37 @@
-import type { Gate } from './entitlements.js';
-import type { ModuleKey } from './registry.js';
+import { corePermissions, coreRoles } from './permissions/core.js';
+import { salesPermissions, salesRoles } from './permissions/sales.js';
+import { catalogPermissions, catalogRoles } from './permissions/catalog.js';
+import { inventoryPermissions, inventoryRoles } from './permissions/inventory.js';
+import { purchasingPermissions, purchasingRoles } from './permissions/purchasing.js';
+import { treasuryPermissions, treasuryRoles } from './permissions/treasury.js';
+import { fiscalPermissions, fiscalRoles } from './permissions/fiscal.js';
+import { printingPermissions, printingRoles } from './permissions/printing.js';
+import { payrollPermissions, payrollRoles } from './permissions/payroll.js';
+import { accountingPermissions, accountingRoles } from './permissions/accounting.js';
+import { vansPermissions, vansRoles } from './permissions/vans.js';
+import { reportsPermissions, reportsRoles } from './permissions/reports.js';
+import type { SystemRoleCode } from './permissions/definition.js';
 
-export interface PermissionDefinition {
-  readonly module: ModuleKey;
-  readonly fr: string;
-  readonly ar: string;
-  /** Shown with a warning in the role editor, and always logged. */
-  readonly sensitive?: true;
-  /** A supervisor who holds it may lend it for one action, with a PIN. */
-  readonly approvable?: true;
-  /** Hidden from the role editor while closed. The module is always checked too. */
-  readonly gate?: Gate;
-}
+export type { PermissionDefinition, SystemRoleCode } from './permissions/definition.js';
 
-/** Each phase adds its own keys, with a migration that seeds the `permissions` table. */
+/**
+ * One file per area. The `permissions` table is brought up to date from this list each time
+ * the migrations run, so a new key needs no migration.
+ */
 export const PERMISSIONS = {
-  'auth.user.read': { module: 'wholesale_core', fr: 'Voir les utilisateurs', ar: 'عرض المستخدمين' },
-  'auth.user.manage': {
-    module: 'wholesale_core',
-    fr: 'Gérer les utilisateurs',
-    ar: 'إدارة المستخدمين',
-    sensitive: true,
-  },
-  'auth.role.read': { module: 'wholesale_core', fr: 'Voir les rôles', ar: 'عرض الأدوار' },
-  'auth.role.manage': {
-    module: 'wholesale_core',
-    fr: 'Gérer les rôles',
-    ar: 'إدارة الأدوار',
-    sensitive: true,
-  },
-  'company.dossier.read': {
-    module: 'wholesale_core',
-    fr: 'Voir les informations de la société',
-    ar: 'عرض معلومات الشركة',
-  },
-  'company.dossier.manage': {
-    module: 'wholesale_core',
-    fr: 'Modifier les informations de la société',
-    ar: 'تعديل معلومات الشركة',
-    sensitive: true,
-  },
-  'audit.log.read': {
-    module: 'wholesale_core',
-    fr: "Consulter le journal d'audit",
-    ar: 'الاطلاع على سجل التدقيق',
-  },
-  'sales.client.read': { module: 'wholesale_core', fr: 'Voir les clients', ar: 'عرض الزبائن' },
-  'sales.client.manage': {
-    module: 'wholesale_core',
-    fr: 'Créer et modifier les clients',
-    ar: 'إضافة الزبائن وتعديلهم',
-  },
-  'sales.client.credit': {
-    module: 'wholesale_core',
-    fr: 'Fixer le plafond de crédit et bloquer un client',
-    ar: 'تحديد سقف الائتمان وحظر الزبون',
-    sensitive: true,
-  },
-  'sales.client.verify': {
-    module: 'wholesale_core',
-    fr: 'Enregistrer la vérification du RC et du NIF',
-    ar: 'تسجيل التحقق من السجل التجاري والرقم الجبائي',
-  },
-  'sales.receivable.read': {
-    module: 'wholesale_core',
-    fr: 'Voir les créances et les relevés des clients',
-    ar: 'عرض ديون الزبائن وكشوف حساباتهم',
-  },
-  'sales.document.read': {
-    module: 'wholesale_core',
-    fr: 'Voir les documents de vente',
-    ar: 'عرض وثائق البيع',
-  },
-  'sales.document.draft': {
-    module: 'wholesale_core',
-    fr: 'Préparer les documents de vente',
-    ar: 'تحضير وثائق البيع',
-  },
-  'sales.document.validate': {
-    module: 'wholesale_core',
-    fr: 'Valider les documents de vente',
-    ar: 'المصادقة على وثائق البيع',
-  },
-  'sales.credit_note.create': {
-    module: 'wholesale_core',
-    fr: 'Établir un avoir ou annuler une facture',
-    ar: 'إعداد إشعار دائن أو إلغاء فاتورة',
-    sensitive: true,
-  },
-  'sales.price.override': {
-    module: 'wholesale_core',
-    fr: 'Vendre à un autre prix que le tarif',
-    ar: 'البيع بسعر مخالف للتعريفة',
-    sensitive: true,
-    approvable: true,
-  },
-  'sales.margin.override': {
-    module: 'wholesale_core',
-    fr: 'Vendre sous la marge minimale',
-    ar: 'البيع بأقل من الهامش الأدنى',
-    sensitive: true,
-    approvable: true,
-  },
-  'sales.credit_limit.override': {
-    module: 'wholesale_core',
-    fr: 'Vendre au-delà du plafond de crédit',
-    ar: 'البيع فوق سقف الائتمان',
-    sensitive: true,
-    approvable: true,
-  },
-} as const satisfies Record<string, PermissionDefinition>;
+  ...corePermissions,
+  ...salesPermissions,
+  ...catalogPermissions,
+  ...inventoryPermissions,
+  ...purchasingPermissions,
+  ...treasuryPermissions,
+  ...fiscalPermissions,
+  ...printingPermissions,
+  ...payrollPermissions,
+  ...accountingPermissions,
+  ...vansPermissions,
+  ...reportsPermissions,
+} as const;
 export type PermissionKey = keyof typeof PERMISSIONS;
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as [PermissionKey, ...PermissionKey[]];
 
@@ -119,75 +41,28 @@ export interface RoleDefinition {
   readonly permissions: readonly PermissionKey[] | 'ALL';
 }
 
+const granted = (code: Exclude<SystemRoleCode, 'OWNER'>): readonly PermissionKey[] => [
+  ...(coreRoles[code] ?? []),
+  ...(salesRoles[code] ?? []),
+  ...(catalogRoles[code] ?? []),
+  ...(inventoryRoles[code] ?? []),
+  ...(purchasingRoles[code] ?? []),
+  ...(treasuryRoles[code] ?? []),
+  ...(fiscalRoles[code] ?? []),
+  ...(printingRoles[code] ?? []),
+  ...(payrollRoles[code] ?? []),
+  ...(accountingRoles[code] ?? []),
+  ...(vansRoles[code] ?? []),
+  ...(reportsRoles[code] ?? []),
+];
+
 /** Created with each tenant. They can be copied, not deleted. */
-export const SYSTEM_ROLES = {
+export const SYSTEM_ROLES: Readonly<Record<SystemRoleCode, RoleDefinition>> = {
   OWNER: { fr: 'Propriétaire', ar: 'المالك', permissions: 'ALL' },
-  MANAGER: {
-    fr: 'Gérant',
-    ar: 'المسير',
-    permissions: [
-      'auth.user.read',
-      'auth.role.read',
-      'company.dossier.read',
-      'audit.log.read',
-      'sales.client.read',
-      'sales.client.manage',
-      'sales.client.credit',
-      'sales.client.verify',
-      'sales.receivable.read',
-      'sales.document.read',
-      'sales.document.draft',
-      'sales.document.validate',
-      'sales.credit_note.create',
-      'sales.price.override',
-      'sales.margin.override',
-      'sales.credit_limit.override',
-    ],
-  },
-  SALES: {
-    fr: 'Vendeur',
-    ar: 'البائع',
-    permissions: [
-      'company.dossier.read',
-      'sales.client.read',
-      'sales.client.manage',
-      'sales.receivable.read',
-      'sales.document.read',
-      'sales.document.draft',
-      'sales.document.validate',
-    ],
-  },
-  CASHIER: {
-    fr: 'Caissier',
-    ar: 'أمين الصندوق',
-    permissions: [
-      'company.dossier.read',
-      'sales.client.read',
-      'sales.receivable.read',
-      'sales.document.read',
-    ],
-  },
-  STOREKEEPER: {
-    fr: 'Magasinier',
-    ar: 'أمين المخزن',
-    permissions: ['company.dossier.read', 'sales.client.read', 'sales.document.read'],
-  },
-  DRIVER: {
-    fr: 'Chauffeur livreur',
-    ar: 'السائق الموزع',
-    permissions: ['company.dossier.read', 'sales.client.read'],
-  },
-  ACCOUNTANT: {
-    fr: 'Comptable',
-    ar: 'المحاسب',
-    permissions: [
-      'company.dossier.read',
-      'audit.log.read',
-      'sales.client.read',
-      'sales.client.verify',
-      'sales.receivable.read',
-      'sales.document.read',
-    ],
-  },
-} as const satisfies Record<string, RoleDefinition>;
-export type SystemRoleCode = keyof typeof SYSTEM_ROLES;
+  MANAGER: { fr: 'Gérant', ar: 'المسير', permissions: granted('MANAGER') },
+  SALES: { fr: 'Vendeur', ar: 'البائع', permissions: granted('SALES') },
+  CASHIER: { fr: 'Caissier', ar: 'أمين الصندوق', permissions: granted('CASHIER') },
+  STOREKEEPER: { fr: 'Magasinier', ar: 'أمين المخزن', permissions: granted('STOREKEEPER') },
+  DRIVER: { fr: 'Chauffeur livreur', ar: 'السائق الموزع', permissions: granted('DRIVER') },
+  ACCOUNTANT: { fr: 'Comptable', ar: 'المحاسب', permissions: granted('ACCOUNTANT') },
+};

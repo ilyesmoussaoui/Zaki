@@ -1,17 +1,17 @@
 import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
-import { AppError, encodeCursor } from '../../../platform/kernel/index.js';
-import type { Actor } from '../actor.js';
+import { AppError, encodeCursor, type DossierContext } from '../../../platform/kernel/index.js';
+import { matching } from '../../partners/index.js';
 import { exposureView, NO_BALANCE, type Balance, type CreditTerms } from '../domain/credit.js';
-import { identityWarnings, normaliseIdentifier } from '../domain/identity.js';
+import { identityWarnings } from '../domain/identity.js';
 import { D, text4 } from '../domain/money.js';
 import { verificationState, type Check } from '../domain/verification.js';
 
 export type ClientView = z.input<typeof api.client>;
 export type ClientSummaryView = z.input<typeof api.clientSummary>;
 
-type Scope = Pick<Actor, 'tenantId' | 'dossierId' | 'now'>;
+type Scope = Pick<DossierContext, 'tenantId' | 'dossierId' | 'now'>;
 
 const inCompany = (dossierId: string) =>
   ({
@@ -85,8 +85,6 @@ export interface ClientFilter {
 }
 
 export async function listClients(tx: TenantTx, s: Scope, filter: ClientFilter) {
-  const contains = (value: string) => ({ contains: value, mode: 'insensitive' as const });
-  const identifier = normaliseIdentifier(filter.q ?? '');
   const rows = await tx.partner.findMany({
     where: {
       isCustomer: true,
@@ -99,23 +97,7 @@ export async function listClients(tx: TenantTx, s: Scope, filter: ClientFilter) 
       archivedAt: filter.state === 'ARCHIVED' ? { not: null } : null,
       ...(filter.wilayaCode && { wilaya: { code: filter.wilayaCode } }),
       AND: [
-        filter.q
-          ? {
-              OR: [
-                { legalName: contains(filter.q) },
-                { legalNameAr: contains(filter.q) },
-                { tradeName: contains(filter.q) },
-                { code: { startsWith: filter.q, mode: 'insensitive' } },
-                ...(identifier
-                  ? [
-                      { nif: { startsWith: identifier } },
-                      { rc: contains(identifier) },
-                      { phone: contains(filter.q) },
-                    ]
-                  : []),
-              ],
-            }
-          : {},
+        filter.q ? matching(filter.q) : {},
         filter.after
           ? {
               OR: [
@@ -212,19 +194,4 @@ export async function readClient(tx: TenantTx, s: Scope, id: string): Promise<Cl
     ],
     version: row.version,
   };
-}
-
-/** `C00042`. The lock makes two people who create a client at once wait for each other. */
-export async function nextClientCode(tx: TenantTx, tenantId: string): Promise<string> {
-  await tx.$queryRaw`
-    SELECT pg_advisory_xact_lock(hashtextextended(${`zaki-client-code:${tenantId}`}, 0))::text`;
-  const [row] = await tx.$queryRaw<{ code: string }[]>`
-    SELECT 'C' || lpad((coalesce(max(substr(code, 2)::bigint), 0) + 1)::text, 5, '0') AS code
-      FROM partners WHERE tenant_id = ${tenantId}::uuid AND code ~ '^C[0-9]{5,12}$'`;
-  if (!row) throw new Error('An aggregate always returns a row');
-  return row.code;
-}
-
-export async function findWilaya(tx: TenantTx, code: string): Promise<string | null> {
-  return (await tx.wilaya.findUnique({ where: { code }, select: { id: true } }))?.id ?? null;
 }

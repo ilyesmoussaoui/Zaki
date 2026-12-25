@@ -1,7 +1,14 @@
-import type { Balance } from '../../partners/index.js';
 import { text4, ZERO, type Money } from './money.js';
 
-export type { Balance };
+/** The figures of `partner_balances`. */
+export interface Balance {
+  /** Unpaid invoices less unallocated payments. */
+  readonly balance: Money;
+  /** Delivered, not invoiced yet. */
+  readonly uninvoiced: Money;
+  /** Checks and drafts received but not cashed. */
+  readonly checks: Money;
+}
 export const NO_BALANCE: Balance = { balance: ZERO, uninvoiced: ZERO, checks: ZERO };
 
 export interface CreditTerms {

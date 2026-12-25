@@ -1,321 +1,271 @@
 import type { TenantTx } from '../../../platform/database/index.js';
-import { AppError } from '../../../platform/kernel/index.js';
-import type { IsoDate } from '../domain/calendar.js';
-import { min, text4, ZERO, type Money } from '../domain/money.js';
-import type { Balance, LedgerActor, LedgerScope, PartnerRef } from '../ports.js';
-import * as ledger from '../repository.js';
+import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
+import type {
+  NewLedgerEntry,
+  OpenItem,
+  PartnerLedger,
+  PaymentMatch,
+  SettlementListener,
+} from '../contract.js';
+import { D, sum, text4, ZERO, type Money } from '../domain/money.js';
+import * as store from '../repository/ledger.js';
 
-/**
- * What clients owe, and what is owed to suppliers. Sales, purchasing and treasury call these
- * functions inside their own transactions and never touch the tables. Each one locks the
- * partner's balance first, so calls for one partner run one after another, and each leaves the
- * settlement status of the invoices right.
- */
+/** Who follows the settlement of a document: sales for clients, purchasing for suppliers. */
+export type SettlementListeners = Readonly<
+  Partial<Record<'CUSTOMER' | 'SUPPLIER', SettlementListener>>
+>;
 
-export type { LedgerEntry, NewEntry, LedgerKind } from '../repository.js';
+const refused = (path: string, code: string) =>
+  new AppError('request.invalid', { fields: [{ path, code }] });
 
-/** Which debts a credit settles. `OLDEST_FIRST` goes by due date. */
-export type AllocationChoice =
-  'OLDEST_FIRST' | 'NONE' | readonly { readonly entryId: string; readonly amount: Money }[];
+const openItem = (e: store.Entry): OpenItem & { partnerId: string } => ({
+  partnerId: e.partnerId,
+  entryId: e.id,
+  kind: e.kind,
+  amount: text4(e.amount),
+  remaining: text4(e.remaining),
+  date: e.date,
+  dueDate: e.dueDate,
+  reference: e.reference,
+  salesDocumentId: e.salesDocumentId,
+  purchaseDocumentId: e.purchaseDocumentId,
+});
 
-interface DocumentRef {
-  readonly salesDocumentId: string | null;
-  readonly purchaseDocumentId: string | null;
-}
-export interface AllocatedPart extends DocumentRef {
-  readonly entryId: string;
-  /** The document's number. */
-  readonly reference: string | null;
-  readonly amount: Money;
-}
+/** The invoice or avoir that made the entry. A payment names a document only as a hint. */
+const documentOf = (e: store.Entry): string | null =>
+  e.kind === 'FACTURE' || e.kind === 'AVOIR' ? (e.salesDocumentId ?? e.purchaseDocumentId) : null;
 
-export async function lockBalance(
-  tx: TenantTx,
-  scope: LedgerScope,
-  ref: PartnerRef,
-): Promise<Balance> {
-  return ledger.lockBalance(tx, scope, ref);
-}
-
-/** Records a debt, or a credit when the amount is negative. Returns the entry's id. */
-export async function postEntry(
-  tx: TenantTx,
-  actor: LedgerActor,
-  entry: ledger.NewEntry,
-): Promise<string> {
-  await ledger.lockBalance(tx, actor, entry);
-  const id = await ledger.insertEntry(tx, actor, entry);
-  await ledger.moveBalance(tx, actor, entry, { balance: entry.amount });
-  await ledger.projectOldestDueDate(tx, actor, entry);
-  return id;
-}
-
-/** What `allocate` would do. Writes nothing. */
-export async function planAllocation(
-  tx: TenantTx,
-  actor: LedgerActor,
-  request: PartnerRef & { readonly amount: Money; readonly choice: AllocationChoice },
-): Promise<AllocatedPart[]> {
-  if (request.choice === 'NONE') return [];
-  const open = await ledger.findEntries(tx, actor, {
-    partnerId: request.partnerId,
-    side: request.side,
-    onlyOpen: true,
-  });
-  const debts = open.filter((entry) => entry.remaining.gt(ZERO));
-  let left = request.amount;
-  const parts: AllocatedPart[] = [];
-  if (request.choice === 'OLDEST_FIRST') {
-    for (const debt of debts) {
-      if (left.lte(ZERO)) break;
-      const amount = min(left, debt.remaining);
-      parts.push(partOf(debt, amount));
-      left = left.minus(amount);
+export function createLedger(listeners: SettlementListeners): PartnerLedger {
+  /** Writes one allocation, or its opposite, and tells both documents what is settled now. */
+  async function match(
+    tx: TenantTx,
+    v: ValidationScope,
+    date: string,
+    pair: { debit: store.Entry; credit: store.Entry; amount: Money; reversesId?: string },
+  ): Promise<{ debit: store.Entry; credit: store.Entry }> {
+    const allocationId = await store.insertAllocation(tx, v, date, {
+      debitEntryId: pair.debit.id,
+      creditEntryId: pair.credit.id,
+      amount: pair.amount,
+      ...(pair.reversesId === undefined ? {} : { reversesId: pair.reversesId }),
+    });
+    const debit = { ...pair.debit, remaining: pair.debit.remaining.minus(pair.amount) };
+    const credit = { ...pair.credit, remaining: pair.credit.remaining.plus(pair.amount) };
+    for (const [entry, other] of [
+      [debit, credit],
+      [credit, debit],
+    ] as const) {
+      const documentId = documentOf(entry);
+      if (documentId === null) continue;
+      await listeners[entry.side]?.settlementChanged(tx, v, {
+        side: entry.side,
+        documentId,
+        allocationId,
+        date,
+        amount: text4(pair.amount),
+        settledTotal: text4(entry.amount.minus(entry.remaining).abs()),
+        paidByPaymentId: other.paymentId,
+      });
     }
-    return parts;
+    return { debit, credit };
   }
-  const seen = new Set<string>();
-  for (const [index, wanted] of request.choice.entries()) {
-    const debt = debts.find((entry) => entry.id === wanted.entryId);
-    const refuse = (code: string) =>
-      new AppError('request.invalid', { fields: [{ path: `allocate.${index}`, code }] });
-    if (!debt || seen.has(debt.id)) throw refuse('not_open');
-    seen.add(debt.id);
-    if (wanted.amount.lte(ZERO) || wanted.amount.gt(debt.remaining)) throw refuse('exceeds_debt');
-    left = left.minus(wanted.amount);
-    if (left.lt(ZERO)) throw refuse('exceeds_payment');
-    parts.push(partOf(debt, wanted.amount));
+
+  async function release(
+    tx: TenantTx,
+    v: ValidationScope,
+    entryId: string,
+    date: string,
+  ): Promise<void> {
+    const live = (await store.findAllocations(tx, v, [entryId])).filter((a) => !a.released);
+    const entries = await entriesById(
+      tx,
+      v,
+      live.flatMap((a) => [a.debitEntryId, a.creditEntryId]),
+    );
+    for (const a of live) {
+      const after = await match(tx, v, date, {
+        debit: known(entries, a.debitEntryId),
+        credit: known(entries, a.creditEntryId),
+        amount: a.amount.negated(),
+        reversesId: a.id,
+      });
+      entries.set(after.debit.id, after.debit);
+      entries.set(after.credit.id, after.credit);
+    }
   }
-  return parts;
-}
 
-/** Matches a credit (payment, avoir) to debts. What is not used stays as an advance. */
-export async function allocate(
-  tx: TenantTx,
-  actor: LedgerActor,
-  request: {
-    readonly creditEntryId: string;
-    readonly choice: AllocationChoice;
-    readonly date: IsoDate;
-  },
-): Promise<AllocatedPart[]> {
-  const credit = await lockEntry(tx, actor, request.creditEntryId, 'credit');
-  const parts = await planAllocation(tx, actor, {
-    partnerId: credit.partnerId,
-    side: credit.side,
-    amount: credit.remaining.negated(),
-    choice: request.choice,
-  });
-  await ledger.insertAllocations(
-    tx,
-    actor,
-    request.date,
-    parts.map((p) => ({
-      debitEntryId: p.entryId,
-      creditEntryId: credit.id,
-      amount: p.amount,
-    })),
-  );
-  await refresh(tx, actor, credit, [credit, ...parts]);
-  return parts;
-}
-
-/** Matches money given back with the credit it pays out. */
-export async function settleCredits(
-  tx: TenantTx,
-  actor: LedgerActor,
-  request: {
-    readonly debitEntryId: string;
-    readonly date: IsoDate;
-    /** Credits to use first, for example the avoir being refunded. Then the oldest. */
-    readonly preferredEntryIds?: readonly string[];
-  },
-): Promise<void> {
-  const debit = await lockEntry(tx, actor, request.debitEntryId, 'debit');
-  const open = await ledger.findEntries(tx, actor, {
-    partnerId: debit.partnerId,
-    side: debit.side,
-    onlyOpen: true,
-  });
-  const preferred = request.preferredEntryIds ?? [];
-  const rank = (id: string) => (preferred.includes(id) ? preferred.indexOf(id) : preferred.length);
-  const credits = open
-    .filter((entry) => entry.remaining.lt(ZERO))
-    .sort((a, b) => rank(a.id) - rank(b.id));
-  let left = debit.remaining;
-  const used: ledger.LedgerEntry[] = [];
-  const allocations: ledger.NewAllocation[] = [];
-  for (const credit of credits) {
-    if (left.lte(ZERO)) break;
-    const amount = min(left, credit.remaining.negated());
-    allocations.push({ debitEntryId: debit.id, creditEntryId: credit.id, amount });
-    used.push(credit);
-    left = left.minus(amount);
+  async function reverse(
+    tx: TenantTx,
+    v: ValidationScope,
+    entry: NewLedgerEntry,
+    originalId: string,
+  ): Promise<string> {
+    const [original] = await store.findEntries(tx, v, { ids: [originalId] });
+    if (!original) throw new AppError('resource.not_found');
+    if (await store.isReversed(tx, originalId)) {
+      throw new AppError('resource.invalid_state', { params: { state: 'REVERSED' } });
+    }
+    if (
+      original.partnerId !== entry.partnerId ||
+      original.side !== entry.side ||
+      !original.amount.negated().eq(D(entry.amount))
+    ) {
+      throw new Error(`Entry ${originalId} can only be reversed in full, for the same partner`);
+    }
+    await release(tx, v, originalId, entry.date);
+    const id = await store.insertEntry(tx, v, entry);
+    const both = await entriesById(tx, v, [originalId, id]);
+    const [debit, credit] = original.amount.gt(ZERO) ? [originalId, id] : [id, originalId];
+    await match(tx, v, entry.date, {
+      debit: known(both, debit),
+      credit: known(both, credit),
+      amount: original.amount.abs(),
+    });
+    return id;
   }
-  await ledger.insertAllocations(tx, actor, request.date, allocations);
-  await refresh(tx, actor, debit, [debit, ...used]);
-}
 
-/**
- * Undoes a payment, or a check that bounced. The invoices it had settled are owed again with
- * their original due dates, and an opposite entry closes the payment. Nothing is edited.
- */
-export async function reverseEntry(
-  tx: TenantTx,
-  actor: LedgerActor,
-  request: {
-    readonly entryId: string;
-    readonly kind: 'BOUNCED_CHECK' | 'REVERSAL';
-    readonly date: IsoDate;
-    readonly reference?: string | null;
-    readonly label?: string | null;
-    readonly paymentId?: string | null;
-    readonly instrumentId?: string | null;
-  },
-): Promise<{ entryId: string; reopened: AllocatedPart[] }> {
-  const entry = await lockEntry(tx, actor, request.entryId, 'any');
-  const already = await tx.partnerLedgerEntry.count({ where: { reversesId: entry.id } });
-  if (already > 0) throw new AppError('resource.invalid_state', { params: { state: 'REVERSED' } });
-
-  const live = await ledger.findAllocations(tx, actor, [entry.id]);
-  await ledger.insertAllocations(
-    tx,
-    actor,
-    request.date,
-    live.map((a) => ({ ...a, amount: a.amount.negated(), reversesId: a.id })),
-  );
-  const oppositeId = await ledger.insertEntry(tx, actor, {
-    partnerId: entry.partnerId,
-    side: entry.side,
-    kind: request.kind,
-    amount: entry.amount.negated(),
-    date: request.date,
-    dueDate: request.date,
-    reference: request.reference ?? entry.reference,
-    label: request.label ?? null,
-    salesDocumentId: entry.salesDocumentId,
-    purchaseDocumentId: entry.purchaseDocumentId,
-    paymentId: request.paymentId ?? entry.paymentId,
-    instrumentId: request.instrumentId ?? entry.instrumentId,
-    reversesId: entry.id,
-  });
-  const isCredit = entry.amount.lt(ZERO);
-  await ledger.insertAllocations(tx, actor, request.date, [
-    {
-      debitEntryId: isCredit ? oppositeId : entry.id,
-      creditEntryId: isCredit ? entry.id : oppositeId,
-      amount: entry.amount.abs(),
-    },
-  ]);
-  await ledger.moveBalance(tx, actor, entry, { balance: entry.amount.negated() });
-
-  const others = await ledger.findEntries(tx, actor, {
-    partnerId: entry.partnerId,
-    side: entry.side,
-    ids: live.map((a) => (a.debitEntryId === entry.id ? a.creditEntryId : a.debitEntryId)),
-  });
-  await refresh(tx, actor, entry, [entry, ...others]);
   return {
-    entryId: oppositeId,
-    reopened: live.map((a) => {
-      const other = others.find((o) => o.id === a.debitEntryId || o.id === a.creditEntryId);
-      if (!other) throw new Error(`Allocation ${a.id} points to no entry`);
-      return partOf(other, a.amount);
-    }),
+    async post(tx, v, entry) {
+      const amount = D(entry.amount);
+      if (amount.eq(ZERO)) throw new Error('A ledger entry cannot be zero');
+      if (entry.kind === 'OPENING' && (await store.hasOpening(tx, v, entry))) {
+        throw new AppError('resource.already_exists');
+      }
+      const entryId =
+        entry.reversesId === undefined
+          ? await store.insertEntry(tx, v, entry)
+          : await reverse(tx, v, entry, entry.reversesId);
+      await store.moveBalance(tx, v, entry, { balance: amount });
+      await store.refreshOldestDueDate(tx, v, entry);
+      return { entryId };
+    },
+
+    async allocate(tx, v, request) {
+      const entries = await entriesById(tx, v, [
+        request.creditEntryId,
+        ...request.to.map((part) => part.debitEntryId),
+      ]);
+      let credit = entries.get(request.creditEntryId);
+      if (!credit?.amount.isNegative()) throw refused('creditEntryId', 'not_a_credit');
+      for (const [index, part] of request.to.entries()) {
+        const path = `to.${index}`;
+        const debit = entries.get(part.debitEntryId);
+        const amount = D(part.amount);
+        if (
+          !debit?.amount.isPositive() ||
+          debit.partnerId !== credit.partnerId ||
+          debit.side !== credit.side
+        ) {
+          throw refused(`${path}.debitEntryId`, 'not_a_debt');
+        }
+        if (amount.lte(ZERO)) throw refused(`${path}.amount`, 'not_positive');
+        if (amount.gt(debit.remaining)) throw refused(`${path}.amount`, 'exceeds_debt');
+        if (amount.gt(credit.remaining.negated()))
+          throw refused(`${path}.amount`, 'exceeds_credit');
+        const after = await match(tx, v, request.date, { debit, credit, amount });
+        // The same debt may be named twice: the second time counts what the first one used.
+        entries.set(debit.id, after.debit);
+        credit = after.credit;
+      }
+      await store.refreshOldestDueDate(tx, v, credit);
+    },
+
+    async releaseAllocations(tx, v, request) {
+      const [credit] = await store.findEntries(tx, v, { ids: [request.creditEntryId] });
+      if (!credit?.amount.isNegative()) throw refused('creditEntryId', 'not_a_credit');
+      await release(tx, v, credit.id, request.date);
+      await store.refreshOldestDueDate(tx, v, credit);
+    },
+
+    async adjustExposure(tx, v, request) {
+      await store.moveBalance(tx, v, request, {
+        ...(request.uninvoicedDeliveries === undefined
+          ? {}
+          : { uninvoiced: D(request.uninvoicedDeliveries) }),
+        ...(request.checksInPortfolio === undefined
+          ? {}
+          : { checks: D(request.checksInPortfolio) }),
+      });
+    },
+
+    async balance(tx, ctx, partner) {
+      const b = await store.readBalance(tx, ctx, partner);
+      return {
+        balance: text4(b.balance),
+        uninvoicedDeliveries: text4(b.uninvoiced),
+        checksInPortfolio: text4(b.checks),
+        exposure: text4(sum([b.balance, b.uninvoiced, b.checks])),
+        oldestDueDate: b.oldestDueDate,
+      };
+    },
+
+    async openItems(tx, ctx, { entryIds, documentIds, partnerId, side }) {
+      const filter = { partnerId, side, ids: entryIds, documentIds, onlyOpen: true };
+      return (await store.findEntries(tx, ctx, filter)).map(openItem);
+    },
+
+    async allOpenItems(tx, ctx, side) {
+      return (await store.findEntries(tx, ctx, { side, onlyOpen: true })).map(openItem);
+    },
+
+    async paymentEntries(tx, ctx, { paymentIds }) {
+      const entries = (await store.findEntries(tx, ctx, { paymentIds })).filter(
+        (e) => e.kind === 'PAYMENT' || e.kind === 'REFUND',
+      );
+      const allocations = await store.findAllocations(
+        tx,
+        ctx,
+        entries.map((e) => e.id),
+      );
+      const others = await entriesById(
+        tx,
+        ctx,
+        allocations.flatMap((a) => [a.debitEntryId, a.creditEntryId]),
+      );
+      return entries.map((e) => ({
+        entryId: e.id,
+        // The filter on payment ids leaves no entry without one.
+        paymentId: e.paymentId ?? '',
+        partnerId: e.partnerId,
+        side: e.side,
+        amount: text4(e.amount),
+        remaining: text4(e.remaining),
+        matches: allocations.flatMap((a): PaymentMatch[] => {
+          if (a.debitEntryId !== e.id && a.creditEntryId !== e.id) return [];
+          const other = known(others, a.debitEntryId === e.id ? a.creditEntryId : a.debitEntryId);
+          if (other.reversesId === e.id) return [];
+          return [
+            {
+              counterpartEntryId: other.id,
+              salesDocumentId: other.salesDocumentId,
+              purchaseDocumentId: other.purchaseDocumentId,
+              reference: other.reference,
+              amount: text4(a.amount),
+              date: a.date,
+              at: a.at,
+              released: a.released,
+            },
+          ];
+        }),
+      }));
+    },
+
+    statement: (tx, ctx, { partnerId, side, ...period }) =>
+      store.readStatement(tx, ctx, { partnerId, side }, period),
   };
 }
 
-/**
- * Checks and drafts held but not cashed. Positive when one is received, negative when the bank
- * pays it, it bounces, or it is handed back. The debt itself moves with the payment entry.
- */
-export async function trackChecks(
+async function entriesById(
   tx: TenantTx,
-  actor: LedgerActor,
-  change: PartnerRef & { readonly amount: Money },
-): Promise<void> {
-  await ledger.lockBalance(tx, actor, change);
-  await ledger.moveBalance(tx, actor, change, { checks: change.amount });
+  c: store.Company,
+  ids: readonly string[],
+): Promise<Map<string, store.Entry>> {
+  const entries = await store.findEntries(tx, c, { ids: [...new Set(ids)] });
+  return new Map(entries.map((e) => [e.id, e]));
 }
 
-/** Entries, oldest due first, each with what is left of it. */
-export async function listEntries(
-  tx: TenantTx,
-  scope: LedgerScope,
-  filter: ledger.EntryFilter,
-): Promise<ledger.LedgerEntry[]> {
-  return ledger.findEntries(tx, scope, filter);
-}
-
-/** One entry's side of a match. */
-export interface Match extends AllocatedPart {
-  readonly date: IsoDate;
-}
-
-/**
- * What an entry settles, or is settled by. Matches that were undone are left out, unless
- * `asWritten` asks for those made at one instant, as a receipt's hash recorded them.
- */
-export async function listMatches(
-  tx: TenantTx,
-  scope: LedgerScope,
-  entryId: string,
-  options: { readonly asWritten?: Date } = {},
-): Promise<Match[]> {
-  const matches = await ledger.findAllocations(tx, scope, [entryId], options.asWritten);
-  const otherId = (a: ledger.Allocation) =>
-    a.debitEntryId === entryId ? a.creditEntryId : a.debitEntryId;
-  const others = await ledger.findEntries(tx, scope, { ids: matches.map(otherId) });
-  return matches.map((a) => {
-    const other = others.find((entry) => entry.id === otherId(a));
-    if (!other) throw new Error(`Allocation ${a.id} points to no entry`);
-    return { ...partOf(other, a.amount), date: a.date };
-  });
-}
-
-export const readStatement = ledger.readStatement;
-
-const partOf = (entry: ledger.LedgerEntry, amount: Money): AllocatedPart => ({
-  entryId: entry.id,
-  salesDocumentId: entry.salesDocumentId,
-  purchaseDocumentId: entry.purchaseDocumentId,
-  reference: entry.reference,
-  amount,
-});
-
-async function lockEntry(
-  tx: TenantTx,
-  actor: LedgerActor,
-  entryId: string,
-  side: 'credit' | 'debit' | 'any',
-): Promise<ledger.LedgerEntry> {
-  const [seen] = await ledger.findEntries(tx, actor, { ids: [entryId] });
-  if (!seen) throw new AppError('resource.not_found');
-  await ledger.lockBalance(tx, actor, seen);
-  // Read again: what is left may have changed while waiting for the lock.
-  const [entry] = await ledger.findEntries(tx, actor, { ids: [entryId] });
-  if (!entry) throw new Error('A ledger entry is never deleted');
-  if (
-    (side === 'credit' && !entry.amount.isNegative()) ||
-    (side === 'debit' && entry.amount.isNegative())
-  ) {
-    throw new Error(`Entry ${entryId} of ${text4(entry.amount)} is not a ${side}`);
-  }
+function known(entries: ReadonlyMap<string, store.Entry>, id: string): store.Entry {
+  const entry = entries.get(id);
+  if (!entry) throw new Error(`Allocation points to ledger entry ${id}, which does not exist`);
   return entry;
-}
-
-async function refresh(
-  tx: TenantTx,
-  actor: LedgerActor,
-  ref: PartnerRef,
-  touched: readonly DocumentRef[],
-): Promise<void> {
-  const ids = (key: keyof DocumentRef) => [
-    ...new Set(touched.flatMap((t) => (t[key] ? [t[key]] : []))),
-  ];
-  await ledger.projectSettlement(tx, actor, {
-    sales: ids('salesDocumentId'),
-    purchases: ids('purchaseDocumentId'),
-  });
-  await ledger.projectOldestDueDate(tx, actor, ref);
 }

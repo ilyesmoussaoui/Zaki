@@ -1,10 +1,12 @@
 import { daysBetween, type IsoDate } from './calendar.js';
-import { sum, text4, ZERO, type Money } from './money.js';
+import { D, sum, text4, ZERO, type Money } from './money.js';
 
-/** A ledger entry with what is left of it: positive for a debt, negative for a credit. */
-export interface OpenEntry {
-  readonly dueDate: IsoDate;
-  readonly remaining: Money;
+/** An open item: `remaining` is positive for a debt, negative for a credit. */
+export interface AgedItem {
+  readonly date: IsoDate;
+  /** An item without a due date was due the day it was made. */
+  readonly dueDate: IsoDate | null;
+  readonly remaining: string;
 }
 
 export const BUCKETS = ['notDue', 'd0to30', 'd31to60', 'd61to90', 'over90', 'unallocated'] as const;
@@ -13,9 +15,9 @@ export type Aging = Readonly<Record<Bucket, Money>>;
 export const NO_DEBT = Object.fromEntries(BUCKETS.map((b) => [b, ZERO])) as Record<Bucket, Money>;
 
 /** An invoice due today is not late. From the next day it is in the first bucket. */
-export function bucketOf(entry: OpenEntry, asOf: IsoDate): Bucket {
-  if (entry.remaining.lte(ZERO)) return 'unallocated';
-  const late = daysBetween(entry.dueDate, asOf);
+export function bucketOf(item: AgedItem, asOf: IsoDate): Bucket {
+  if (D(item.remaining).lte(ZERO)) return 'unallocated';
+  const late = daysBetween(item.dueDate ?? item.date, asOf);
   if (late <= 0) return 'notDue';
   if (late <= 30) return 'd0to30';
   if (late <= 60) return 'd31to60';
@@ -23,11 +25,11 @@ export function bucketOf(entry: OpenEntry, asOf: IsoDate): Bucket {
   return 'over90';
 }
 
-export function age(entries: Iterable<OpenEntry>, asOf: IsoDate): Aging {
+export function age(items: Iterable<AgedItem>, asOf: IsoDate): Aging {
   const totals = { ...NO_DEBT };
-  for (const entry of entries) {
-    const bucket = bucketOf(entry, asOf);
-    totals[bucket] = totals[bucket].plus(entry.remaining);
+  for (const item of items) {
+    const bucket = bucketOf(item, asOf);
+    totals[bucket] = totals[bucket].plus(D(item.remaining));
   }
   return totals;
 }
