@@ -17,11 +17,6 @@ import {
 } from './modules/entitlements/index.js';
 import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
 import {
-  createInventory,
-  provisionInventory,
-  stockOperationSerializer,
-} from './modules/inventory/index.js';
-import {
   createBundleSigner,
   createCloudNodes,
   createServerNode,
@@ -30,18 +25,7 @@ import {
   type LocalDeps,
   type ServerIdentity,
 } from './modules/node-sync/index.js';
-import { createPartners } from './modules/partners/index.js';
-import {
-  createPayrollHr,
-  payrollPreflight,
-  payrollRunSerializer,
-} from './modules/payroll-hr/index.js';
-import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
-import {
-  createSuperAdmin,
-  impersonationPort,
-  type ProvisionCompany,
-} from './modules/super-admin/index.js';
+import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
 import {
   AppError,
   type ApiModule,
@@ -126,12 +110,6 @@ function onServer(parts: AppParts, server: ServerIdentity) {
   return { audit, entitlements, local: entitlements.local };
 }
 
-/** What every new company starts with. */
-const provisionCompany: ProvisionCompany = async (tx, company) => {
-  await provisionCatalog(tx, company);
-  await provisionInventory(tx, company);
-};
-
 /** The one place where modules meet. Nothing connects before `start`. */
 export function createApp(parts: AppParts): App {
   const { config, db, cache } = parts;
@@ -167,14 +145,6 @@ export function createApp(parts: AppParts): App {
         })),
     });
     const { files } = storage;
-    const stock = createInventory({ db, audit: audit.calls, fiscal: fiscalDz });
-    const products = createCatalog({
-      db,
-      stock: stock.stock,
-      clients: clientTerms,
-      tva: tvaRatesFrom(fiscalDz),
-    });
-    const sales = createSales({ db, audit: audit.calls, partners: createPartners({}) });
     return {
       modules: [
         entitlements.module,
