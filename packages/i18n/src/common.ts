@@ -1,6 +1,8 @@
+import { errorsAr, errorsFr } from './errors/index.js';
 import type { Catalogs } from './translate.js';
 
 const fr = {
+  ...errorsFr,
   'action.cancel': 'Annuler',
   'action.close': 'Fermer',
   'action.confirm': 'Confirmer',
@@ -127,38 +129,6 @@ const fr = {
   'errors.billing.period_not_payable': 'Cette période ne peut plus être payée.',
   'errors.billing.price_missing':
     'Cette formule n’a pas de prix à cette date. Indiquez le prix convenu.',
-  'errors.sales.credit_limit_exceeded': 'Le plafond de crédit de ce client serait dépassé.',
-  'errors.sales.client_blocked':
-    'Ce client est bloqué. Il peut payer et rendre des marchandises, pas acheter.',
-  'errors.sales.client_overdue': 'Ce client a des factures échues depuis trop longtemps.',
-  'errors.sales.client_identity_incomplete':
-    'L’identité du client est incomplète. La loi exige ses numéros sur ce document.',
-  'errors.sales.client_unverified':
-    'Le RC et le NIF de ce client doivent être vérifiés avant de le facturer.',
-  'errors.sales.margin_below_minimum': 'La marge d’une ligne est sous le minimum.',
-  'errors.sales.price_override': 'Le prix d’une ligne n’est pas celui du tarif.',
-  'errors.sales.total_changed':
-    'Le total a changé depuis l’affichage. Vérifiez-le, puis validez de nouveau.',
-  'errors.sales.quantity_exceeds_source':
-    'Une quantité dépasse ce qui reste sur le document d’origine.',
-  'errors.sales.document_empty': 'Ajoutez au moins une ligne.',
-  'errors.sales.date_before_last': 'La date est antérieure au dernier document validé.',
-  'errors.sales.bl_authorization_missing': 'L’autorisation de livrer sur BL n’est pas enregistrée.',
-  'errors.sales.recap_month_open': 'Une facture récapitulative attend la fin du mois.',
-  'errors.sales.recap_nothing_to_invoice': 'Aucun bon de livraison à facturer pour ce mois.',
-  'errors.sales.tax_exemption_missing':
-    'Ce client n’a pas d’attestation de franchise de TVA valable.',
-  'errors.treasury.insufficient_funds': 'Il n’y a pas assez d’argent sur ce compte.',
-  'errors.treasury.closing_overdue': 'Une journée précédente doit d’abord être clôturée.',
-  'errors.treasury.day_not_open': 'Cette journée est déjà clôturée, ou n’a pas commencé.',
-  'errors.treasury.expected_changed':
-    'Un mouvement a été enregistré pendant le comptage. Le montant attendu vient d’être recalculé.',
-  'errors.treasury.difference_reason_required': 'Expliquez l’écart avant de clôturer.',
-  'errors.treasury.total_changed':
-    'Le total a changé depuis l’affichage. Vérifiez-le, puis recommencez.',
-  'errors.treasury.over_allocated': 'Le montant affecté dépasse ce qui reste à régler.',
-  'errors.treasury.cash_limit_reason_required':
-    'Paiement en espèces au-dessus du plafond légal : indiquez le motif.',
   'errors.request.rate_limited': 'Trop d’essais. Attendez un peu avant de recommencer.',
   'errors.server.unexpected':
     'Une erreur inattendue est survenue. Réessayez. Si elle revient, prévenez le support.',
@@ -168,6 +138,7 @@ const fr = {
 export const commonMessages: Catalogs<typeof fr> = {
   fr,
   ar: {
+    ...errorsAr,
     'action.cancel': 'إلغاء',
     'action.close': 'إغلاق',
     'action.confirm': 'تأكيد',
@@ -290,30 +261,6 @@ export const commonMessages: Catalogs<typeof fr> = {
     'errors.billing.period_not_payable': 'لم يعد ممكنا دفع هذه الفترة.',
     'errors.billing.price_missing':
       'لا يوجد سعر لهذه الصيغة في هذا التاريخ. أدخل السعر المتفق عليه.',
-    'errors.sales.credit_limit_exceeded': 'سيُتجاوز سقف ائتمان هذا الزبون.',
-    'errors.sales.client_blocked': 'هذا الزبون محظور. يمكنه التسديد وإرجاع السلع، لا الشراء.',
-    'errors.sales.client_overdue': 'لهذا الزبون فواتير تجاوزت أجلها بمدة طويلة.',
-    'errors.sales.client_identity_incomplete':
-      'هوية الزبون غير مكتملة. يشترط القانون ذكر أرقامه في هذه الوثيقة.',
-    'errors.sales.client_unverified': 'يجب التحقق من RC وNIF لهذا الزبون قبل الفوترة.',
-    'errors.sales.margin_below_minimum': 'هامش أحد الأسطر دون الحد الأدنى.',
-    'errors.sales.price_override': 'سعر أحد الأسطر يختلف عن التعريفة.',
-    'errors.sales.total_changed': 'تغير المجموع منذ عرضه. راجعه ثم صادق من جديد.',
-    'errors.sales.quantity_exceeds_source': 'كمية تتجاوز ما تبقى في الوثيقة الأصلية.',
-    'errors.sales.document_empty': 'أضف سطرا واحدا على الأقل.',
-    'errors.sales.date_before_last': 'التاريخ أسبق من آخر وثيقة مصادق عليها.',
-    'errors.sales.bl_authorization_missing': 'رخصة التسليم بوصل غير مسجلة.',
-    'errors.sales.recap_month_open': 'الفاتورة الإجمالية تنتظر نهاية الشهر.',
-    'errors.sales.recap_nothing_to_invoice': 'لا وصولات تسليم للفوترة في هذا الشهر.',
-    'errors.sales.tax_exemption_missing': 'ليس لهذا الزبون شهادة إعفاء سارية من TVA.',
-    'errors.treasury.insufficient_funds': 'الرصيد غير كاف في هذا الحساب.',
-    'errors.treasury.closing_overdue': 'يجب أولا إقفال يوم سابق.',
-    'errors.treasury.day_not_open': 'هذا اليوم مقفل أو لم يبدأ بعد.',
-    'errors.treasury.expected_changed': 'سُجلت حركة أثناء العد. أُعيد حساب المبلغ المنتظر.',
-    'errors.treasury.difference_reason_required': 'اشرح الفارق قبل الإقفال.',
-    'errors.treasury.total_changed': 'تغير المجموع منذ عرضه. راجعه ثم أعد المحاولة.',
-    'errors.treasury.over_allocated': 'المبلغ المخصص يتجاوز ما تبقى للتسديد.',
-    'errors.treasury.cash_limit_reason_required': 'دفع نقدي يتجاوز السقف القانوني: أذكر السبب.',
     'errors.request.rate_limited': 'محاولات كثيرة. انتظر قليلا قبل المحاولة من جديد.',
     'errors.server.unexpected': 'حدث خطأ غير متوقع. أعد المحاولة، وإن تكرر فأخبر الدعم.',
     'errors.server.unavailable': 'تعذر الوصول إلى الخادم. تحقق من الاتصال ثم أعد المحاولة.',

@@ -6,7 +6,7 @@ Suppliers, purchase orders, goods receipts, supplier invoices and payables. Adde
 |---|---|
 | Layer | 3 |
 | Gated by | none, always on |
-| Owns | suppliers, purchase documents, payables ledger |
+| Owns | supplier terms, purchase documents |
 | First built in | Phase 2 |
 
 Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../../../../AGENTS.md).

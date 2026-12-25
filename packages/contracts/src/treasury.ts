@@ -244,7 +244,7 @@ export const treasuryTransfers = {
 
 export const ledgerSide = z.enum(['CUSTOMER', 'SUPPLIER']);
 /** Something still owed: an invoice, an opening balance, a bounced check. */
-export const openItem = z.object({
+export const payableItem = z.object({
   entryId: uuid,
   documentId: uuid.nullable(),
   /** Document number, or the reference of an entry without a document. */
@@ -451,7 +451,7 @@ export const payments = {
     access: readPayments,
     query: z.strictObject({ partnerId: uuid, side: ledgerSide }),
     response: z.object({
-      items: z.array(openItem),
+      items: z.array(payableItem),
       totalLeft: decimalString,
       /** Advances and avoirs not matched yet. */
       unallocatedCredit: decimalString,

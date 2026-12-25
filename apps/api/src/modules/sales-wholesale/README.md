@@ -6,7 +6,7 @@ Clients, receivables, credit control and the chain Devis, BC, BL, Facture, Avoir
 |---|---|
 | Layer | 3 |
 | Gated by | `sales_commissions`, `b2b_order_portal` |
-| Owns | clients, sales documents, receivables ledger, commissions |
+| Owns | client terms, sales documents, commissions |
 | First built in | Phase 2 |
 
 Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../../../../AGENTS.md).

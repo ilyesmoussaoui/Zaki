@@ -1,4 +1,4 @@
-import { api, PERMISSIONS } from '@zaki/contracts';
+import { api, MODULE_KEYS, PERMISSIONS } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWorld, type World } from './harness.js';
 
@@ -136,7 +136,7 @@ describe('a module that is off', () => {
       (await world.call(api.roles.permissions, {}, { cookie: tenant.owner })).body.items;
     expect(await permissions()).toHaveLength(Object.keys(PERMISSIONS).length);
 
-    off.set(tenant.tenantId, new Set(['wholesale_core']));
+    off.set(tenant.tenantId, new Set(MODULE_KEYS));
     expect(await permissions()).toEqual([]);
     expect((await list(tenant.owner)).find((r) => r.id === roleId)?.permissions).toEqual([]);
     const asked = await update(tenant.owner, roleId, {

@@ -41,9 +41,9 @@ sales-wholesale/
   use-cases/        one file per user action; owns the transaction
   domain/           pure rules and state machines; no Prisma, no Fastify
   repository.ts     the only file that touches this module's tables
+  contract.ts       what other modules may call, as interfaces, re-exported by index.ts
   ports.ts          interfaces this module needs from higher layers
   events.ts         events published and consumed
-  permissions.ts    permission keys
   *.test.ts         next to what they test
 ```
 
@@ -77,7 +77,7 @@ Round only where `docs/spec/fiscal-dz.md` says to. Rounding early "to be safe" c
 Every use case that produces a legal record follows this order, in one transaction:
 
 1. Check entitlement, permission and idempotency key.
-2. Lock with `FOR NO KEY UPDATE`, never `FOR UPDATE`, in this fixed order: quota counters, series, stock balances by `(warehouse, product, lot)`, client balance, chain head.
+2. Take the quota, then call `auditIsca.begin(tx, inDossier(ctx))`. It locks the company's chain, so validations in one company run one after the other, and it returns the `ValidationScope` that every number, stock, ledger, treasury and chain call asks for. Other row locks use `FOR NO KEY UPDATE`, never `FOR UPDATE`. A transaction that locks stock or balances without validating anything must not call `begin` afterwards.
 3. Recompute every total on the server. Client totals are compared, never trusted.
 4. Check business rules: stock, credit ceiling, margin, client verification.
 5. Save the draft, its lines and the legal snapshot, then take the number.
@@ -86,6 +86,13 @@ Every use case that produces a legal record follows this order, in one transacti
 8. Write the outbox event. PDF, posting and alerts happen after commit, in the worker.
 
 No network call, PDF rendering or file write is allowed inside the transaction.
+
+### Working in parallel
+
+- Permission keys and error codes live in one file per area, `packages/contracts/src/permissions/*.ts` and `errors/*.ts`. Each error code needs a French and an Arabic sentence in `packages/i18n/src/errors/`, or the build fails. The `permissions` table is filled from that list each time the migrations run.
+- Migration folders start with your team's prefix, so two teams never collide: `2026122601` stock, `2026122602` sales, `2026122603` treasury, `2026122604` fiscal, `2026122605` printing, `2026122701` vans, `2026122702` payroll, `2026122703` accounting. Only add; ask the integrator before you alter a table another module owns.
+- Amounts, quantities and rates cross module borders as strings with 4 decimals. Dates cross as `YYYY-MM-DD`.
+- Do not change another module's `contract.ts` on your own. Ask its owner and the integrator.
 
 ## Adding a feature-flagged module
 

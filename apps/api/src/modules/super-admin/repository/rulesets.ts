@@ -1,10 +1,10 @@
 import type { platform } from '@zaki/contracts';
-import { canonicalize, sha256Hex } from '@zaki/fiscal-engine';
+import { rulesetHash } from '@zaki/fiscal-engine';
 import type { z } from 'zod';
 import type { PlatformTx, Prisma } from '../../../platform/database/index.js';
 import { AppError } from '../../../platform/kernel/index.js';
 import { fromDbDate, toDbDate } from '../domain/calendar.js';
-import { rulesetPayload, type RulesetContent, type RulesetHeader } from '../domain/ruleset.js';
+import type { RulesetContent } from '../domain/ruleset.js';
 
 export type RulesetView = z.input<typeof platform.legalRuleset>;
 
@@ -84,8 +84,7 @@ function toContent(row: Row): RulesetContent {
   };
 }
 
-export const rulesetHash = (header: RulesetHeader, content: RulesetContent): string =>
-  sha256Hex(canonicalize(rulesetPayload(header, content)));
+export { rulesetHash };
 
 export interface StoredRuleset {
   readonly view: RulesetView;
