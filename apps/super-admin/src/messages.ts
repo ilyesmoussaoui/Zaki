@@ -210,6 +210,19 @@ const fr = {
     one: '{count} commission validée n’est pas encore payée.',
     other: '{count} commissions validées ne sont pas encore payées.',
   },
+  'preflight.batch_fefo.blocked_lots_in_stock': {
+    one: '{count} lot bloqué ou rappelé est encore en stock. Sans le module, il redeviendrait vendable.',
+    other:
+      '{count} lots bloqués ou rappelés sont encore en stock. Sans le module, ils redeviendraient vendables.',
+  },
+  'preflight.batch_fefo.lots_hidden': {
+    one: '{count} lot en stock ne sera plus suivi. Les quantités restent.',
+    other: '{count} lots en stock ne seront plus suivis. Les quantités restent.',
+  },
+  'preflight.packaging_deposits.balances_open': {
+    one: '{count} client ou fournisseur a encore des emballages en cours.',
+    other: '{count} clients ou fournisseurs ont encore des emballages en cours.',
+  },
   'preflight.not_checked':
     'Aucune vérification automatique pour ce module : assurez-vous que le client n’a rien en cours.',
   'preflight.other': {
@@ -806,6 +819,27 @@ const app: Catalogs<typeof fr> = {
       few: '{count} أشهر محاسبية غير مؤمّنة.',
       many: '{count} شهرا محاسبيا غير مؤمّن.',
       other: '{count} شهر محاسبي غير مؤمّن.',
+    },
+    'preflight.batch_fefo.blocked_lots_in_stock': {
+      one: 'دفعة واحدة موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+      two: 'دفعتان موقوفتان أو مسترجعتان ما زالتا في المخزون. من دون الوحدة تصبحان قابلتين للبيع.',
+      few: '{count} دفعات موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+      many: '{count} دفعة موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+      other: '{count} دفعة موقوفة أو مسترجعة ما زالت في المخزون. من دون الوحدة تصبح قابلة للبيع.',
+    },
+    'preflight.batch_fefo.lots_hidden': {
+      one: 'لن تتابَع دفعة واحدة في المخزون بعد الآن. الكميات تبقى.',
+      two: 'لن تتابَع دفعتان في المخزون بعد الآن. الكميات تبقى.',
+      few: 'لن تتابَع {count} دفعات في المخزون بعد الآن. الكميات تبقى.',
+      many: 'لن تتابَع {count} دفعة في المخزون بعد الآن. الكميات تبقى.',
+      other: 'لن تتابَع {count} دفعة في المخزون بعد الآن. الكميات تبقى.',
+    },
+    'preflight.packaging_deposits.balances_open': {
+      one: 'زبون أو مورد واحد لديه أغلفة لم تُسوَّ بعد.',
+      two: 'زبونان أو موردان لديهما أغلفة لم تُسوَّ بعد.',
+      few: '{count} زبائن أو موردين لديهم أغلفة لم تُسوَّ بعد.',
+      many: '{count} زبونا أو موردا لديهم أغلفة لم تُسوَّ بعد.',
+      other: '{count} زبون أو مورد لديهم أغلفة لم تُسوَّ بعد.',
     },
     'preflight.not_checked': 'لا يوجد تحقق آلي لهذه الوحدة: تأكد أن لا شيء قيد التنفيذ عند الزبون.',
     'preflight.other': {

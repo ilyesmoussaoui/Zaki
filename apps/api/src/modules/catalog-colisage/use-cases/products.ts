@@ -8,6 +8,7 @@ import {
   type TenantContext,
 } from '../../../platform/kernel/index.js';
 import { z as zod } from 'zod';
+import { customFieldsToSave } from '../../custom-fields/index.js';
 import { barcodeSpellings, detectBarcodeType, isValidBarcode } from '../domain/barcode.js';
 import { D } from '../domain/decimal.js';
 import { ancestry } from '../domain/margin.js';
@@ -69,7 +70,7 @@ export async function createProduct(
   ctx: TenantContext,
   tx: TenantTx,
 ) {
-  const { packagings, ...fields } = input;
+  const { packagings, customFields, ...fields } = input;
   const unit = await tx.unit.findFirst({ where: { id: input.baseUnitId } });
   if (!unit) throw invalidField('baseUnitId', 'unknown');
   await checkFields(deps, tx, fields, ctx);
@@ -77,6 +78,11 @@ export async function createProduct(
     tx.product.create({
       data: {
         ...given(columns(fields)),
+        customFields: await customFieldsToSave(tx, ctx, {
+          entity: 'PRODUCT',
+          input: customFields,
+          previous: null,
+        }),
         tenantId: ctx.tenantId,
         sku: input.sku,
         kind: input.kind,
@@ -106,14 +112,21 @@ export async function updateProduct(
   ctx: TenantContext,
 ) {
   return deps.db.withTenant(ctx, async (tx) => {
-    const { packagings, version, ...fields } = input;
+    const { packagings, version, customFields, ...fields } = input;
     const row = await repo.findProduct(tx, id);
     if (!row) throw notFound();
     if (row.status === 'ARCHIVED') throw new AppError('resource.invalid_state');
     const before = await load(deps, tx, id, ctx);
     await checkFields(deps, tx, fields, ctx, before);
     // Takes the row lock, so two people cannot rewrite the packagings at once.
-    await bump(tx, id, version, given(columns(fields)));
+    await bump(tx, id, version, {
+      ...given(columns(fields)),
+      customFields: await customFieldsToSave(tx, ctx, {
+        entity: 'PRODUCT',
+        input: customFields,
+        previous: row.customFields,
+      }),
+    });
     if (packagings) await savePackagings(tx, ctx, { id, unit: row.baseUnit }, packagings);
     const after = await load(deps, tx, id, ctx);
     await recordAudit(tx, ctx, {
@@ -169,7 +182,7 @@ async function bump(tx: TenantTx, id: string, version: number, data: Changes): P
   if (count !== 1) throw new AppError('resource.version_conflict');
 }
 
-type Fields = Omit<UpdateInput, 'packagings' | 'version'>;
+type Fields = Omit<UpdateInput, 'packagings' | 'version' | 'customFields'>;
 const columns = (f: Fields) => ({
   sku: f.sku,
   nameFr: f.nameFr,

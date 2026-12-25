@@ -99,6 +99,9 @@ export async function view(
     correctsId: row.correctsId,
     returnsGoods: row.returnsGoods,
     notes: row.notes,
+    packagingDeposits: [...((await deps.deposits.read(tx, [row.id])).get(row.id) ?? [])],
+    packagingDepositTotal: row.packagingDepositTotal.toFixed(4),
+    netPayable: row.netPayable.toFixed(4),
     lines: lines.map((line) => ({
       id: line.id,
       lineNo: line.lineNo,
@@ -117,6 +120,9 @@ export async function view(
       tvaRate: line.tvaRate.toFixed(4),
       sourceLineId: line.purchaseLineLinksAsTargetLine[0]?.sourceLineId ?? null,
       remainingQuantity: text4(left(use.get(line.id))),
+      lotNumber: line.lotNumber,
+      productionDate: dateOrNull(line.productionDate),
+      expiryDate: dateOrNull(line.expiryDate),
     })),
     taxes: row.purchaseDocumentTaxes.map((tax) => ({
       tvaCode: tax.tvaCode,
@@ -181,8 +187,16 @@ async function warningsOf(
     row,
     lines.flatMap((line) => line.purchaseLineLinksAsTargetLine.map((k) => k.sourceLineId)),
   );
+  const receives = row.type === 'BON_RECEPTION' || row.type === 'FACTURE_FOURNISSEUR';
   for (const line of lines) {
     const lineNo = String(line.lineNo);
+    const ends = dateOrNull(line.expiryDate);
+    if (receives && line.product?.tracksLots && !line.lotNumber) {
+      warnings.push({ code: 'lot_missing', params: { lineNo } });
+    }
+    if (receives && ends !== null && ends <= addDays(dateText(row.issueDate), 90)) {
+      warnings.push({ code: 'lot_expires_soon', params: { lineNo, expiryDate: ends } });
+    }
     const last = known.get(`${line.productId} ${line.packagingId ?? ''}`);
     if (last && !last.eq(netPrice(line))) {
       warnings.push({ code: 'price_changed', params: { lineNo, lastPriceHt: last.toFixed(4) } });
@@ -332,6 +346,7 @@ async function checked(
       unitPriceHt: line.unitPriceHt,
       discountRate: line.discountRate,
       sourceLineId: line.sourceLineId ?? null,
+      ...lotFacts(line, fail),
     };
     const source = line.sourceLineId ? sources.get(line.sourceLineId) : undefined;
     if (line.sourceLineId) {
@@ -344,6 +359,7 @@ async function checked(
       if (!fits) throw fail('sourceLineId', 'unknown');
     }
     if (!line.productId) {
+      if (facts.lotNumber) throw fail('lotNumber', 'needs_product');
       if (line.packagingId) throw fail('packagingId', 'needs_product');
       if (!line.description) throw fail('description', 'required');
       if (!line.tvaCode) throw fail('tvaCode', 'required');
@@ -419,6 +435,7 @@ async function checked(
     },
     lines,
     amounts,
+    chosenDeposits: input.packagingDeposits,
     /** Documents the lines come from, plus the invoice an avoir names. */
     links: new Map([
       ...(corrects ? [[corrects.id, 'CORRECTS'] as const] : []),
@@ -426,6 +443,18 @@ async function checked(
         (source) => [source.documentId, SOURCES[type][source.documentType] ?? 'CONVERTS'] as const,
       ),
     ]),
+  };
+}
+/** A lot has a number. Dates alone would say nothing about which goods they concern. */
+function lotFacts(line: Input['lines'][number], fail: (field: string, code: string) => AppError) {
+  const lotNumber = line.lotNumber || null;
+  const [made, ends] = [line.productionDate ?? null, line.expiryDate ?? null];
+  if (lotNumber === null && (made !== null || ends !== null)) throw fail('lotNumber', 'required');
+  if (made !== null && ends !== null && ends < made) throw fail('expiryDate', 'before_production');
+  return {
+    lotNumber,
+    productionDate: made && dateColumn(made),
+    expiryDate: ends && dateColumn(ends),
   };
 }
 const addDays = (day: string, days: number): string => {
@@ -487,6 +516,40 @@ async function storeParts(
   });
 }
 
+/** The supplier's crates. They follow the goods, so an order has them only for information. */
+export async function storeDeposits(
+  deps: PurchasingDeps,
+  tx: TenantTx,
+  at: DossierContext,
+  id: string,
+  chosen: Input['packagingDeposits'],
+): Promise<void> {
+  const row = await repo.readDocument(tx, at.dossierId, id);
+  const { total } = await deps.deposits.prepare(tx, at, {
+    ...depositDocument(row),
+    // A credit note that only lowers a price sends nothing back.
+    lines:
+      row.type === 'AVOIR_FOURNISSEUR' && !row.returnsGoods
+        ? []
+        : row.purchaseDocumentLines.map((line) => ({
+            packagingId: line.packagingId,
+            packagingQuantity: line.packagingQuantity.toFixed(4),
+          })),
+    chosen,
+  });
+  await tx.purchaseDocument.updateMany({
+    where: { id },
+    data: { packagingDepositTotal: total, netPayable: text4(D(row.totalTtc).plus(D(total))) },
+  });
+}
+export const depositDocument = (row: repo.DocumentRow) => ({
+  kind: 'PURCHASE' as const,
+  documentId: row.id,
+  partnerId: row.partnerId,
+  direction: row.type === 'AVOIR_FOURNISSEUR' ? ('CREDIT' as const) : ('CHARGE' as const),
+  sourceDocumentIds: row.purchaseDocumentLinksAsTarget.map((link) => link.sourceId),
+});
+
 const badReference = { reference: () => invalidField('warehouseId', 'unknown') };
 
 export async function createDocument(
@@ -513,6 +576,7 @@ export async function createDocument(
     badReference,
   );
   await storeParts(tx, at, id, draft);
+  await storeDeposits(deps, tx, at, id, draft.chosenDeposits);
   return view(deps, tx, await repo.readDocument(tx, at.dossierId, id));
 }
 
@@ -551,6 +615,7 @@ export const updateDocument = (
       }),
       badReference,
     );
+    await storeDeposits(deps, tx, at, id, draft.chosenDeposits);
     return view(deps, tx, await repo.readDocument(tx, at.dossierId, id));
   });
 
@@ -619,6 +684,9 @@ export async function convert(
     return [{ line, remaining }];
   });
   if (lines.length === 0) throw new AppError('resource.invalid_state');
+  // The packaging counted at the delivery, unless only a part of it is taken over here.
+  const isWhole = lines.every(({ line, remaining }) => remaining.eq(D(line.quantity)));
+  const packaging = isWhole && !isAvoir ? await packagingOf(deps, tx, ids) : [];
   const products = await findProducts(
     tx,
     lines.flatMap(({ line }) => line.productId ?? []),
@@ -633,18 +701,35 @@ export async function convert(
       returnsGoods: isAvoir,
       paymentMode: isAvoir ? null : first.paymentMode,
       discountAmount: text4(discount.toDecimalPlaces(2)),
+      ...(packaging.length > 0 ? { packagingDeposits: packaging } : {}),
       lines: lines.map(({ line, remaining }) => ({
         productId: line.productId,
         description: line.description,
         discountRate: line.discountRate.toFixed(4),
         tvaCode: line.tvaCode,
         sourceLineId: line.id,
+        lotNumber: line.lotNumber,
+        productionDate: dateOrNull(line.productionDate),
+        expiryDate: dateOrNull(line.expiryDate),
         ...inPackagings(line, remaining, products),
       })),
     },
     ctx,
     tx,
   );
+}
+
+async function packagingOf(deps: PurchasingDeps, tx: TenantTx, documentIds: readonly string[]) {
+  const counted = new Map<string, Exact>();
+  for (const items of (await deps.deposits.read(tx, documentIds)).values()) {
+    for (const { returnableId, quantity } of items) {
+      counted.set(returnableId, (counted.get(returnableId) ?? ZERO).plus(D(quantity)));
+    }
+  }
+  return [...counted].map(([returnableId, quantity]) => ({
+    returnableId,
+    quantity: text4(quantity),
+  }));
 }
 
 /** Whole cartons when the rest is whole cartons. Otherwise single units, at the unit's price. */
