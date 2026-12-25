@@ -231,7 +231,7 @@ export interface PartnerLedger {
   /** PAYMENT and REFUND entries of these payments, with what they settled. */
   paymentEntries(
     tx: TenantTx,
-    ctx: DossierContext,
+    ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
     request: { readonly paymentIds: readonly string[] },
   ): Promise<readonly PaymentEntry[]>;
   /** The account between two dates, both included. */

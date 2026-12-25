@@ -1,8 +1,7 @@
-import { D } from '@zaki/fiscal-engine';
+import { cashDayTotals, countedTotal, D } from '@zaki/fiscal-engine';
 import { describe, expect, it } from 'vitest';
 import { settleInOrder, shareBetweenParts } from './allocation.js';
 import { addDays, cashDay, closingIsOverdue, daysLate, startOfDay } from './business-day.js';
-import { cashDayTotals, countedTotal } from './closing.js';
 import { mayBecome, nextStatuses } from './instrument.js';
 
 const ALL = [

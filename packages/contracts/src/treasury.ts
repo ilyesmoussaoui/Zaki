@@ -526,7 +526,11 @@ export const payments = {
     path: '/api/v1/payments/:id/allocations',
     access: { audience: 'tenant', permission: 'treasury.payment.allocate' },
     params: idParams,
-    body: z.strictObject({ allocate: z.union([z.literal('OLDEST_FIRST'), allocationInput]) }),
+    body: z.strictObject({
+      allocate: z.union([z.literal('OLDEST_FIRST'), allocationInput]),
+      /** Required when a cash advance would pay a supplier invoice above the legal limit. */
+      cashLimitReason: reason.optional(),
+    }),
     response: payment,
     idempotent: true,
   }),
@@ -1035,7 +1039,7 @@ const closingFigures = {
     invoicedTtc: decimalString,
     avoirTtc: decimalString,
   }),
-  series: z.array(z.object({ code: z.string(), first: z.string(), last: z.string(), count })),
+  series: z.array(z.object({ code: z.string(), first: z.string(), last: z.string() })),
   /** Net sales TTC since this cashbox was created. Never reset. */
   runningTotal: decimalString,
   firstSequenceNo: z.string().nullable(),
