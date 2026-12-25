@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const ERRORS = {
   'request.invalid': 400,
   'request.idempotency_key_required': 400,
+  /** The call concerns one company, and none is chosen. */
+  'request.dossier_required': 400,
   'auth.unauthenticated': 401,
   'auth.invalid_credentials': 401,
   'auth.forbidden': 403,
@@ -34,6 +36,12 @@ export const ERRORS = {
   'fiscal.ruleset_not_approved': 409,
   /** Whoever wrote a legal ruleset cannot also approve it. */
   'fiscal.ruleset_self_approval': 409,
+  /** The company has no machine that may issue legal documents. */
+  'fiscal.node_missing': 409,
+  'fiscal.series_closed': 409,
+  /** A later document of the series exists. `lastIssueDate`. */
+  'fiscal.date_regression': 409,
+  'audit.chain_not_active': 409,
   'billing.period_not_payable': 409,
   'billing.price_missing': 409,
   'request.rate_limited': 429,
