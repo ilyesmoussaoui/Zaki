@@ -40,6 +40,8 @@ export interface Database {
   tenantsWithDueAlerts(now: Date, limit: number): Promise<string[]>;
   /** Every company at work here, for the jobs that go round them. */
   companiesToWatch(): Promise<{ tenantId: string; dossierId: string }[]>;
+  /** Customers who wait for a DGI export pack. */
+  tenantsWithQueuedPacks(): Promise<string[]>;
   /** Throws when the database does not answer. */
   ping(): Promise<void>;
   close(): Promise<void>;
@@ -110,6 +112,11 @@ export function createDatabase(urls: DatabaseUrls): Database {
       const rows = await app.$queryRaw<{ tenant_id: string; dossier_id: string }[]>`
         SELECT tenant_id, dossier_id FROM zaki_companies_to_watch()`;
       return rows.map((r) => ({ tenantId: r.tenant_id, dossierId: r.dossier_id }));
+    },
+    async tenantsWithQueuedPacks() {
+      const rows = await app.$queryRaw<{ tenant_id: string }[]>`
+        SELECT tenant_id FROM zaki_tenants_with_queued_packs()`;
+      return rows.map((r) => r.tenant_id);
     },
     async ping() {
       await app.$queryRaw`SELECT 1`;

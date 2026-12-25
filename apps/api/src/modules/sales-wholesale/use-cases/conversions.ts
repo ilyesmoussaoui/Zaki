@@ -280,6 +280,7 @@ export function conversionUseCases(deps: SalesDeps, drafting: ReturnType<typeof 
           : client.account.salesRepId,
         paymentMode: 'ON_CREDIT',
         discount: discountOf(picks),
+        customFields: {},
         customerOrderRef: null,
         deliveryAddress: null,
         vehiclePlate: null,

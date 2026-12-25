@@ -19,6 +19,7 @@ import {
   D,
   dateColumn,
   dateText,
+  findProducts,
   invalidField,
   notFound,
   pageOf,
@@ -29,7 +30,10 @@ import {
 import type { InventoryDeps } from '../ports.js';
 import { accessOf, requireAccess } from './access.js';
 import { post, type Move } from './ledger.js';
+import { lotRefOf } from './levels.js';
+import { lotStrategy } from './lots/strategy.js';
 import { readLines } from './operations.js';
+import { splitOverLots } from './shared-calls.js';
 
 type Transfer = z.input<typeof api.stockTransfer>;
 
@@ -37,7 +41,7 @@ const parts = {
   shippedBy: { select: { fullName: true } },
   receivedBy: { select: { fullName: true } },
   stockTransferLines: {
-    include: { product: { include: { baseUnit: true } }, packaging: true },
+    include: { product: { include: { baseUnit: true } }, packaging: true, lot: true },
     orderBy: { lineNo: 'asc' },
   },
 } satisfies Prisma.StockTransferInclude;
@@ -75,6 +79,7 @@ const present = (row: TransferRow): Transfer => ({
     quantity: line.quantity.toFixed(4),
     receivedQuantity: line.receivedQuantity.toFixed(4),
     discrepancyReason: line.discrepancyReason,
+    lot: line.lot && lotRefOf(line.lot.id, line.lot.lotNumber, line.lot.expiryDate),
   })),
 });
 
@@ -179,16 +184,26 @@ async function checkDraft(tx: TenantTx, ctx: TenantContext, input: Input) {
   });
   if (vans) throw invalidField('toWarehouseId', 'van_has_its_own_loading');
   const lines = await readLines(tx, input.lines);
+  await requireLots(tx, at.dossierId, input.lines);
   return lines.map(({ line, product, base }, index) => {
     if (!base.gt(0)) throw invalidField(`lines.${index}.quantity`, 'not_positive');
     return {
       productId: product.id,
       packagingId: line.packagingId,
-      lotId: null,
+      lotId: line.lotId ?? null,
       packagingQuantity: line.quantity,
       quantity: text4(base),
     };
   });
+}
+async function requireLots(tx: TenantTx, dossierId: string, lines: Input['lines']): Promise<void> {
+  for (const [index, { lotId, productId }] of lines.entries()) {
+    if (lotId === undefined) continue;
+    const where = { id: lotId, dossierId, productId };
+    if (!(await tx.productLot.findFirst({ where, select: { id: true } }))) {
+      throw invalidField(`lines.${index}.lotId`, 'unknown');
+    }
+  }
 }
 export interface DraftLine {
   readonly productId: string;
@@ -344,6 +359,58 @@ const carry = (
     ];
   });
 
+/** The slip names each lot that travels, so its lines are split before they are frozen. */
+async function splitByLot(
+  tx: TenantTx,
+  v: ValidationScope,
+  row: TransferRow,
+): Promise<TransferRow> {
+  const lines = row.stockTransferLines;
+  const chosen = await lotStrategy(v.entitlements).leaving(
+    tx,
+    v,
+    row.kind === 'VAN_LOADING' ? 'SALE' : 'MOVE',
+    lines.map((line) => ({
+      productId: line.productId,
+      warehouseId: row.fromWarehouseId,
+      quantity: D(line.quantity),
+      lots: line.lotId ? [{ lotId: line.lotId, quantity: line.quantity.toFixed(4) }] : undefined,
+    })),
+  );
+  const split = lines.map((line, index) =>
+    splitOverLots(D(line.quantity), chosen[index] ?? [], index),
+  );
+  const isSame = lines.every(
+    (line, index) => split[index]?.length === 1 && split[index][0]?.lotId === line.lotId,
+  );
+  if (isSame) return row;
+  const products = await findProducts(
+    tx,
+    lines.map((line) => line.productId),
+  );
+  const next = lines.flatMap((line, index) =>
+    (split[index] ?? []).map(({ lotId, quantity }): DraftLine => {
+      const { productId } = line;
+      // Whole cartons stay cartons. Half a carton of a lot is written in pieces.
+      const cartons = quantity.div(D(line.packaging.baseQuantity));
+      const base = products
+        .find((product) => product.id === productId)
+        ?.productPackagings.find((packaging) => packaging.level === 'BASE');
+      const isWhole = cartons.isInteger() || !base;
+      return {
+        productId,
+        lotId,
+        packagingId: isWhole ? line.packagingId : base.id,
+        packagingQuantity: text4(isWhole ? cartons : quantity),
+        quantity: text4(quantity),
+      };
+    }),
+  );
+  await tx.stockTransferLine.deleteMany({ where: { transferId: row.id } });
+  await storeLines(tx, v, row.id, next);
+  return lockTransfer(tx, v, row.id);
+}
+
 export async function shipTransfer(
   deps: InventoryDeps,
   tx: TenantTx,
@@ -351,9 +418,10 @@ export async function shipTransfer(
   id: string,
   version: number | null,
 ): Promise<TransferRow> {
-  const row = await lockTransfer(tx, v, id);
-  inState(row, version, 'DRAFT');
-  await requireAccess(tx, v, [{ warehouseId: row.fromWarehouseId, right: 'canIssue' }]);
+  const draft = await lockTransfer(tx, v, id);
+  inState(draft, version, 'DRAFT');
+  await requireAccess(tx, v, [{ warehouseId: draft.fromWarehouseId, right: 'canIssue' }]);
+  const row = await splitByLot(tx, v, draft);
   await requireAccess(tx, { ...v, userId: null }, [
     { warehouseId: row.toWarehouseId, right: null },
   ]);

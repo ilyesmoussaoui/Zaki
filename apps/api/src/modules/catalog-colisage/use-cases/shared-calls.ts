@@ -1,5 +1,6 @@
 import type { Catalog, ProductFacts } from '../contract.js';
 import { text4 } from '../domain/decimal.js';
+import { minimumMargin } from '../domain/margin.js';
 import type { CatalogDeps } from '../ports.js';
 import { amountOrNull } from '../presenter.js';
 import * as repo from '../repository.js';
@@ -7,7 +8,8 @@ import { notFound } from '../support.js';
 import { resolveLines } from './quote.js';
 import { tariffsFor } from './tariffs.js';
 
-const factsOf = (row: repo.ProductRow): ProductFacts => ({
+type Families = Awaited<ReturnType<typeof repo.familyTree>>;
+const factsOf = (row: repo.ProductRow, families: Families): ProductFacts => ({
   id: row.id,
   sku: row.sku,
   kind: row.kind,
@@ -15,7 +17,9 @@ const factsOf = (row: repo.ProductRow): ProductFacts => ({
   nameAr: row.nameAr,
   tvaCode: row.tvaCode,
   tracksLots: row.tracksLots,
-  minMarginRate: amountOrNull(row.minMarginRate),
+  minMarginRate: amountOrNull(
+    minimumMargin(row.minMarginRate?.toFixed(4) ?? null, row.familyId, families),
+  ),
   archived: row.status === 'ARCHIVED',
   packagings: row.productPackagings.map((k) => ({
     id: k.id,
@@ -30,7 +34,8 @@ const factsOf = (row: repo.ProductRow): ProductFacts => ({
 export const sharedCalls = (deps: CatalogDeps): Catalog => ({
   async products(tx, ids) {
     const rows = await repo.findProducts(tx, ids);
-    const facts = new Map(rows.map((row) => [row.id, factsOf(row)]));
+    const families = await repo.familyTree(tx);
+    const facts = new Map(rows.map((row) => [row.id, factsOf(row, families)]));
     if (ids.some((id) => !facts.has(id))) throw notFound();
     return facts;
   },

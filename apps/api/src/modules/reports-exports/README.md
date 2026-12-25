@@ -1,13 +1,23 @@
 # reports-exports
 
-The owner's dashboard, the alerts, and the digest of the day by webhook, Telegram and WhatsApp.
+The owner's dashboard, the alerts and the digest of the day by webhook, Telegram and WhatsApp; the
+sales and margin reports; and the DGI export pack
+([fiscal-dz.md](../../../../../docs/spec/fiscal-dz.md), section 11.3).
 
 | | |
 |---|---|
 | Layer | 6 |
-| Gated by | `owner_alerts`; `enable_telegram_owner_alerts` and `enable_whatsapp_owner_alerts` for those two channels |
-| Owns | alert rules, channels, events and deliveries |
-| Reads | the tables of sales, stock and treasury, in `repository/figures.ts` only, and never writes them |
+| Gated by | Dashboard and alerts: `owner_alerts`; `enable_telegram_owner_alerts` and `enable_whatsapp_owner_alerts` for those two channels. Reports: `wholesale_core`. The export pack has no switch |
+| Owns | alert rules, channels, events and deliveries; `audit_exports`, the `zaki_pack_*` SQL functions |
+| Reads | the tables of sales, stock and treasury, in `repository/figures.ts` and `sales-reports/queries.ts` only, and never writes them |
+
+## The DGI export pack
+
+- `pack/tables.ts` names every CSV column and explains it in French and Arabic. The cells come from the `zaki_pack_*` functions **in the same order**: change both together. These functions read the tables of other modules on purpose, like the integrity check does, so that a pack never depends on what a screen shows.
+- `pack/build.ts` makes the ZIP. Only records up to the chain heads read at the start are taken, so sales can go on meanwhile.
+- `pack/verifier-script.ts` is the program of the offline page. It repeats the hash formulas instead of importing them: a check that shares its code with the product proves less. The tests run it alone, on intact and altered packs.
+- Without a PDF service the reports are HTML files with the same content.
+- The publisher's commitment (LF 2026, art. 58) is not in the pack: its wording needs a lawyer.
 
 Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../../../../AGENTS.md).
 

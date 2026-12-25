@@ -14,8 +14,10 @@
   "dependencies": {
     "@tanstack/react-query": "^5.90.0",
     "@tanstack/react-virtual": "^3.15.4",
+    "@tauri-apps/api": "^2.13.0",
     "@zaki/contracts": "workspace:*",
     "@zaki/i18n": "workspace:*",
+    "@zaki/print": "workspace:*",
     "@zaki/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -30,6 +32,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@zaki/fiscal-engine": "workspace:*",
+    "@zaki/print": "workspace:*",
     "@zaki/tsconfig": "workspace:*",
     "jsdom": "31.3.0",
     "tailwindcss": "^4.3.5",

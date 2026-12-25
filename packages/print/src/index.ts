@@ -15,5 +15,5 @@ export {
   type RenderOptions,
 } from './render-document.js';
 export type { CopyKind } from './shell.js';
-export { PAPERS_OF_KIND, PaperNotSupportedError, type TemplateSource } from './templates/index.js';
+export { PaperNotSupportedError, type TemplateSource } from './templates/index.js';
 export { PrintDataError, type PrintLocale } from './view/index.js';

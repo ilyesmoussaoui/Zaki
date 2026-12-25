@@ -1,11 +1,15 @@
 import { lazy } from 'react';
+import { accounting } from './accounting/index.js';
 import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
 import { purchases } from './purchases/index.js';
 import { payroll } from './payroll/index.js';
 import { reports } from './reports/index.js';
+import { customFields } from './custom-fields/index.js';
+import { printTemplates } from './print-templates/index.js';
 import { sales } from './sales/index.js';
 import { stock } from './stock/index.js';
+import { treasury } from './treasury/index.js';
 
 const settings: AreaScreens = {
   '/settings/account': lazy(async () => ({
@@ -31,4 +35,8 @@ export const SCREENS: Partial<AreaScreens> = {
   ...payroll,
   ...clients,
   ...reports,
+  ...treasury,
+  ...accounting,
+  ...customFields,
+  ...printTemplates,
 };

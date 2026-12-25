@@ -1,4 +1,4 @@
-import { createPdfRenderer } from '@zaki/print/node';
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
@@ -17,18 +17,21 @@ import {
 } from './modules/fiscal-dz/index.js';
 import {
   createInventory,
+  createPackagingDeposits,
+  depositsPreflight,
+  lotsPreflight,
   multiWarehousePreflight,
   provisionInventory,
   stockOperationSerializer,
   stockTransferPrint,
+  stockValueOn,
 } from './modules/inventory/index.js';
-import { createPartners } from './modules/partners/index.js';
+import { createPartners, customerBalanceOn, supplierBalanceOn } from './modules/partners/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
   payrollRunSerializer,
 } from './modules/payroll-hr/index.js';
-import { createSalesReports } from './modules/reports-exports/index.js';
 import {
   countInvoicesInDraft,
   createPurchasing,
@@ -37,11 +40,14 @@ import {
   purchaseReader,
   supplierSettlements,
 } from './modules/purchasing/index.js';
+import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
 import {
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
+  openCashDaysProbe,
   transactionSerializer,
+  treasuryBalancesOn,
 } from './modules/treasury/index.js';
 import {
   clientDirectory,
@@ -53,9 +59,15 @@ import {
   salesPrintSources,
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
-import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
+import {
+  accountingPreflight,
+  createScfAccounting,
+  periodLockSerializer,
+} from './modules/scf-accounting/index.js';
 import {
   createReports,
+  createReportsExports,
+  createSalesReports,
   ownerAlertsPreflight,
   type OwnerDeps,
 } from './modules/reports-exports/index.js';
@@ -79,9 +91,13 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 /** What has to be finished before a module or an option may be switched off. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
+  lotsPreflight,
+  depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
   ownerAlertsPreflight,
+  accountingPreflight,
+  commissionsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -108,18 +124,28 @@ export function createErp(parts: {
   readonly db: Database;
   readonly files: Files;
   readonly snapshots: SnapshotProvider;
+  /** Every customer this server works for, for the jobs. */
+  readonly tenants: () => Promise<readonly string[]>;
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
+  readonly version: string;
   readonly owner: Pick<OwnerDeps, 'messaging' | 'signingKey' | 'log' | 'clock'>;
 }): ApiModule[] {
-  const { db, files, snapshots, auditIsca, rendererUrl, owner } = parts;
+  const { db, files, snapshots, tenants, auditIsca, rendererUrl, version, owner } = parts;
   const audit = auditIsca.calls;
+  const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
   });
-  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const stock = createInventory({
+    db,
+    audit,
+    fiscal: fiscalDz,
+    watch: { tenants, snapshots },
+  });
+  const packaging = createPackagingDeposits({ db, audit, partners });
   const catalog = createCatalog({
     db,
     stock: stock.stock,
@@ -132,6 +158,7 @@ export function createErp(parts: {
     partners,
     fiscal: fiscalDz,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
   });
   const treasury = createTreasury({
     db,
@@ -141,11 +168,18 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
+  const commissions = createCommissions({
+    db,
+    auditIsca: audit,
+    partners,
+    collections: treasury.collections,
+  });
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
     uninvoicedDeliveries,
     purchasesNotEntered,
+    openCashDaysProbe,
   ];
   return [
     createCompany({ db, files }),
@@ -153,6 +187,7 @@ export function createErp(parts: {
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
     catalog.module,
     stock.module,
+    packaging.module,
     purchasing.module,
     createSales({
       db,
@@ -160,6 +195,7 @@ export function createErp(parts: {
       partners,
       catalog: catalog.catalog,
       inventory: stock.inventory,
+      deposits: packaging.deposits,
       fiscal: fiscalDz,
       quota: {
         take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
@@ -169,18 +205,47 @@ export function createErp(parts: {
     }),
     treasury.module,
     createSalesReports({ db }),
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
-    createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
+    commissions.module,
+    createPayrollHr({
+      db,
+      files,
+      audit,
+      fiscal: fiscalDz,
+      commissions: commissions.source,
+    }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
+    createScfAccounting({
+      db,
+      snapshots,
+      auditIsca: audit,
+      partners,
+      subLedgers: {
+        customers: customerBalanceOn,
+        suppliers: supplierBalanceOn,
+        stockValue: stockValueOn,
+        treasury: treasuryBalancesOn,
+      },
+    }),
     createCustomFields({
       db,
       company: companyPrintSource(files),
       sources: {
         ...treasury.prints,
-        ...salesPrintSources({ partners }),
+        ...salesPrintSources({ partners, deposits: packaging.deposits }),
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
-      renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
+      renderer,
     }),
     createReports({ db, snapshots, partners, ...owner }),
   ];

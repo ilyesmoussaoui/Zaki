@@ -1,6 +1,6 @@
 import type { $Enums, TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../../platform/kernel/index.js';
-import type { LedgerKind, NewLedgerEntry } from '../contract.js';
+import type { CustomerMatch, LedgerKind, NewLedgerEntry } from '../contract.js';
 import { fromDbDate, fromNullableDate, toDbDate, type IsoDate } from '../domain/calendar.js';
 import { D, text4, type Money } from '../domain/money.js';
 
@@ -269,6 +269,56 @@ export async function findAllocations(
   }));
 }
 
+export async function findCustomerMatches(
+  tx: TenantTx,
+  c: Company,
+  request: { readonly from: IsoDate; readonly to: IsoDate; readonly paymentIds: readonly string[] },
+): Promise<CustomerMatch[]> {
+  const paid = { paymentId: { in: [...request.paymentIds] } };
+  const side = {
+    select: {
+      id: true,
+      kind: true,
+      salesDocumentId: true,
+      paymentId: true,
+      reversesId: true,
+    },
+  } as const;
+  const rows = await tx.settlementAllocation.findMany({
+    where: {
+      dossierId: c.dossierId,
+      debitEntry: { side: 'CUSTOMER' },
+      OR: [
+        { allocatedOn: { gte: toDbDate(request.from), lte: toDbDate(request.to) } },
+        { creditEntry: paid },
+        { debitEntry: paid },
+      ],
+    },
+    include: {
+      debitEntry: side,
+      creditEntry: side,
+      _count: { select: { settlementAllocationsAsReverses: true } },
+    },
+    orderBy: [{ allocatedOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+  });
+  const end = (e: (typeof rows)[number]['debitEntry']) => ({
+    kind: kindOf(e.kind),
+    salesDocumentId: e.salesDocumentId,
+    paymentId: e.paymentId,
+  });
+  return rows
+    .filter(({ debitEntry: d, creditEntry: k }) => d.reversesId !== k.id && k.reversesId !== d.id)
+    .map((r) => ({
+      id: r.id,
+      date: fromDbDate(r.allocatedOn),
+      amount: text4(D(r.amount)),
+      reversesId: r.reversesId,
+      released: r._count.settlementAllocationsAsReverses > 0,
+      debit: end(r.debitEntry),
+      credit: end(r.creditEntry),
+    }));
+}
+
 /** The earliest due date of a debt still open. Kept so that lists can show who is late. */
 export async function refreshOldestDueDate(
   tx: TenantTx,
@@ -281,6 +331,20 @@ export async function refreshOldestDueDate(
     where: accountOf(c, account),
     data: { oldestDueDate: oldest ? toDbDate(oldest.dueDate ?? oldest.date) : null },
   });
+}
+
+/** Everything written up to the end of a day, for one side of the company. */
+export async function sideBalanceOn(
+  tx: TenantTx,
+  c: Company,
+  side: $Enums.LedgerSide,
+  asOf: IsoDate,
+): Promise<string> {
+  const { _sum } = await tx.partnerLedgerEntry.aggregate({
+    where: { dossierId: c.dossierId, side, entryDate: { lte: toDbDate(asOf) } },
+    _sum: { amount: true },
+  });
+  return text4(D(_sum.amount ?? '0'));
 }
 
 export async function readStatement(

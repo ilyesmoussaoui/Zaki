@@ -196,6 +196,49 @@ describe('products', () => {
   });
 });
 
+describe('what other modules read of a product', () => {
+  it('gives the minimum margin of the nearest family', async () => {
+    const c = await w.customer();
+    const family = async (code: string, more: object) =>
+      ok(await c.call(api.productFamilies.create, { body: { code, nameFr: code, ...more } })).id;
+    const drinks = await family('BOISSON', { minMarginRate: '8' });
+    const water = await family('EAU', { parentId: drinks });
+    const inherits = await goods(c, { familyId: water });
+    const own = await goods(c, { familyId: water, minMarginRate: '12' });
+    const facts = await c.read((tx) => w.catalog.products(tx, [inherits.id, own.id]));
+    expect(facts.get(inherits.id)?.minMarginRate).toBe('8.0000');
+    expect(facts.get(own.id)?.minMarginRate).toBe('12.0000');
+  });
+
+  it('keeps the fields a customer added, and hides them when they are off', async () => {
+    const flags = { enable_custom_fields: true };
+    const c = await w.customer({ flags });
+    await w.t.insert('custom_field_definitions', {
+      id: randomUUID(),
+      tenant_id: c.tenantId,
+      entity: 'PRODUCT',
+      key: 'rayon',
+      label_fr: 'Rayon',
+      label_ar: 'الرف',
+      type: 'TEXT',
+    });
+    const product = await goods(c, { customFields: { rayon: 'B12' } });
+    expect(product.customFields).toEqual({ rayon: 'B12' });
+    const change = (body: object) =>
+      c.call(api.products.update, { params: { id: product.id }, body });
+    expect(await change({ version: product.version, customFields: { autre: 'x' } })).toMatchObject({
+      status: 400,
+      problem: { fields: [{ path: 'customFields.autre' }] },
+    });
+    flags.enable_custom_fields = false;
+    const plain = ok(await change({ version: product.version, nameFr: 'Eau 2 L' }));
+    expect(plain).not.toHaveProperty('customFields');
+    flags.enable_custom_fields = true;
+    const back = ok(await c.call(api.products.get, { params: { id: product.id } }));
+    expect(back).toMatchObject({ nameFr: 'Eau 2 L', customFields: { rayon: 'B12' } });
+  });
+});
+
 /** Base price per bottle, tier price per carton with a volume step, and one negotiated price. */
 async function shop(options: Parameters<World['customer']>[0] = {}) {
   const c = await w.customer(options);

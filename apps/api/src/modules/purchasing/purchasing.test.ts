@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { purchaseDocumentPrint as printed } from '@zaki/print';
 import { goods, warehouse } from '../../testing/goods.js';
 import { createWorld, ok, type Customer, type World } from '../../testing/world.js';
+import { packagingDeposits } from '../inventory/index.js';
 import { createPartners, type Partners } from '../partners/index.js';
 import {
   countInvoicesInDraft,
@@ -17,7 +18,7 @@ let w: World;
 const partners: Partners = createPartners({ SUPPLIER: supplierSettlements });
 beforeAll(async () => {
   w = await createWorld(({ deps, fiscal, inventory }) => [
-    createPurchasing({ ...deps, fiscal, inventory, partners }).module,
+    createPurchasing({ ...deps, fiscal, inventory, partners, deposits: packagingDeposits }).module,
   ]);
 });
 afterAll(() => w?.close());

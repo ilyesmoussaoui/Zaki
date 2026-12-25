@@ -1,5 +1,6 @@
 import { Prisma, type TenantTx } from '../../../platform/database/index.js';
 import { AppError, type DossierContext } from '../../../platform/kernel/index.js';
+import { customFieldsToSave } from '../../custom-fields/index.js';
 import type { PartnerDirectory, PartnerInput, PartnerRole } from '../contract.js';
 import { fromDbDate, toDbDate } from '../domain/calendar.js';
 import { normaliseIdentifier } from '../domain/identifiers.js';
@@ -150,6 +151,11 @@ export const directory: PartnerDirectory = {
         tenantId: ctx.tenantId,
         code,
         legalName: input.legalName,
+        customFields: await customFieldsToSave(tx, ctx, {
+          entity: 'PARTNER',
+          input: input.customFields,
+          previous: null,
+        }),
       },
       select: { id: true },
     });
@@ -160,6 +166,13 @@ export const directory: PartnerDirectory = {
   async update(tx, ctx, id, version, input) {
     await takeVersion(tx, id, version);
     const data = await dataOf(tx, input);
+    if (input.customFields) {
+      data.customFields = await customFieldsToSave(tx, ctx, {
+        entity: 'PARTNER',
+        input: input.customFields,
+        previous: (await requirePartner(tx, id)).customFields,
+      });
+    }
     if (Object.keys(data).length > 0) await tx.partner.updateMany({ where: { id }, data });
     if (input.contacts) await replaceContacts(tx, ctx.tenantId, id, input.contacts);
   },

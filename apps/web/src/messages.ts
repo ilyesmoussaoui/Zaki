@@ -41,6 +41,8 @@ const fr = {
 
   'banner.offline': 'Serveur injoignable',
   'banner.offlineHint': 'Ce qui est à l’écran reste lisible. Nouvel essai toutes les 5 secondes.',
+  'banner.offlineCopy':
+    'Listes copiées le {time}. Rien ne peut être validé avant le retour du serveur.',
   'banner.support': '{agent}, du support Zaki, consulte ce compte',
   'banner.supportHint': 'Lecture seule jusqu’au {time}. Motif : {reason}',
   'banner.readOnly':
@@ -129,6 +131,7 @@ const fr = {
   'year.before': 'Année précédente',
   'year.after': 'Année suivante',
   'month.label': 'Mois',
+  'file.choose': 'Choisir un fichier',
   'period.label': 'Période',
   'period.any': 'Toutes les dates',
   'period.today': 'Aujourd’hui',
@@ -171,6 +174,7 @@ const ar: Catalogs<typeof fr>['ar'] = {
 
   'banner.offline': 'تعذر الوصول إلى الخادم',
   'banner.offlineHint': 'يبقى ما على الشاشة مقروءا. محاولة جديدة كل 5 ثوان.',
+  'banner.offlineCopy': 'قوائم منسوخة في {time}. لا يمكن المصادقة على شيء قبل عودة الخادم.',
   'banner.support': '{agent} من دعم زكي يطلع على هذا الحساب',
   'banner.supportHint': 'قراءة فقط إلى غاية {time}. السبب: {reason}',
   'banner.readOnly':
@@ -261,6 +265,7 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'roles.saved': 'حُفظ الدور.',
   'roles.remove': 'حذف الدور',
   'roles.removed': 'حُذف الدور.',
+  'file.choose': 'اختيار ملف',
 
   'year.before': 'السنة السابقة',
   'year.after': 'السنة التالية',

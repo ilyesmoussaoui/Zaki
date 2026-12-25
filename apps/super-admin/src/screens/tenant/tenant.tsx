@@ -21,6 +21,7 @@ import { DossiersTab } from './dossiers.js';
 import { LicensesTab } from './licenses.js';
 import { ModulesTab } from './modules.js';
 import { ProfileTab } from './profile.js';
+import { ServerTab } from './server.js';
 import { SubscriptionTab } from './subscription.js';
 import { SupportTab } from './support.js';
 
@@ -48,6 +49,7 @@ export function TenantScreen({ id, tab }: { id: string; tab: string }) {
     { key: 'modules', label: t('tab.modules'), shown: true },
     { key: 'subscription', label: t('tab.subscription'), shown: true },
     { key: 'dossiers', label: t('tab.dossiers'), shown: true },
+    { key: 'server', label: t('tab.server'), shown: tenant.status !== 'PROSPECT' },
     { key: 'licenses', label: t('tab.licenses'), shown: tenant.deploymentMode === 'HYBRID_LOCAL' },
     { key: 'support', label: t('tab.support'), shown: can(me, platform.impersonations.start) },
     { key: 'history', label: t('tab.history'), shown: can(me, platform.platformAudit.list) },
@@ -119,6 +121,8 @@ function TabContent({ tab, tenant }: { tab: string; tenant: Tenant }) {
       return <SubscriptionTab tenant={tenant} />;
     case 'dossiers':
       return <DossiersTab tenant={tenant} />;
+    case 'server':
+      return <ServerTab tenant={tenant} />;
     case 'licenses':
       return <LicensesTab tenant={tenant} />;
     case 'support':

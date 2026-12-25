@@ -59,6 +59,12 @@ function restore(field: Field, value: string) {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/** For a scanner that does not type, such as one the desktop application reads by itself. */
+const SCAN = 'zaki:scan';
+export const announceScan = (code: string): void => {
+  window.dispatchEvent(new CustomEvent(SCAN, { detail: code }));
+};
+
 /**
  * Calls `onScan` for a scan anywhere on the page. The characters it had already typed into
  * the focused field are taken back out, and its Enter does not submit anything.
@@ -90,7 +96,12 @@ export function useScanner(onScan: (code: string) => void): void {
     };
     // Capture, so a scan is recognised before any field or shortcut sees its Enter.
     window.addEventListener('keydown', onKeyDown, { capture: true });
+    const onAnnounced = (event: Event) => {
+      latest.current(String((event as CustomEvent<unknown>).detail));
+    };
+    window.addEventListener(SCAN, onAnnounced);
     return () => {
+      window.removeEventListener(SCAN, onAnnounced);
       window.removeEventListener('keydown', onKeyDown, { capture: true });
     };
   }, []);

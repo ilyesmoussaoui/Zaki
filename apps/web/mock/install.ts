@@ -7,13 +7,17 @@ import {
 import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
+import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { clients } from './clients.js';
-import { fiscal } from './fiscal.js';
-import { purchasing } from './purchasing.js';
 import { payroll } from './payroll.js';
+import { customFields } from './custom-fields.js';
+import { fiscal } from './fiscal.js';
+import { printTemplates } from './print-templates.js';
+import { purchasing } from './purchasing.js';
 import { reports } from './reports.js';
 import { sales } from './sales.js';
+import { server } from './server.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -37,7 +41,13 @@ const PRO = makeSnapshot({
     'owner_alerts',
     'cash_van_dsd',
   ],
-  flags: ['enable_check_portfolio', 'enable_promo_free_units', 'block_expired_batches'],
+  flags: [
+    'enable_check_portfolio',
+    'enable_promo_free_units',
+    'block_expired_batches',
+    'enable_custom_fields',
+    'enable_custom_print_templates',
+  ],
 });
 const PLANS: Record<string, EntitlementSnapshot> = {
   essentiel: makeSnapshot({ modules: ['wholesale_core'], flags: ['enable_promo_free_units'] }),
@@ -55,7 +65,14 @@ const PLANS: Record<string, EntitlementSnapshot> = {
       'payroll_hr',
       'scf_accounting',
     ],
-    flags: ['enable_check_portfolio', 'enable_promo_free_units'],
+    flags: [
+      'enable_check_portfolio',
+      'enable_promo_free_units',
+      'enable_auto_scf_posting',
+      'enable_accountant_portal',
+      'enable_custom_fields',
+      'enable_custom_print_templates',
+    ],
   }),
 };
 
@@ -65,11 +82,15 @@ const AREAS: readonly MockArea[] = [
   clients,
   payroll,
   reports,
+  customFields,
+  printTemplates,
   sales,
   purchasing,
   stock,
   treasury,
   fiscal,
+  accounting,
+  server,
 ];
 
 export function createState(): MockState {
@@ -140,7 +161,7 @@ export function createState(): MockState {
       legalName: 'EURL Tell Blida',
       legalNameAr: 'م.ذ.ش.و تل البليدة',
       isDefault: false,
-      permissions: ['company.dossier.read'],
+      permissions: ['company.dossier.read', 'accounting.entry.read', 'accounting.portal.read'],
     },
   ];
   return {

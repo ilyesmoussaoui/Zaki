@@ -1,2 +1,37 @@
 @import '@zaki/ui/styles.css';
 @source './**/*.tsx';
+
+/* A statement sent to the printer: only the paper, with its page numbers. */
+@media print {
+  body:has(> [data-print]) > :not([data-print]) {
+    display: none;
+  }
+  [data-print] {
+    page: statement;
+  }
+  @page statement {
+    size: A4;
+    margin: 12mm 10mm 14mm;
+    @bottom-center {
+      content: counter(page) ' / ' counter(pages);
+      direction: ltr;
+      font:
+        9pt 'IBM Plex Sans Condensed',
+        sans-serif;
+    }
+  }
+  [data-print='wide'] {
+    page: book;
+  }
+  @page book {
+    size: A4 landscape;
+    margin: 12mm 10mm 14mm;
+    @bottom-center {
+      content: counter(page) ' / ' counter(pages);
+      direction: ltr;
+      font:
+        9pt 'IBM Plex Sans Condensed',
+        sans-serif;
+    }
+  }
+}

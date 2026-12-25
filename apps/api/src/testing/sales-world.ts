@@ -30,10 +30,16 @@ import {
   provisionCatalog,
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
+import { createCustomFields } from '../modules/custom-fields/index.js';
 import { fiscalDz } from '../modules/fiscal-dz/index.js';
-import { createInventory, provisionInventory } from '../modules/inventory/index.js';
+import {
+  createInventory,
+  createPackagingDeposits,
+  provisionInventory,
+} from '../modules/inventory/index.js';
+import type { AuditIsca } from '../modules/audit-isca/index.js';
 import { createPartners, type Partners } from '../modules/partners/index.js';
-import { createTreasury } from '../modules/treasury/index.js';
+import { createTreasury, type TreasuryModule } from '../modules/treasury/index.js';
 import {
   clientTerms,
   createSales,
@@ -68,18 +74,22 @@ export type World = Awaited<ReturnType<typeof createWorld>>;
 export type Company = Awaited<ReturnType<World['company']>>;
 export type Document = z.output<typeof api.salesDocument>;
 
+export interface WorldParts {
+  readonly db: Database;
+  readonly audit: AuditIsca;
+  readonly partners: Partners;
+  readonly treasury: TreasuryModule;
+  readonly snapshots: SnapshotProvider;
+  readonly clock: () => Date;
+}
+
 /**
  * The sales API as in production, on a real database with the real number series, hash chain,
  * tax entries, stock, prices and cash. Only login and entitlements are stand-ins.
+ *
+ * `more` adds the modules that read sales, such as commissions.
  */
-export async function createWorld(
-  more: (shared: {
-    readonly db: Database;
-    readonly partners: Partners;
-    readonly snapshots: SnapshotProvider;
-    readonly clock: () => Date;
-  }) => ApiModule[] = () => [],
-) {
+export async function createWorld(more: (parts: WorldParts) => readonly ApiModule[] = () => []) {
   const t = await createTestDatabase();
   await publishLegalRulesets(t);
   const { db } = t;
@@ -89,6 +99,7 @@ export async function createWorld(
   const audit = proof.calls;
   const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const packaging = createPackagingDeposits({ db, audit, partners });
   const products = createCatalog({
     db,
     stock: stock.stock,
@@ -131,6 +142,7 @@ export async function createWorld(
     partners,
     catalog: products.catalog,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
     fiscal: fiscalDz,
     audit,
     quota: {
@@ -151,10 +163,17 @@ export async function createWorld(
   const modules = [
     products.module,
     stock.module,
+    packaging.module,
     createSales(deps),
     treasury.module,
     proof.module,
-    ...more({ db, partners, snapshots, clock: () => clock.now }),
+    createCustomFields({
+      db,
+      company: () => Promise.reject(new Error('These suites print nothing')),
+      sources: {},
+      renderer: null,
+    }),
+    ...more({ db, audit, partners, treasury, snapshots, clock: () => clock.now }),
   ];
   const server = await buildServer({
     config: {
@@ -450,6 +469,8 @@ export async function createWorld(
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,
+    /** Switches modules or options of a company while it works. */
+    setRights: (tenantId: string, own: Rights) => void rights.set(tenantId, own),
     async close() {
       await server.close();
       await t.close();

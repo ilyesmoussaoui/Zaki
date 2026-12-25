@@ -99,7 +99,8 @@ interface InvoiceRow extends Omit<AnnualRow, 'nifs' | 'rcs'> {
 
 /**
  * One row per invoice declared in the month, with the identity printed on it. The month is
- * the one of the G50, so the two always tell the same story.
+ * the one of the G50, so the two always tell the same story. TVA paid to customs is deducted on
+ * the declaration, not on a supplier's invoice, so it is on no supplier statement.
  */
 async function invoiceRows(
   tx: TenantTx,
@@ -116,7 +117,8 @@ async function invoiceRows(
      WHERE dossier_id = ${period.dossierId}::uuid
        AND declared_period = ${toDbDate(period.from)}::date
        AND ((${isSale} AND kind = 'TVA_COLLECTED' AND is_wholesale)
-         OR (NOT ${isSale} AND kind = 'TVA_DEDUCTIBLE' AND is_deductible))
+         OR (NOT ${isSale} AND kind = 'TVA_DEDUCTIBLE' AND is_deductible
+             AND source <> 'IMPORT_CHARGE'))
      GROUP BY source, source_id, 1, 2, 3, 4, 5, 6, 7, 8, 9
      ORDER BY document_date, document_number, source_id`;
   return rows.map((r) => ({
