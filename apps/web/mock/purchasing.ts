@@ -121,6 +121,9 @@ function priced(doc: Doc, input: Input): Doc {
       tvaCode,
       tvaRate: TVA[tvaCode] ?? '0',
       sourceLineId: line.sourceLineId ?? null,
+      lotNumber: line.lotNumber ?? null,
+      productionDate: line.productionDate ?? null,
+      expiryDate: line.expiryDate ?? null,
       remainingQuantity: quantity,
     };
   });
@@ -219,6 +222,8 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   totalHt: '0',
   totalTva: '0',
   totalTtc: '0',
+  packagingDeposits: [],
+  packagingDepositTotal: '0',
   netPayable: '0',
   settledAmount: '0',
   settlementStatus: 'UNPAID',

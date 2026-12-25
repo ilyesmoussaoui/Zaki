@@ -36,10 +36,16 @@ import { useNames } from '../shared/names.js';
 import { DateFact, SheetHead, TextFact } from '../shared/sheet.js';
 import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { inDinars, rateOf, useKeepFile, type ImportFile, type ImportInvoice } from './files.js';
+import {
+  inDinars,
+  rateOf,
+  useBackTo,
+  useKeepFile,
+  type ImportFile,
+  type ImportInvoice,
+} from './files.js';
 import { LeaveDialog } from './header-form.js';
 import { useT } from './messages.js';
-import { useBackTo } from './page.js';
 import { Foreign } from './parts.js';
 
 interface DraftLine {

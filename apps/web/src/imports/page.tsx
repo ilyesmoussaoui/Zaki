@@ -1,6 +1,6 @@
 import { ErrorNotice, LoadingLine } from '@zaki/ui';
 import { api } from '@zaki/contracts';
-import { useLocation, useRoute } from 'wouter';
+import { useRoute } from 'wouter';
 import { useApi } from '../api.js';
 import { ChargesEditor } from './charges-editor.js';
 import { ImportDesk } from './desk.js';
@@ -48,12 +48,4 @@ function OpenFile({
       {query.error && <ErrorNotice className="m-5" error={query.error} />}
     </div>
   );
-}
-
-/** Back to the file a paper belongs to. */
-export function useBackTo(file: Pick<ImportFile, 'id'>): () => void {
-  const [, navigate] = useLocation();
-  return () => {
-    navigate(fileHref(file.id));
-  };
 }

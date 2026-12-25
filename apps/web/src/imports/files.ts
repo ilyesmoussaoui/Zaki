@@ -2,6 +2,7 @@ import type { Tone } from '@zaki/ui';
 import { api } from '@zaki/contracts';
 import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
 import { add, multiply, quotient, round, sum } from '../decimal.js';
 
 export type ImportFile = api.ImportFile;
@@ -13,6 +14,14 @@ export type AllocationKey = api.AllocationKey;
 
 export const FILES = '/import/files';
 export const fileHref = (id: string): string => `${FILES}/${id}`;
+
+/** Back to the file a paper belongs to. */
+export function useBackTo(file: Pick<ImportFile, 'id'>): () => void {
+  const [, navigate] = useLocation();
+  return () => {
+    navigate(fileHref(file.id));
+  };
+}
 
 export const STATUS_TONE: Record<ImportStatus, Tone> = {
   OPEN: 'mute',

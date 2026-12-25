@@ -43,6 +43,7 @@ import {
   customsValue,
   inDinars,
   rateOf,
+  useBackTo,
   useKeepFile,
   type AllocationKey,
   type ChargeKind,
@@ -51,7 +52,6 @@ import {
 } from './files.js';
 import { LeaveDialog } from './header-form.js';
 import { useT } from './messages.js';
-import { useBackTo } from './page.js';
 
 interface Row {
   key: string;
