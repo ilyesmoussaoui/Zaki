@@ -46,8 +46,8 @@ import {
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
-  provisionTreasury,
   openCashDaysProbe,
+  provisionTreasury,
   transactionSerializer,
   treasuryBalancesOn,
 } from './modules/treasury/index.js';

@@ -58,6 +58,8 @@ export const DEFAULT_RULES: readonly DefaultRule[] = [
     ['TVA_NOT_DEDUCTIBLE', '642', '401'],
     ['STAMP', '6457', '401'],
     ['PACKAGING', '4096', '401'],
+    ['EXCHANGE_LOSS', '666', '401'],
+    ['EXCHANGE_GAIN', '401', '766'],
   ]),
   ...group('STOCK_OPERATION', 'STK', [
     ['RECEIPT', '30', '380'],

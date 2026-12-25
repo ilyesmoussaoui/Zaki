@@ -11,7 +11,13 @@ let w: World;
 const partners: Partners = createPartners({ SUPPLIER: supplierSettlements });
 beforeAll(async () => {
   w = await createWorld(({ deps, fiscal, inventory }) => {
-    const purchasing = createPurchasing({ ...deps, fiscal, inventory, partners, deposits: packagingDeposits });
+    const purchasing = createPurchasing({
+      ...deps,
+      fiscal,
+      inventory,
+      partners,
+      deposits: packagingDeposits,
+    });
     const { purchases } = purchasing;
     return [
       purchasing.module,

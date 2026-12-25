@@ -218,6 +218,22 @@ describe('posting', () => {
       ),
     );
   });
+  it('puts an exchange difference on the foreign supplier, as a loss or as a gain', () => {
+    const settled = (value: string) =>
+      posted(
+        'PURCHASE_DOCUMENT',
+        planOf('import.exchange.settled.v1', {
+          date: '2027-01-05',
+          number: 'IMP-1',
+          label: 'x',
+          partnerId: PARTNER,
+          partnerName: 'Shenzhen Trading',
+          amount: value,
+        }),
+      );
+    expect(settled('1500')).toEqual({ '666': '1500', '401': '-1500' });
+    expect(settled('-700')).toEqual({ '401': '700', '766': '-700' });
+  });
   it('separates the stamp duty from what the client paid', () => {
     expect(cashPlan({})).toEqual({ '531001': '1010', '411': '-1000', '44575': '-10' });
     expect(

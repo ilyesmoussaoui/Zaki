@@ -18,8 +18,8 @@ import { createExpense } from './use-cases/expenses.js';
 import { importClosing, importTransaction } from './use-cases/import-van.js';
 import { transferMoney } from './use-cases/transfer.js';
 
-export { provisionTreasury } from './use-cases/provision.js';
 export type * from './contract.js';
+export { provisionTreasury } from './use-cases/provision.js';
 export type { PurchaseReader, TreasuryDeps } from './ports.js';
 
 export const transactionSerializer: ChainSerializer = {

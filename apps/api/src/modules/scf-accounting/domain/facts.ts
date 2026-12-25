@@ -28,6 +28,7 @@ export interface PostingPlan {
 const EVENT_SOURCES = {
   'sales.document.validated.v1': 'SALES_DOCUMENT',
   'purchasing.document.validated.v1': 'PURCHASE_DOCUMENT',
+  'import.exchange.settled.v1': 'PURCHASE_DOCUMENT',
   'inventory.operation.validated.v1': 'STOCK_OPERATION',
   'inventory.deposit.recorded.v1': 'STOCK_OPERATION',
   'treasury.transaction.recorded.v1': 'TREASURY_TRANSACTION',
@@ -103,6 +104,19 @@ function purchase(e: EventPayload<'purchasing.document.validated.v1'>): PostingP
     partner: { id: e.partnerId, name: e.partnerName },
     dueDate: e.dueDate,
     components: e.documentType === 'AVOIR_FOURNISSEUR' ? inverse(components) : components,
+  };
+}
+
+/** The bank's rate moved what we owe a foreign supplier: more is a loss, less is a gain. */
+function exchange(e: EventPayload<'import.exchange.settled.v1'>): PostingPlan {
+  const amount = D(e.amount);
+  return {
+    journal: 'ACH',
+    partner: { id: e.partnerId, name: e.partnerName },
+    dueDate: null,
+    components: [
+      amount.lt(0) ? part('EXCHANGE_GAIN', amount.negated()) : part('EXCHANGE_LOSS', amount),
+    ],
   };
 }
 
@@ -299,6 +313,7 @@ type Readers = { readonly [T in PostedEvent]: (payload: EventPayload<T>) => Post
 const READERS: Readers = {
   'sales.document.validated.v1': sale,
   'purchasing.document.validated.v1': purchase,
+  'import.exchange.settled.v1': exchange,
   'inventory.operation.validated.v1': stock,
   'inventory.deposit.recorded.v1': deposit,
   'treasury.transaction.recorded.v1': treasury,

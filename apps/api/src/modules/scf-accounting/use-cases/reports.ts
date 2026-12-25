@@ -231,6 +231,7 @@ export function getControls(
     const drafts = await tx.journalEntry.count({
       where: { dossierId: c.dossierId, status: 'DRAFT', entryDate: until },
     });
+    const wages = await queries.wagesPaidAsExpense(tx, c, range);
     const { customers, suppliers, stockValue } = deps.subLedgers;
     // Deposits on packaging, and invoices to come, are not in the clients' ledger.
     const receivable = total('411', '413', '416', '4191');
@@ -249,6 +250,9 @@ export function getControls(
         compare('GOODS_IN_TRANSIT', total('38'), '0', { accountCode: '380', gap: 'WARNING' }),
         compare('SUSPENSE', total('47'), '0', { accountCode: '471', gap: 'WARNING' }),
         compare('TRANSFERS', total('58'), '0', { accountCode: '581', gap: 'WARNING' }),
+        ...(wages
+          ? [compare('WAGES_AS_EXPENSE', D(wages), '0', { accountCode: '631', gap: 'WARNING' })]
+          : []),
       ],
     };
   });
