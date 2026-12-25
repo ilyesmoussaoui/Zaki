@@ -1,6 +1,13 @@
-import { ALERT_RULES, type EntitlementSnapshot } from '@zaki/contracts';
+import {
+  ALERT_RULES,
+  withoutCosts,
+  type AlertFacts,
+  type EntitlementSnapshot,
+} from '@zaki/contracts';
 import { alertText } from '@zaki/i18n';
+import type { TenantTx } from '../../../../platform/database/index.js';
 import { retryDelayMs } from '../../../../platform/outbox/index.js';
+import { currentAccess } from '../../../auth-rbac/index.js';
 import { NotDelivered } from '../channels/channel.js';
 import type { OwnerDeps } from '../ports.js';
 import { factsOf } from '../repository/alerts.js';
@@ -20,10 +27,28 @@ interface Due {
   readonly event: {
     readonly id: string;
     readonly createdAt: Date;
-    readonly payload: unknown;
+    /** What the person may read today. Null when nothing is left. */
+    readonly facts: AlertFacts | null;
     readonly company: string;
   };
   readonly channel: ChannelRow;
+}
+
+/**
+ * Rights are read again for every message: someone who left a company, or may no longer see
+ * costs, must stop receiving them on a phone that was joined before.
+ */
+async function readableBy(
+  tx: TenantTx,
+  userId: string | null,
+  dossierId: string | null,
+  payload: unknown,
+): Promise<AlertFacts | null> {
+  const facts = factsOf(payload);
+  if (!facts || userId === null) return null;
+  const access = await currentAccess(tx, userId);
+  if (!access.can('owner.alert.read', dossierId)) return null;
+  return access.can('inventory.cost.read', dossierId) ? facts : withoutCosts(facts);
 }
 
 /** Takes messages for a while. Others skip them, and nothing is sent inside a transaction. */
@@ -49,15 +74,19 @@ function claim(deps: OwnerDeps, tenantId: string, now: Date): Promise<Due[]> {
         },
       },
     });
-    return rows.map(({ id, attempts, channel, event }) => ({
-      ...{ id, attempts, channel },
-      event: {
-        id: event.id,
-        createdAt: event.createdAt,
-        payload: event.payload,
-        company: event.scopeDossier?.legalName ?? '',
-      },
-    }));
+    const due: Due[] = [];
+    for (const { id, attempts, channel, event } of rows) {
+      due.push({
+        ...{ id, attempts, channel },
+        event: {
+          id: event.id,
+          createdAt: event.createdAt,
+          facts: await readableBy(tx, channel.userId, event.scopeDossierId, event.payload),
+          company: event.scopeDossier?.legalName ?? '',
+        },
+      });
+    }
+    return due;
   });
 }
 
@@ -73,12 +102,11 @@ async function attempt(
   now: Date,
 ): Promise<Outcome> {
   const { channel, event } = due;
-  const facts = factsOf(event.payload);
+  const { facts } = event;
   // A module that is off sends nothing, and what waited is not sent when it comes back.
   const isWanted =
     facts !== null &&
     channel.isActive &&
-    channel.user?.status !== 'DISABLED' &&
     isKindOpen(channel.kind, entitlements) &&
     isRuleOpen(facts.code, entitlements);
   if (!isWanted) return { status: 'FAILED', reason: 'CLOSED' };

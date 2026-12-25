@@ -1,5 +1,5 @@
 import { api, type PermissionKey } from '@zaki/contracts';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { isAllowed, isPrivate } from '../channels/webhook.js';
 import { createWorld, ok, sell, type Company, type World } from './harness.js';
@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 const FLAGS = { enable_telegram_owner_alerts: true, enable_whatsapp_owner_alerts: true };
-const addWebhook = async (c: Company) =>
+const addWebhook = async (c: Pick<Company, 'call'>) =>
   ok(
     await c.call(api.alertChannels.addWebhook, {
       body: { label: 'Mon programme', url: `${w.webhook.url}/zaki` },
@@ -281,6 +281,58 @@ describe('who may choose', () => {
     const manager = await c.person(['owner.alert.manage'] satisfies PermissionKey[]);
     const body = { label: 'Moi', url: `${w.webhook.url}/x` };
     expect((await manager.call(api.alertChannels.addWebhook, { body })).status).toBe(403);
+  });
+
+  it('stops when the person loses the company or the account', async () => {
+    const c = await w.company();
+    const partner = await c.person(c.all);
+    await addWebhook(partner);
+    const other = randomUUID();
+    await w.t.sql(
+      `INSERT INTO dossiers SELECT (jsonb_populate_record(d, jsonb_build_object(
+         'id', $2::text, 'code', 'AUTRE', 'is_default', false, 'nif', '000000000000099'))).* FROM dossiers d WHERE id = $1`,
+      [c.dossierId, other],
+    );
+    const isTold = async () => {
+      const before = w.webhook.received.length;
+      await loss(c);
+      await w.deliver();
+      return w.webhook.received.length > before;
+    };
+    const rights = ['owner.alert.read', 'inventory.cost.read'] satisfies PermissionKey[];
+    await w.setRole(c, partner.userId, rights, c.dossierId);
+    expect(await isTold()).toBe(true);
+    await w.setRole(c, partner.userId, rights, other);
+    expect(await isTold()).toBe(false);
+    await w.setRole(c, partner.userId, ['inventory.cost.read'], c.dossierId);
+    expect(await isTold()).toBe(false);
+    await w.setRole(c, partner.userId, rights);
+    expect(await isTold()).toBe(true);
+    for (const status of ['LOCKED', 'DISABLED']) {
+      await w.t.sql('UPDATE users SET status = $2::user_status WHERE id = $1', [
+        partner.userId,
+        status,
+      ]);
+      expect([status, await isTold()]).toEqual([status, false]);
+    }
+  });
+
+  it('leaves the margins out once the person may no longer see costs', async () => {
+    const c = await w.company();
+    const partner = await c.person(c.all);
+    await addWebhook(partner);
+    // The right is lost after the alert was written, and before it leaves.
+    await loss(c);
+    await w.setRole(c, partner.userId, ['owner.alert.read']);
+    await w.deliver();
+    expect(w.webhook.received).toEqual([]);
+
+    w.at('2026-06-15T20:00:00Z');
+    await w.watch();
+    await w.deliver();
+    const digest = w.webhook.received.find((r) => r.body.code === 'DAILY_DIGEST');
+    expect(digest?.body.data).toMatchObject({ margin: null, marginRate: null });
+    expect(JSON.stringify(digest?.body.text)).not.toMatch(/marge/i);
   });
 
   it('sends each alert only where the owner asked', async () => {
