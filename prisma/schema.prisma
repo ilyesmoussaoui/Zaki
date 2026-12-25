@@ -5619,6 +5619,8 @@ model CommissionAccrual {
 
   @@id([tenantId, id])
   /// uq_commission_accruals_once, in SQL, keeps a row from being counted twice
+  /// NULLS NOT DISTINCT in the database: a sale without a family also counts once.
+  @@unique([tenantId, dossierId, allocationId, planId, salesDocumentId, familyId], map: "uq_commission_accruals_once")
   @@index([tenantId, dossierId, allocationId])
   @@index([tenantId, familyId])
   @@index([tenantId, dossierId, salesRepId, collectedOn])
