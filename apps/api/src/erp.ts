@@ -199,6 +199,17 @@ export function createErp(parts: {
     createCompany({ db, files }),
     auditIsca.module,
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
     catalog.module,
     stock.module,
     packaging.module,
