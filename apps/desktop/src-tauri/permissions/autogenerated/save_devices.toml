@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-devices"
+description = "Enables the save_devices command without any pre-configured scope."
+commands.allow = ["save_devices"]
+
+[[permission]]
+identifier = "deny-save-devices"
+description = "Denies the save_devices command without any pre-configured scope."
+commands.deny = ["save_devices"]

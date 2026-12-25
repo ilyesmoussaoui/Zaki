@@ -7,3 +7,4 @@ docker/secrets
 backups
 **/node_modules
 **/dist
+**/target

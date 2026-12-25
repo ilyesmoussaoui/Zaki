@@ -750,10 +750,10 @@ export const expenseCategory = z.object({
 const categoryNames = {
   nameFr: z.string().trim().min(2).max(160),
   nameAr: z.string().trim().min(2).max(160).nullable().optional(),
-  /** SCF class 6. */
+  /** SCF class 6, or 421 to pay wages that payroll has already counted as an expense. */
   glAccountCode: z
     .string()
-    .regex(/^6\d{1,9}$/)
+    .regex(/^(6\d{1,9}|421)$/)
     .nullable()
     .optional(),
 };

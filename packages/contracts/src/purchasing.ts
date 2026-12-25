@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import { documentDeposit, documentDepositInput } from './deposits.js';
 import { endpoint } from './endpoint.js';
+import { gated } from './gating.js';
+import { lotNumber } from './lots.js';
 import {
   decimalString,
   fiscalDate,
@@ -23,6 +26,9 @@ const validatePurchases = {
   audience: 'tenant',
   permission: 'purchasing.document.validate',
 } as const;
+
+const byLot = { module: 'batch_fefo' } as const;
+const withDeposits = { module: 'packaging_deposits' } as const;
 
 const text = (max: number) => z.string().trim().max(max).nullable().optional();
 
@@ -281,6 +287,10 @@ export const purchaseLine = z.object({
   sourceLineId: uuid.nullable(),
   /** In base units: not yet received, invoiced or credited by a later document. */
   remainingQuantity: z.string(),
+  /** Received or sent back. A delivery of two lots has two lines. */
+  lotNumber: gated(z.string().nullable(), byLot),
+  productionDate: gated(fiscalDate.nullable(), byLot),
+  expiryDate: gated(fiscalDate.nullable(), byLot),
 });
 export type PurchaseLine = z.infer<typeof purchaseLine>;
 
@@ -294,6 +304,11 @@ export const purchaseDocument = z.object({
   returnsGoods: z.boolean(),
   notes: z.string().nullable(),
   lines: z.array(purchaseLine),
+  /** Returnable packaging of the supplier. Outside HT and TVA, inside `netPayable`. */
+  packagingDeposits: gated(z.array(documentDeposit), withDeposits),
+  packagingDepositTotal: gated(z.string(), withDeposits),
+  /** What is owed: TTC plus deposits. */
+  netPayable: z.string(),
   taxes: z.array(
     z.object({
       tvaCode: z.string(),
@@ -315,7 +330,8 @@ export const purchaseDocument = z.object({
   ),
   /**
    * On a draft, as codes: `supplier_identity_incomplete` (missing), `price_changed` (lineNo,
-   * lastPriceHt), `more_than_ordered` (lineNo, remaining), `cash_over_limit` (limit).
+   * lastPriceHt), `more_than_ordered` (lineNo, remaining), `cash_over_limit` (limit),
+   * `lot_missing` (lineNo), `lot_expires_soon` (lineNo, expiryDate).
    */
   warnings: z.array(
     z.object({ code: z.string(), params: z.record(z.string(), z.string()).optional() }),
@@ -355,10 +371,19 @@ const purchaseInput = z.object({
         /** The product's code when left out. Required for a charge. */
         tvaCode: z.string().max(20).optional(),
         sourceLineId: uuid.nullable().optional(),
+        /**
+         * Goods that follow lots need a number and an expiry date to be received. The date may
+         * come from the production date and the shelf life of the product.
+         */
+        lotNumber: gated(lotNumber.nullable().optional(), byLot),
+        productionDate: gated(fiscalDate.nullable().optional(), byLot),
+        expiryDate: gated(fiscalDate.nullable().optional(), byLot),
       }),
     )
     .min(1)
     .max(1000),
+  /** Left out: what the packagings of the lines call for. */
+  packagingDeposits: gated(documentDepositInput.optional(), withDeposits),
   /**
    * The TVA printed by the supplier, when it differs from ours by rounding. Accepted up to one
    * dinar per rate.

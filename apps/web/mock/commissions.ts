@@ -1,4 +1,4 @@
-import { api, type ResponseOf } from '@zaki/contracts';
+import { api } from '@zaki/contracts';
 import { MockProblem, route } from '@zaki/ui/testing';
 import {
   add,
@@ -195,19 +195,6 @@ const DETAILS = MONEY.map((m) => sample(...m));
 const of = (month: string) => DETAILS.filter((d) => d.month === month);
 const rowOf = (d: Detail) => api.commissionRow.parse(d);
 
-const CATEGORIES: ResponseOf<typeof api.expenseCategories.list>['items'] = [
-  ['641', 'Commissions sur ventes', 'عمولات البيع'],
-  ['625', 'Déplacements et missions', 'تنقلات ومهمات'],
-].map(([code = '', nameFr = '', nameAr = '']) => ({
-  id: uuid(),
-  code,
-  nameFr,
-  nameAr,
-  parentId: null,
-  glAccountCode: null,
-  archived: false,
-}));
-
 const familyRef = (id: string | null) => {
   if (id === null) return null;
   const { nameFr, nameAr } = found(FAMILIES.find((f) => f.id === id));
@@ -216,7 +203,6 @@ const familyRef = (id: string | null) => {
 
 export const commissions: MockArea = (state) => [
   route(api.salesReps.list, () => page(REPS)),
-  route(api.expenseCategories.list, () => ({ items: CATEGORIES })),
   route(api.commissionPlans.list, ({ query }) => ({
     items: PLANS.filter((p) => query.archived === 'true' || !p.archived),
   })),

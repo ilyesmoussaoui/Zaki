@@ -1,4 +1,4 @@
-import { isThermal, type Paper, type TemplateKind } from '../kinds.js';
+import { isThermal, type Paper } from '../kinds.js';
 import type { PrintSnapshot } from '../model/index.js';
 import type { TemplateSource } from './base.js';
 import {
@@ -44,18 +44,3 @@ function onSheet(paper: Paper, template: TemplateSource): TemplateSource {
   if (isThermal(paper)) throw new PaperNotSupportedError(paper);
   return template;
 }
-
-/** Papers a tenant can choose for each kind of template. */
-export const PAPERS_OF_KIND: Readonly<Record<TemplateKind, readonly Paper[]>> = {
-  DEVIS: ['A4', 'A5'],
-  BC: ['A4', 'A5'],
-  BL: ['A4', 'A5'],
-  FACTURE: ['A4', 'A5'],
-  AVOIR: ['A4', 'A5'],
-  THERMAL_RECEIPT: ['THERMAL_80', 'THERMAL_58'],
-  LOADING_MANIFEST: ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'],
-  TRANSFER_SLIP: ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'],
-  PAYMENT_RECEIPT: ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'],
-  CUSTOMER_STATEMENT: ['A4'],
-  Z_REPORT: ['A4', 'THERMAL_80', 'THERMAL_58'],
-};

@@ -29,8 +29,13 @@ import {
   provisionCatalog,
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
+import { createCustomFields } from '../modules/custom-fields/index.js';
 import { fiscalDz } from '../modules/fiscal-dz/index.js';
-import { createInventory, provisionInventory } from '../modules/inventory/index.js';
+import {
+  createInventory,
+  createPackagingDeposits,
+  provisionInventory,
+} from '../modules/inventory/index.js';
 import type { AuditIsca } from '../modules/audit-isca/index.js';
 import { createPartners, type Partners } from '../modules/partners/index.js';
 import { createTreasury, type TreasuryModule } from '../modules/treasury/index.js';
@@ -91,6 +96,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
   const audit = proof.calls;
   const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const packaging = createPackagingDeposits({ db, audit, partners });
   const products = createCatalog({
     db,
     stock: stock.stock,
@@ -133,6 +139,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
     partners,
     catalog: products.catalog,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
     fiscal: fiscalDz,
     audit,
     quota: {
@@ -167,9 +174,16 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
     modules: [
       products.module,
       stock.module,
+      packaging.module,
       createSales(deps),
       treasury.module,
       proof.module,
+      createCustomFields({
+        db,
+        company: () => Promise.reject(new Error('These suites print nothing')),
+        sources: {},
+        renderer: null,
+      }),
       ...more({ db, audit, partners, treasury }),
     ],
     clock: () => clock.now,

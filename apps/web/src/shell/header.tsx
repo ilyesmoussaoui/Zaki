@@ -2,6 +2,7 @@ import { cx, Link, useLocale, type SurfaceSection } from '@zaki/ui';
 import { useLocation } from 'wouter';
 import { LanguageSwitch } from '../language.js';
 import { useT } from '../messages.js';
+import { SyncSign } from '../server/sync-sign.js';
 import { useSession } from '../session.js';
 
 export function Header({
@@ -52,6 +53,7 @@ export function Header({
         ))}
       </nav>
       <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+        <SyncSign />
         {dossier && me.dossiers.length > 1 ? (
           <select
             aria-label={t('shell.company')}

@@ -45,6 +45,17 @@ async function createCloudNode(tx: PlatformTx, deps: Deps, tenantId: string, now
   return node.id;
 }
 
+/** The machine that writes for this customer: ours, or a server of their own. */
+export const homeNode = (tx: PlatformTx, tenantId: string) =>
+  tx.syncNode.findFirst({
+    where: {
+      tenantId,
+      kind: { in: ['CLOUD', 'LOCAL_SERVER'] },
+      status: { in: ['ACTIVE', 'QUARANTINED'] },
+    },
+    select: { id: true, kind: true },
+  });
+
 /** Adds a company with its head office. `app.tenant_id` must be set. */
 export async function addCompany(
   tx: PlatformTx,
@@ -58,13 +69,13 @@ export async function addCompany(
     code: dossier.code,
     nif: (columns as { nif?: string }).nif,
   });
-  const cloud = await tx.syncNode.findFirst({ where: { tenantId, kind: 'CLOUD' } });
+  const home = await homeNode(tx, tenantId);
   const row = await tx.dossier.create({
     data: {
       ...(columns as Omit<DossierInput, 'wilayaCode'> & { wilayaId: string }),
       tenantId,
       isDefault,
-      homeNodeId: cloud?.id ?? null,
+      homeNodeId: home?.id ?? null,
     } as Parameters<typeof tx.dossier.create>[0]['data'],
   });
   await tx.establishment.create({

@@ -93,9 +93,8 @@ const localParts = ({
 function onServer(parts: AppParts, server: ServerIdentity) {
   const { config, db, cache, trustedKeys } = parts;
   const { tenantId, nodeId, publicKey, privateKey } = server;
-  const audit = auditOf(parts, { kind: 'LOCAL_SERVER', nodeId }, privateKey, async () => [
-    tenantId,
-  ]);
+  const tenants = async () => [tenantId];
+  const audit = auditOf(parts, { kind: 'LOCAL_SERVER', nodeId }, privateKey, tenants);
   const entitlements = createEntitlements({
     config,
     db,
@@ -107,7 +106,7 @@ function onServer(parts: AppParts, server: ServerIdentity) {
     },
   });
   if (!entitlements.local) throw new Error('A server reads its rights from a licence');
-  return { audit, entitlements, local: entitlements.local };
+  return { audit, tenants, entitlements, local: entitlements.local };
 }
 
 /** The one place where modules meet. Nothing connects before `start`. */
@@ -115,7 +114,11 @@ export function createApp(parts: AppParts): App {
   const { config, db, cache } = parts;
   const store = diskStore(config.storagePath);
 
-  const common = (entitlements: Entitlements, audit: AuditIscaModule) => {
+  const common = (
+    entitlements: Entitlements,
+    audit: AuditIscaModule,
+    tenants: () => Promise<readonly string[]>,
+  ) => {
     const seat = (ctx: TenantContext): QuotaRequest => ({
       snapshot: ctx.entitlements,
       key: 'max_users',
@@ -154,8 +157,10 @@ export function createApp(parts: AppParts): App {
           db,
           files,
           snapshots: entitlements.snapshots,
+          tenants,
           auditIsca: audit,
           rendererUrl: config.rendererUrl,
+          version: config.version,
         }),
       ],
       sessions: auth.sessions,
@@ -168,12 +173,17 @@ export function createApp(parts: AppParts): App {
 
   if (config.role === 'local') {
     if (!parts.server) throw new Error('A customer’s server must be activated first');
-    const { audit, entitlements, local } = onServer(parts, parts.server);
-    const app = common(entitlements, audit);
+    const { audit, tenants, entitlements, local } = onServer(parts, parts.server);
+    const app = common(entitlements, audit, tenants);
     const node = createServerNode({
       ...localParts(parts),
       identity: parts.server,
       entitlements: local,
+      provisionCompany: async (tx, company) =>
+        provisionCompany(tx, {
+          ...company,
+          snapshot: await entitlements.snapshots.current(company.tenantId, company.now),
+        }),
     });
     return { ...app, modules: [...app.modules, node] };
   }
@@ -187,7 +197,7 @@ export function createApp(parts: AppParts): App {
     preflightChecks: PREFLIGHT_CHECKS,
   });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
-  const audit = auditOf(parts, { kind: 'CLOUD' }, cloudNode.privateKey, () =>
+  const tenants = () =>
     db.withPlatform(async (tx) => {
       // Customers with their own server are sealed and verified there. Here is only a copy.
       const copies = await tx.replicationTenant.findMany({ select: { tenantId: true } });
@@ -197,9 +207,9 @@ export function createApp(parts: AppParts): App {
         orderBy: { id: 'asc' },
       });
       return rows.map((row) => row.id);
-    }),
-  );
-  const app = common(entitlements, audit);
+    });
+  const audit = auditOf(parts, { kind: 'CLOUD' }, cloudNode.privateKey, tenants);
+  const app = common(entitlements, audit, tenants);
   const superAdmin = createSuperAdmin({
     config,
     db,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { customFieldsInput, customFieldsOutput } from './custom-fields.js';
 import { endpoint } from './endpoint.js';
 import { gated } from './gating.js';
 import {
@@ -240,6 +241,7 @@ export const product = productBase.extend({
   hsCode: z.string().nullable(),
   originCountry: z.string().nullable(),
   tracksLots: gated(z.boolean(), { module: 'batch_fefo' }),
+  customFields: customFieldsOutput,
   version,
 });
 export type Product = z.infer<typeof product>;
@@ -264,6 +266,7 @@ const productInput = z.object({
     .nullable()
     .optional(),
   tracksLots: gated(z.boolean().optional(), { module: 'batch_fefo' }),
+  customFields: customFieldsInput,
 });
 const packagingsInput = z.array(packagingInput).min(1).max(12);
 
