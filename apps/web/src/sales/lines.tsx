@@ -111,7 +111,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 1.8,
+            share: 1.9,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -152,7 +152,7 @@ export function useLineColumns({
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.6,
+      share: 1.5,
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">
