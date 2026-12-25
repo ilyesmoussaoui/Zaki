@@ -345,6 +345,7 @@ function client(legalName: string, seed: ClientSeed): SampleClient {
     verification: { rc: 'VERIFIED', nif: 'VERIFIED' },
     priceTierId: TIERS[(seed.tier ?? 2) - 1]?.id ?? null,
     paymentTermDays: seed.days ?? 30,
+    salesRepId: null,
     isSupplier: false,
     isRegular: true,
     isBlocked: false,

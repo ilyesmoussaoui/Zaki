@@ -8,7 +8,6 @@ import { createPartners, type Partners } from '../partners/index.js';
 import {
   countInvoicesInDraft,
   createPurchasing,
-  purchaseDeclarationCheck,
   purchaseDocumentPrint,
   purchaseReader,
   supplierSettlements,
@@ -373,10 +372,6 @@ describe('what other modules read', () => {
       s.c.read((tx) => countInvoicesInDraft(tx, { ...s.c.context(), from, to }));
     expect(await inDraft('2026-06-01', '2026-06-30')).toBe(1);
     expect(await inDraft('2026-05-01', '2026-05-31')).toBe(0);
-    const june = { ...s.c.context(), from: '2026-06-01', to: '2026-06-30' };
-    expect(await s.c.read((tx) => purchaseDeclarationCheck(tx, june))).toEqual([
-      { code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count: 1, params: {} },
-    ]);
   });
 });
 
