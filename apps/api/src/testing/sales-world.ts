@@ -11,21 +11,20 @@ import {
   type ModuleKey,
   type PermissionKey,
 } from '@zaki/contracts';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../platform/cache/index.js';
 import type { TenantTx } from '../platform/database/index.js';
 import { buildServer } from '../platform/http/index.js';
 import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
-import { dossierContext, giveHomeNode, publishLegalRulesets } from './legal.js';
-import { createAuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
+import { dossierContext, giveHomeNode, publishLegalRulesets, testAuditIsca } from './legal.js';
 import {
   createCatalog,
   provisionCatalog,
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
-import { fiscalDz, rulesetDefects } from '../modules/fiscal-dz/index.js';
+import { fiscalDz } from '../modules/fiscal-dz/index.js';
 import { createInventory, provisionInventory } from '../modules/inventory/index.js';
 import { createPartners } from '../modules/partners/index.js';
 import { createTreasury } from '../modules/treasury/index.js';
@@ -34,7 +33,6 @@ import {
   createSales,
   createSalesSettlement,
   sales,
-  salesDocumentSerializer,
   type SalesDeps,
 } from '../modules/sales-wholesale/index.js';
 
@@ -74,16 +72,7 @@ export async function createWorld() {
   const { db } = t;
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
-  const serializers: ChainSerializer[] = [salesDocumentSerializer];
-  const proof = createAuditIsca({
-    db,
-    own: { kind: 'CLOUD' },
-    sealKey: generateKeyPairSync('ed25519').privateKey,
-    serializers,
-    rulesetDefects,
-    tenants: async () => [],
-    clock: () => clock.now,
-  });
+  const proof = testAuditIsca(db, { clock: () => clock.now });
   const audit = proof.calls;
   const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
@@ -102,7 +91,6 @@ export async function createWorld() {
     sales,
     purchases: { avoirsOf: async () => [], references: async () => new Map() },
   });
-  serializers.push(...stock.serializers, ...treasury.serializers);
 
   const people = new Map<string, TenantIdentity>();
   const rights = new Map<string, Rights>();

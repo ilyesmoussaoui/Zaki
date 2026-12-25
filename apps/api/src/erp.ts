@@ -91,7 +91,9 @@ const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
 
 const purchasesNotEntered: DeclarationProbe = async (tx, scope) => {
   const count = await countInvoicesInDraft(tx, scope);
-  return count === 0 ? [] : [{ code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count }];
+  return count === 0
+    ? []
+    : [{ code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count, params: {} }];
 };
 
 /** The business modules, the same in the cloud and on a customer's server. */
