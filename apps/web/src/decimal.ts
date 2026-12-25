@@ -46,3 +46,12 @@ export const round = (value: string, places: 0 | 2): string => {
 /** How much of `whole` is `part`, for the length of a bar. Never for a figure on screen. */
 export const share = (part: string, whole: string): number =>
   isZero(whole) ? (isPositive(part) ? 100 : 0) : Number((units(part) * 1000n) / units(whole)) / 10;
+
+/** A figure as a person would type it: a comma, no trailing zeros. */
+export const typing = (value: string | null | undefined): string =>
+  value == null
+    ? ''
+    : value
+        .replace(/(\.\d*?)0+$/, '$1')
+        .replace(/\.$/, '')
+        .replace('.', ',');

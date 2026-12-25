@@ -38,7 +38,13 @@ export const tourCompany = legalParty.extend({
 
 export type TourCompany = z.infer<typeof tourCompany>;
 
-export const vanDocumentType = z.enum(['BL', 'FACTURE', 'PAYMENT_RECEIPT', 'STOCK_OPERATION']);
+export const vanDocumentType = z.enum([
+  'BL',
+  'FACTURE',
+  'PAYMENT_RECEIPT',
+  'PAYMENT_OUT',
+  'STOCK_OPERATION',
+]);
 export type VanDocumentType = z.infer<typeof vanDocumentType>;
 
 /** A number series only this device writes to. */
@@ -155,21 +161,18 @@ export const tariff = z.object({
   products: z.array(
     z.object({
       productId: uuid,
-      /** Negotiated prices, then the client's tier, then the base list. The first match wins. */
-      sources: z.array(
+      /**
+       * Which list wins is already decided. For the packaging that is sold, the last row whose
+       * quantity is reached applies.
+       */
+      prices: z.array(
         z.object({
-          rule: z.enum(['CLIENT', 'TIER', 'BASE']),
-          priceListId: uuid,
-          rows: z.array(
-            z.object({
-              id: uuid,
-              packagingId: uuid,
-              /** In units of that packaging. */
-              minQuantity: positiveDecimalString,
-              unitPriceHt: positiveDecimalString,
-              discountRate: z.string(),
-            }),
-          ),
+          id: uuid.nullable(),
+          packagingId: uuid,
+          /** In units of that packaging. */
+          minQuantity: positiveDecimalString,
+          unitPriceHt: positiveDecimalString,
+          discountRate: z.string(),
         }),
       ),
       /** Promotions already known to concern this product, these clients and this day. */
@@ -195,6 +198,8 @@ export type Tariff = z.infer<typeof tariff>;
 export const openItem = z.object({
   /** The debt entry a collection is matched with. */
   entryId: uuid,
+  /** Null for a debt older than the system, which a payment cannot name. */
+  documentId: uuid.nullable(),
   reference: z.string(),
   date: fiscalDate,
   dueDate: fiscalDate.nullable(),

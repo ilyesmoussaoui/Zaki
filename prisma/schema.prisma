@@ -1227,6 +1227,8 @@ model Dossier {
   accountingPeriods         AccountingPeriod[]
   journalEntries            JournalEntry[]
   lettrageGroups            LettrageGroup[]
+  accountingFacts           AccountingFact[]
+  journalCounters           JournalCounter[]
   postingRules              PostingRule[]
   alertRules                AlertRule[]
   alertEvents               AlertEvent[]
@@ -1802,6 +1804,7 @@ model StoredFile {
   employmentContracts  EmploymentContract[]
   attendanceImports    AttendanceImport[]
   hrDeclarations       HrDeclaration[]
+  replicationFiles     ReplicationFile[]
 
   @@id([tenantId, id])
   @@unique([tenantId, storageKey])
@@ -4115,6 +4118,7 @@ model TreasuryAccount {
   paymentSchedules     PaymentSchedule[]
   dailyClosings        DailyClosing[]
   vehicles             Vehicle[]
+  glAccount            GlAccount?
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -6221,6 +6225,7 @@ model SalaryAdvance {
   payslipLines PayslipLine[]
 
   @@id([tenantId, id])
+  @@unique([tenantId, dossierId, id])
   @@index([tenantId, dossierId, employeeId])
   @@index([tenantId, dossierId, paymentId])
   @@map("salary_advances")
@@ -6337,11 +6342,11 @@ model PayslipLine {
   payslip Payslip  @relation(fields: [tenantId, dossierId, payslipId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
   payItem PayItem? @relation(fields: [tenantId, dossierId, payItemId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  salaryAdvance SalaryAdvance? @relation(fields: [tenantId, salaryAdvanceId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  salaryAdvance SalaryAdvance? @relation(fields: [tenantId, dossierId, salaryAdvanceId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([tenantId, id])
   @@unique([tenantId, payslipId, lineNo])
-  @@index([tenantId, salaryAdvanceId])
+  @@index([tenantId, dossierId, salaryAdvanceId])
   @@index([tenantId, dossierId, payslipId])
   @@index([tenantId, dossierId, payItemId])
   @@map("payslip_lines")
@@ -6446,33 +6451,49 @@ enum PostingSource {
   PAYROLL_RUN
   STOCK_OPERATION
   MANUAL
+  /// A filed G50
+  TAX_FILING
+  /// Balances brought forward into a new year
+  OPENING
 
   @@map("posting_source")
 }
 
+enum AccountingFactStatus {
+  PENDING
+  FAILED
+  POSTED
+  SKIPPED
+
+  @@map("accounting_fact_status")
+}
+
 /// Plan comptable SCF, copied from the standard chart and extensible per company.
 model GlAccount {
-  tenantId       String        @map("tenant_id") @db.Uuid
-  dossierId      String        @map("dossier_id") @db.Uuid
-  id             String        @default(uuid(7)) @db.Uuid
-  code           String        @db.VarChar(20)
-  nameFr         String        @map("name_fr") @db.VarChar(240)
-  nameAr         String?       @map("name_ar") @db.VarChar(240)
-  type           GlAccountType
-  parentId       String?       @map("parent_id") @db.Uuid
-  isPostable     Boolean       @default(true) @map("is_postable")
+  tenantId          String        @map("tenant_id") @db.Uuid
+  dossierId         String        @map("dossier_id") @db.Uuid
+  id                String        @default(uuid(7)) @db.Uuid
+  code              String        @db.VarChar(20)
+  nameFr            String        @map("name_fr") @db.VarChar(240)
+  nameAr            String?       @map("name_ar") @db.VarChar(240)
+  type              GlAccountType
+  parentId          String?       @map("parent_id") @db.Uuid
+  isPostable        Boolean       @default(true) @map("is_postable")
   /// Lettrage allowed
-  isReconcilable Boolean       @default(false) @map("is_reconcilable")
+  isReconcilable    Boolean       @default(false) @map("is_reconcilable")
   /// Bilan or TCR line
-  statementLine  String?       @map("statement_line") @db.VarChar(40)
-  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(3)
+  statementLine     String?       @map("statement_line") @db.VarChar(40)
+  /// The cashbox or bank account that this ledger account follows
+  treasuryAccountId String?       @map("treasury_account_id") @db.Uuid
+  archivedAt        DateTime?     @map("archived_at") @db.Timestamptz(3)
   /// Optimistic lock, incremented on every update
-  version        Int           @default(1)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version           Int           @default(1)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  dossier Dossier    @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  parent  GlAccount? @relation("GlAccount_parent", fields: [tenantId, dossierId, parentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  dossier         Dossier          @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent          GlAccount?       @relation("GlAccount_parent", fields: [tenantId, dossierId, parentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  treasuryAccount TreasuryAccount? @relation(fields: [tenantId, dossierId, treasuryAccountId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
   glAccountsAsParent          GlAccount[]        @relation("GlAccount_parent")
   journalEntryLines           JournalEntryLine[]
@@ -6483,6 +6504,7 @@ model GlAccount {
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
   @@unique([tenantId, dossierId, code])
+  @@unique([tenantId, dossierId, treasuryAccountId])
   @@index([tenantId, dossierId, parentId])
   @@map("gl_accounts")
 }
@@ -6501,8 +6523,9 @@ model Journal {
 
   dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  journalEntries JournalEntry[]
-  postingRules   PostingRule[]
+  journalEntries  JournalEntry[]
+  postingRules    PostingRule[]
+  journalCounters JournalCounter[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -6564,7 +6587,8 @@ model AccountingPeriod {
   lockedBy   User?      @relation(fields: [tenantId, lockedById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   chain      IscaChain? @relation(fields: [tenantId, dossierId, chainId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  journalEntries JournalEntry[]
+  journalEntries  JournalEntry[]
+  journalCounters JournalCounter[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -6577,25 +6601,27 @@ model AccountingPeriod {
 
 /// Double-entry posting. A deferred trigger rejects an unbalanced posted entry.
 model JournalEntry {
-  tenantId    String             @map("tenant_id") @db.Uuid
-  dossierId   String             @map("dossier_id") @db.Uuid
-  id          String             @default(uuid(7)) @db.Uuid
-  journalId   String             @map("journal_id") @db.Uuid
-  periodId    String             @map("period_id") @db.Uuid
-  status      JournalEntryStatus @default(DRAFT)
-  entryNo     BigInt?            @map("entry_no")
-  entryDate   DateTime           @map("entry_date") @db.Date
-  reference   String?            @db.VarChar(120)
-  label       String             @db.VarChar(240)
-  source      PostingSource      @default(MANUAL)
-  sourceId    String?            @map("source_id") @db.Uuid
-  reversesId  String?            @map("reverses_id") @db.Uuid
-  createdById String?            @map("created_by_id") @db.Uuid
-  postedAt    DateTime?          @map("posted_at") @db.Timestamptz(3)
+  tenantId     String             @map("tenant_id") @db.Uuid
+  dossierId    String             @map("dossier_id") @db.Uuid
+  id           String             @default(uuid(7)) @db.Uuid
+  journalId    String             @map("journal_id") @db.Uuid
+  periodId     String             @map("period_id") @db.Uuid
+  status       JournalEntryStatus @default(DRAFT)
+  entryNo      BigInt?            @map("entry_no")
+  entryDate    DateTime           @map("entry_date") @db.Date
+  /// Date of the document, when its month was closed and the entry went to the next open one
+  documentDate DateTime?          @map("document_date") @db.Date
+  reference    String?            @db.VarChar(120)
+  label        String             @db.VarChar(240)
+  source       PostingSource      @default(MANUAL)
+  sourceId     String?            @map("source_id") @db.Uuid
+  reversesId   String?            @map("reverses_id") @db.Uuid
+  createdById  String?            @map("created_by_id") @db.Uuid
+  postedAt     DateTime?          @map("posted_at") @db.Timestamptz(3)
   /// Optimistic lock, incremented on every update
-  version     Int                @default(1)
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int                @default(1)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   dossier   Dossier          @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   journal   Journal          @relation(fields: [tenantId, dossierId, journalId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -6605,6 +6631,7 @@ model JournalEntry {
 
   journalEntriesAsReverses JournalEntry[]     @relation("JournalEntry_reverses")
   journalEntryLines        JournalEntryLine[]
+  accountingFacts          AccountingFact[]
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -6719,6 +6746,59 @@ model PostingRule {
   @@index([tenantId, dossierId, debitAccountId])
   @@index([tenantId, dossierId, creditAccountId])
   @@map("posting_rules")
+}
+
+/// Last entry number of a journal in a period. Locked by the transaction that posts.
+model JournalCounter {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  dossierId String   @map("dossier_id") @db.Uuid
+  id        String   @default(uuid(7)) @db.Uuid
+  journalId String   @map("journal_id") @db.Uuid
+  periodId  String   @map("period_id") @db.Uuid
+  lastNo    BigInt   @default(0) @map("last_no")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  dossier Dossier          @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  journal Journal          @relation(fields: [tenantId, dossierId, journalId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  period  AccountingPeriod @relation(fields: [tenantId, dossierId, periodId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@unique([tenantId, dossierId, journalId, periodId])
+  @@index([tenantId, dossierId, periodId])
+  @@map("journal_counters")
+}
+
+/// What another module announced and accounting must post. Its id is the id of the event.
+/// Kept while accounting is switched off, so nothing is missing when it is switched on.
+model AccountingFact {
+  tenantId      String               @map("tenant_id") @db.Uuid
+  dossierId     String               @map("dossier_id") @db.Uuid
+  id            String               @db.Uuid
+  source        PostingSource
+  sourceId      String               @map("source_id") @db.Uuid
+  eventType     String               @map("event_type") @db.VarChar(160)
+  factDate      DateTime             @map("fact_date") @db.Date
+  reference     String?              @db.VarChar(120)
+  label         String               @db.VarChar(240)
+  payload       Json                 @db.JsonB
+  status        AccountingFactStatus @default(PENDING)
+  problemCode   String?              @map("problem_code") @db.VarChar(80)
+  problemParams Json?                @map("problem_params") @db.JsonB
+  /// Why the accountant set it aside
+  reason        String?              @db.Text
+  entryId       String?              @map("entry_id") @db.Uuid
+  settledAt     DateTime?            @map("settled_at") @db.Timestamptz(3)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  dossier Dossier       @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  entry   JournalEntry? @relation(fields: [tenantId, dossierId, entryId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@index([tenantId, dossierId, status, factDate])
+  @@index([tenantId, dossierId, source, sourceId])
+  @@index([tenantId, dossierId, entryId])
+  @@map("accounting_facts")
 }
 
 // ============================================================================
@@ -7124,6 +7204,8 @@ model ReplicationTenant {
   lastContactAt DateTime?       @map("last_contact_at") @db.Timestamptz(3)
   /// Health of the server: version, last backup, disk space
   report        Json?           @db.JsonB
+  /// Copying starts when every transaction that began before this one has ended
+  startedXid    Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()")) @map("started_xid")
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -7143,16 +7225,17 @@ model ReplicationLog {
   rowData   Json                @map("row_data") @db.JsonB
 
   @@id([tenantId, seq])
+  @@index([tenantId, xid])
   @@map("replication_log")
 }
 
-/// Signed, hash-linked batches of changes. Kept for a while on both sides, for recovery
+/// Signed, hash-linked batches of changes. The hashes stay, on both sides
 model ReplicationBatch {
   tenantId       String    @map("tenant_id") @db.Uuid
   nodeId         String    @map("node_id") @db.Uuid
   nodeSeq        BigInt    @map("node_seq")
-  /// The exact text that was hashed
-  payload        String    @db.Text
+  /// The exact text that was hashed. Removed once the cloud has it
+  payload        String?   @db.Text
   payloadHash    String    @map("payload_hash") @db.Char(64)
   prevHash       String    @map("prev_hash") @db.Char(64)
   batchHash      String    @map("batch_hash") @db.Char(64)
@@ -7166,6 +7249,18 @@ model ReplicationBatch {
 
   @@id([tenantId, nodeId, nodeSeq])
   @@map("replication_batches")
+}
+
+/// Files whose row has arrived and whose content has not
+model ReplicationFile {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  fileId    String   @map("file_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  file StoredFile @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, fileId])
+  @@map("replication_files")
 }
 
 /// One-time code that links a server to a customer
@@ -7182,6 +7277,9 @@ model NodeEnrollment {
   graceDays      Int       @map("grace_days")
   /// The lost server whose records the new one takes over
   replacesNodeId String?   @map("replaces_node_id") @db.Uuid
+  /// Where the lost server's batches ended in the cloud
+  replacedSeq    BigInt?   @map("replaced_seq")
+  replacedHash   String?   @map("replaced_hash") @db.Char(64)
   createdById    String    @map("created_by_id") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 

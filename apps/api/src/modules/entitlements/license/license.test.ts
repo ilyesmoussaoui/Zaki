@@ -165,4 +165,6 @@ it('identifies a key whatever the wrapping of its PEM text', () => {
   const { publicKey } = generateKeyPairSync('ed25519');
   const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
   expect(keyFingerprint(pem)).toBe(keyFingerprint(pem.replaceAll('\n', '\r\n')));
+  const raw = String(publicKey.export({ format: 'jwk' }).x);
+  expect(keyFingerprint(raw)).toBe(keyFingerprint(pem));
 });

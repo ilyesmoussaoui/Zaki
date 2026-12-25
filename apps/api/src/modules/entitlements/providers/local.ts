@@ -45,7 +45,7 @@ export function localProvider(options: LocalProviderOptions): LocalProvider {
   const expected = {
     keys,
     tenantId: node.tenantId,
-    nodeFingerprint: keyFingerprint(node.publicKeyPem),
+    nodeFingerprint: keyFingerprint(node.publicKey),
   };
 
   const loadBest = async (): Promise<License | null> => {

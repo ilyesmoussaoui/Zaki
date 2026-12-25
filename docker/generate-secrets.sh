@@ -1,7 +1,21 @@
 #!/bin/sh
 # Creates any missing secret. Never overwrites an existing one.
+#   generate-secrets.sh             a customer's server
+#   generate-secrets.sh cloud       the vendor's cloud, with its two signing keys
+#   generate-secrets.sh public-key  on the cloud: writes the public half of the licence key into
+#                                   the source, so that the next release trusts it
 set -eu
-dir="$(cd "$(dirname "$0")" && pwd)/secrets"
+here="$(cd "$(dirname "$0")" && pwd)"
+dir="$here/secrets"
+if [ "${1:-}" = public-key ]; then
+  key="$dir/license_signing_key"
+  [ -s "$key" ] || { echo "No licence key here. Run: generate-secrets.sh cloud" >&2; exit 1; }
+  id="$(openssl pkey -in "$key" -pubout -outform DER | openssl dgst -sha256 -r | cut -c1-16)"
+  target="$here/../apps/api/vendor-keys/$id.pem"
+  openssl pkey -in "$key" -pubout -out "$target"
+  echo "Public key written to apps/api/vendor-keys/$id.pem"
+  exit 0
+fi
 umask 077
 mkdir -p "$dir"
 for name in db_superuser_password db_owner_password db_app_password \

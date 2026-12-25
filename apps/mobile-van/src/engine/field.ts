@@ -13,7 +13,7 @@ import { uuidv7 } from './id.js';
 import { Refusal } from './refusal.js';
 import { clientOf, receive, splitPayment, visitPayload, type Payment } from './sell.js';
 import { slipSnapshot } from './snapshots.js';
-import { act, type Engine } from './writer.js';
+import { act, stampOf, type Engine } from './writer.js';
 
 /** Oldest debt first, which is what the law presumes when the client names none. */
 export function shareOut(
@@ -29,7 +29,15 @@ export function shareOut(
       if (left.lte(0) || open.lte(0)) return [];
       const part = open.lt(left) ? open : left;
       left = left.minus(part);
-      return [{ entryId: item.entryId, reference: item.reference, date: item.date, amount: part }];
+      return [
+        {
+          entryId: item.entryId,
+          documentId: item.documentId,
+          reference: item.reference,
+          date: item.date,
+          amount: part,
+        },
+      ];
     });
 }
 
@@ -44,12 +52,13 @@ export const collect = (
     const { client, account } = await clientOf(w, visit.clientId);
     if (D(account.owed).lte(0)) throw new Refusal('AMOUNT_ABOVE_DEBT', { amount: '0.0000' });
     const split = splitPayment(w, input.payment, account.owed);
+    const shares = shareOut(client, account, split.credited);
     const receipt = await receive(w, {
       client,
       account,
       payment: input.payment,
       split,
-      allocations: shareOut(client, account, split.credited),
+      allocations: shares,
       label: client.legalName,
       reference: null,
     });
@@ -63,7 +72,12 @@ export const collect = (
     return {
       payload: {
         visit: visitPayload(after),
-        receipt: { settles: null, transaction: receipt.record },
+        receipt: {
+          settles: shares.flatMap((s) =>
+            s.documentId === null ? [] : [{ documentId: s.documentId, amount: toAmount(s.amount) }],
+          ),
+          transaction: receipt.record,
+        },
       },
       result: {
         receiptId: receipt.paymentId,
@@ -164,9 +178,11 @@ export const takeBack = (
           nameFr: l.product.nameFr,
           nameAr: l.product.nameAr,
           packagingLabel: l.packaging.labelFr,
+          packagingLabelAr: l.packaging.labelAr,
           packagingQuantity: l.quantity,
           baseQuantity: l.base,
           baseUnit: l.product.packagings.find((p) => p.isBase)?.labelFr ?? '',
+          baseUnitAr: l.product.packagings.find((p) => p.isBase)?.labelAr ?? null,
           lotNumber: null,
           expiryDate: null,
         })),
@@ -200,6 +216,7 @@ export const spend = (
     const category = (await w.db.need('expenseCategories')).find((c) => c.id === input.categoryId);
     if (!category) throw new Refusal('REASON_REQUIRED');
     const label = input.label.trim() || category.nameFr;
+    const { number } = w.number('PAYMENT_OUT');
     const { record, proof } = await w.money({
       kind: 'EXPENSE',
       direction: 'OUT',
@@ -207,17 +224,33 @@ export const spend = (
       amount: input.amount,
       reference: null,
       label,
-      payment: null,
+      payment: {
+        id: w.id(),
+        number,
+        date: w.date,
+        partnerId: null,
+        expenseId: w.id(),
+        groupId: null,
+        refundOfId: null,
+        amount: input.amount,
+        stampBase: ZERO,
+        stampTranches: 0,
+        stampRate: ZERO,
+        stampDutyBeforeCap: ZERO,
+        stampDuty: ZERO,
+        stampCredit: ZERO,
+        cashLimitReason: null,
+      },
       allocations: [],
       instrument: null,
       stampDuty: ZERO,
-      ruleset: null,
+      ruleset: stampOf(w.ruleset),
     });
     w.journal({
       id: record.id,
       kind: 'EXPENSE',
-      documentType: null,
-      number: null,
+      documentType: 'PAYMENT_OUT',
+      number,
       clientId: null,
       businessDate: record.transactionDate,
       amount: toAmount(input.amount),
