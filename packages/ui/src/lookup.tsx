@@ -71,8 +71,11 @@ export function Lookup<Item>({
   inputRef,
   inputClass,
   below,
+  fit = false,
 }: {
   label: string;
+  /** Keeps the list as wide as the field, for a dialog or a side panel. */
+  fit?: boolean;
   typed: string;
   onType: (typed: string) => void;
   /** `undefined` until there is something to show. */
@@ -184,7 +187,7 @@ export function Lookup<Item>({
         <div
           ref={list}
           className="absolute start-0 top-full z-20 max-h-[330px] min-w-full overflow-y-auto border-2 border-t-0 border-carbon bg-sheet shadow-list"
-          style={{ inlineSize: 'max(100%, min(850px, calc(100vw - 8rem)))' }}
+          style={{ inlineSize: fit ? '100%' : 'max(100%, min(850px, calc(100vw - 8rem)))' }}
           // The cursor stays in the field when the mouse is used on the list.
           onMouseDown={(event) => {
             event.preventDefault();
