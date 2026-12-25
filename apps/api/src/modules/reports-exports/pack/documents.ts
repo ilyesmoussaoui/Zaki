@@ -38,8 +38,9 @@ tr{break-inside:avoid}
 .n{text-align:end;white-space:nowrap}
 .verdict{padding:4mm 5mm;font-size:14pt;font-weight:600;margin-bottom:5mm}
 .good{background:#DDF1E7;color:#0A6847}.bad{background:#FCE5E8;color:#B8102B}
-pre{background:#F5F5F7;padding:4mm;font:8.5pt/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;direction:ltr;text-align:left}
-code{font:9pt ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:#F5F5F7;padding:4mm;font:8pt/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;direction:ltr;text-align:left}
+code{font:9pt ui-monospace,Consolas,monospace;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}
+@media screen{body{max-width:211mm;margin:0 auto;padding:16mm 18mm}}
 `;
 const page = (
   { lang, title, fonts }: { lang: 'fr' | 'ar'; title: string; fonts: string },

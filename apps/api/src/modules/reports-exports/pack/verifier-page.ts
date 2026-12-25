@@ -3,11 +3,11 @@ import { VERIFIER_SCRIPT } from './verifier-script.js';
 /** Reads the ZIP, asks the browser for Ed25519, and shows the answer. */
 const PAGE_SCRIPT = String.raw`
 const WORDS = {
-  files: ['Fichiers du dossier', 'ملفات الحزمة', 'fichiers comparés au manifeste'],
-  signature: ['Signature du dossier', 'توقيع الحزمة', 'signature Ed25519 du manifeste'],
-  chain: ['Chaîne des enregistrements', 'سلسلة التسجيلات', 'enregistrements recalculés un par un'],
-  seals: ['Sceaux', 'الأختام', 'sceaux recalculés'],
-  rows: ['Lignes des tableaux', 'أسطر الجداول', 'lignes rattachées à la chaîne'],
+  files: ['Fichiers du dossier', 'ملفات الحزمة', 'Fichiers comparés au manifeste'],
+  signature: ['Signature du dossier', 'توقيع الحزمة', 'Signature Ed25519 du manifeste'],
+  chain: ['Chaîne des enregistrements', 'سلسلة التسجيلات', 'Enregistrements recalculés un par un'],
+  seals: ['Sceaux', 'الأختام', 'Sceaux recalculés'],
+  rows: ['Lignes des tableaux', 'أسطر الجداول', 'Lignes rattachées à la chaîne'],
 };
 const PROBLEMS = {
   MISSING: 'Fichier absent', CHANGED: 'Fichier modifié', ADDED: 'Fichier ajouté',
@@ -78,7 +78,7 @@ function show({ manifest, manifestHash, checks }) {
       node('em', '', c.state === 'ok' ? 'Conforme' : c.state === 'bad' ? 'Anomalie' : 'Non vérifiable ici'));
     item.append(head, node('p', '', c.state === 'unknown'
       ? 'Ce navigateur ne sait pas vérifier les signatures Ed25519. Les empreintes, elles, sont vérifiées.'
-      : number.format(c.count) + ' ' + what));
+      : what + ' : ' + number.format(c.count)));
     if (c.problems.length) {
       const list = node('ol', 'problems');
       for (const p of c.problems.slice(0, 200)) {

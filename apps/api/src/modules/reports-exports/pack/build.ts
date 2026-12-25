@@ -273,6 +273,7 @@ export async function buildPack(deps: Deps, r: PackRequest): Promise<BuiltPack> 
       timeStyle: 'short',
       timeZone: 'Africa/Algiers',
       numberingSystem: 'latn',
+      hour12: false,
     }).format(r.now),
     version: deps.version,
     reports,
