@@ -67,6 +67,7 @@ export function ClientFile({ id }: { id: string }) {
 
 const KINDS = ['COMPANY', 'INDIVIDUAL', 'PUBLIC_BODY', 'FOREIGN'] as const;
 const FORMS = api.legalForm.options;
+const NO_REP = 'none';
 const POLICIES = ['INHERIT', 'WARN', 'BLOCK', 'UNLIMITED'] as const;
 
 function ClientForm({ client }: { client?: Api.Client }) {
@@ -87,6 +88,11 @@ function ClientForm({ client }: { client?: Api.Client }) {
   const mayEdit = can(client ? api.clients.update : api.clients.create);
   // Ceiling and block share one right.
   const mayCredit = can(api.clients.block);
+  const reps = useApi(
+    api.salesReps.list,
+    { query: { limit: 200, archived: 'true' } },
+    { enabled: can(api.salesReps.list) },
+  );
   const tiers = useApi(api.priceTiers.list, {}, { enabled: can(api.priceTiers.list) });
 
   const before = bodyOf(initial);
@@ -287,6 +293,24 @@ function ClientForm({ client }: { client?: Api.Client }) {
                 }))}
                 onChange={(priceTierId) => {
                   set({ priceTierId });
+                }}
+              />
+            )}
+            {reps.data && (
+              <SelectField
+                className={THIRD}
+                label={t('field.salesRep')}
+                disabled={!mayEdit}
+                value={draft.salesRepId || NO_REP}
+                options={[
+                  { value: NO_REP, label: t('field.noSalesRep') },
+                  // Someone archived stays on the clients they had, and is not given new ones.
+                  ...reps.data.items
+                    .filter((rep) => !rep.archived || rep.id === initial.salesRepId)
+                    .map((rep) => ({ value: rep.id, label: rep.fullName })),
+                ]}
+                onChange={(value) => {
+                  set({ salesRepId: value === NO_REP ? '' : value });
                 }}
               />
             )}
