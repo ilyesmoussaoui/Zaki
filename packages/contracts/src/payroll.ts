@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { endpoint } from './endpoint.js';
+import { fileAnswer } from './files.js';
 import {
   decimalString,
   fiscalDate,
@@ -33,13 +34,6 @@ const year = z.coerce.number().int().min(2025).max(2100);
 const month = z.coerce.number().int().min(1).max(12);
 /** `2026-03` */
 export const payPeriod = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, 'period');
-/** A small file, ready to be saved. Larger ones go through storage. */
-export const hrFile = z.object({
-  name: z.string(),
-  mimeType: z.string(),
-  base64: z.string(),
-});
-export type HrFile = z.infer<typeof hrFile>;
 /** Something to correct, as a translation code. `BLOCKING` prevents the next step. */
 export const hrIssue = z.object({
   severity: z.enum(['BLOCKING', 'WARNING']),
@@ -617,6 +611,8 @@ export const attendancePreview = z.object({
   missingPunches: z.int(),
   rejections: z.array(attendanceRejection),
   rejected: z.int(),
+  /** They have a badge, but the file does not name them. They stay paid for the month. */
+  silent: z.array(z.object({ employeeId: uuid, name: z.string() })),
 });
 export type AttendancePreview = z.infer<typeof attendancePreview>;
 export const attendanceImport = z.object({
@@ -893,12 +889,16 @@ export const payrollRuns = {
     path: '/api/v1/payroll-runs/:id/transfers',
     access: readRuns,
     params: idParams,
-    response: z.object({
-      file: hrFile,
-      total: decimalString,
-      count: z.int(),
-      issues: z.array(hrIssue),
-    }),
+    response: z.object({ total: decimalString, count: z.int(), issues: z.array(hrIssue) }),
+  }),
+  transferFile: endpoint({
+    id: 'payrollRuns.transferFile',
+    method: 'GET',
+    path: '/api/v1/payroll-runs/:id/transfers/file',
+    access: { ...readRuns, allowedUntil: 'ARCHIVED' },
+    params: idParams,
+    response: fileAnswer,
+    download: true,
   }),
 };
 export const payslips = {
@@ -918,7 +918,8 @@ export const monthlyContributions = z.object({
   period: payPeriod,
   /** Validated payslips of the month, corrections included. */
   validated: z.boolean(),
-  dueOn: fiscalDate,
+  /** Null until the legal ruleset of the year is published. */
+  dueOn: fiscalDate.nullable(),
   headcount: z.int(),
   entries: z.int(),
   exits: z.int(),
@@ -965,7 +966,7 @@ export const das = z.object({
   rows: z.array(dasRow),
   total: decimalString,
   headcount: z.int(),
-  dueOn: fiscalDate,
+  dueOn: fiscalDate.nullable(),
   monthsValidated: z.array(month),
   issues: z.array(hrIssue),
 });
@@ -1011,6 +1012,8 @@ const atsQuery = z.strictObject({
   lastWorkedOn: fiscalDate,
   resumedOn: fiscalDate.optional(),
 });
+/** One entry per file. Each is then fetched with `download`. */
+const produced = z.object({ items: z.array(hrDeclaration) });
 const readDeclarations = { ...payroll, permission: 'payroll.declaration.read' } as const;
 const produce = {
   ...payroll,
@@ -1046,7 +1049,7 @@ export const payrollDeclarations = {
     path: '/api/v1/payroll-declarations/monthly',
     access: produce,
     body: z.strictObject({ month: payPeriod, fund: contributionFund }),
-    response: z.object({ declaration: hrDeclaration, files: z.array(hrFile) }),
+    response: produced,
     status: 201,
   }),
   das: endpoint({
@@ -1063,7 +1066,7 @@ export const payrollDeclarations = {
     path: '/api/v1/payroll-declarations/das',
     access: produce,
     body: dasQuery.extend({ complementary: z.boolean().default(false) }),
-    response: z.object({ declaration: hrDeclaration, files: z.array(hrFile) }),
+    response: produced,
     status: 201,
   }),
   ats: endpoint({
@@ -1080,7 +1083,7 @@ export const payrollDeclarations = {
     path: '/api/v1/payroll-declarations/ats',
     access: produce,
     body: atsQuery,
-    response: z.object({ declaration: hrDeclaration, files: z.array(hrFile) }),
+    response: produced,
     status: 201,
   }),
   /** The file as it was produced that day. */
@@ -1090,6 +1093,7 @@ export const payrollDeclarations = {
     path: '/api/v1/payroll-declarations/:id/file',
     access: { ...readDeclarations, allowedUntil: 'ARCHIVED' },
     params: idParams,
-    response: hrFile,
+    response: fileAnswer,
+    download: true,
   }),
 };

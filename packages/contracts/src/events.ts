@@ -118,7 +118,7 @@ export const EVENTS = {
       }),
     ),
     earningsByAccount: z.array(z.object({ accountCode, amount: decimalString })),
-    /** Charges the company sets itself, on top of the funds. They are in no payslip total. */
+    /** Employer charges the company sets itself, on top of `contributions`. */
     otherChargesByAccount: z.array(z.object({ accountCode, amount: decimalString })),
   }),
   'fiscal.g50.filed.v1': z.object({

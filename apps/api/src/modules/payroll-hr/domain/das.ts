@@ -232,3 +232,7 @@ export function missingOnWorker(w: Omit<DasWorker, 'quarters'>, fund: Fund): Mis
     }),
   ];
 }
+
+/** The fund behind a contribution of the ruleset, `null` for any other payslip line. */
+export const fundOf = (scheme: string): Fund | null =>
+  scheme.startsWith('CACOBATPH') ? 'CACOBATPH' : scheme === 'CNAS' ? 'CNAS' : null;

@@ -57,6 +57,7 @@ export const DZ_2026: RulesetContent = {
     txt('irg_deductible_schemes', 'CNAS'),
     num('annual_leave_days_per_month', '2.5'),
     num('social_due_days', '30'),
+    num('snmg_monthly', '24000'),
     num('stamp_exempt_up_to', '300'),
     num('stamp_tranche_size', '100'),
     num('stamp_minimum', '5'),
