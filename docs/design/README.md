@@ -24,6 +24,7 @@ Multi-part paper forms give each copy a colour. Zaki does the same on screen. A 
 - The document name is always written beside its colour.
 - These colours never mean a status. The one exception is `bl` yellow, which is also the background of the "offline" banner.
 - `carbon` is the only action colour. One filled button per screen.
+- `carbon-soft` and `carbon-mid` are for the marks of a chart only, never for text or a button.
 - `stamp` red is for errors, unpaid items and FACTURE ANNULÉE.
 
 ## Type and figures

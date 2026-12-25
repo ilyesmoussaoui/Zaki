@@ -1,5 +1,6 @@
 import { vanSync } from '@zaki/contracts';
 import { createMockFetch, route } from '@zaki/ui/testing';
+import { ownerRoutes } from './owner.js';
 import { asUpdates, NODE, sampleDay, TENANT } from './day.js';
 
 /**
@@ -30,13 +31,14 @@ export function installMock(): void {
         quarantine: null,
         serverTime: now(),
       })),
+      ...ownerRoutes(() => params.get('proprietaire') === 'ferme'),
     ],
     { delayMs: 150 },
   );
   const real = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
-    if (!url.pathname.startsWith('/sync/')) return real(input, init);
+    if (!/^\/(sync|api)\//.test(url.pathname)) return real(input, init);
     return sessionStorage.getItem('mock.offline') === 'non'
       ? Promise.reject(new TypeError('Offline'))
       : answer(input, init);

@@ -33,6 +33,7 @@ import {
   type SnapshotProvider,
   type TenantContext,
 } from './platform/kernel/index.js';
+import type { Log } from './platform/outbox/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import { CHAIN_SERIALIZERS, createErp, PREFLIGHT_CHECKS, provisionCompany } from './erp.js';
 import type { Runtime } from './runtime.js';
@@ -55,7 +56,10 @@ export type AppParts = Omit<Runtime, 'log'> & {
   /** Replaced in tests only. Defaults to the keys shipped with this release. */
   readonly trustedKeys?: readonly string[];
   readonly fetch?: typeof fetch;
+  /** What a job could not do. Left out in tests that run none. */
+  readonly log?: Log;
 };
+const silent: Log = { info: () => undefined, error: () => undefined };
 
 const auditOf = (
   { db }: Pick<AppParts, 'db'>,
@@ -161,6 +165,16 @@ export function createApp(parts: AppParts): App {
           tenants,
           auditIsca: audit,
           rendererUrl: config.rendererUrl,
+          owner: {
+            messaging: {
+              telegram: config.telegram,
+              whatsapp: config.whatsapp,
+              privateAddresses: config.role === 'local',
+            },
+            signingKey: config.key('alerts'),
+            log: parts.log ?? silent,
+            clock: () => new Date(),
+          },
           version: config.version,
         }),
       ],

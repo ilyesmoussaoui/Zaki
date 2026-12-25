@@ -15,6 +15,7 @@
     "@prisma/client": "7.10.1",
     "@zaki/contracts": "workspace:*",
     "@zaki/fiscal-engine": "workspace:*",
+    "@zaki/i18n": "workspace:*",
     "@zaki/print": "workspace:*",
     "@zaki/sync-protocol": "workspace:*",
     "argon2": "^0.45.3",

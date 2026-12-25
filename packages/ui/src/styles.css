@@ -32,6 +32,8 @@
   --color-carbon: var(--carbon);
   --color-carbon-deep: var(--carbon-deep);
   --color-carbon-wash: var(--carbon-wash);
+  --color-carbon-soft: var(--carbon-soft);
+  --color-carbon-mid: var(--carbon-mid);
   --color-devis: var(--devis);
   --color-bc: var(--bc);
   --color-bl: var(--bl);
@@ -55,6 +57,7 @@
   --text-name: 19px;
   --text-title: 33px;
   --text-net: 41px;
+  --text-hero: 76px;
 
   --radius-*: initial;
   --radius-paper: var(--radius);
@@ -182,5 +185,12 @@
 @utility on-pick {
   & :not(mark) {
     color: inherit;
+  }
+}
+
+/* The bars of a chart grow from their axis when it opens. */
+@keyframes rise {
+  from {
+    transform: scaleY(0);
   }
 }

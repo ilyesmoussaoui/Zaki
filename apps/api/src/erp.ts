@@ -48,6 +48,7 @@ import {
   closingSerializer,
   createTreasury,
   openCashDaysProbe,
+  provisionTreasury,
   transactionSerializer,
   treasuryBalancesOn,
 } from './modules/treasury/index.js';
@@ -64,11 +65,16 @@ import {
   type SalesDeps,
 } from './modules/sales-wholesale/index.js';
 import {
+  createOwnerBoard,
+  createReportsExports,
+  ownerAlertsPreflight,
+  type OwnerDeps,
+} from './modules/reports-exports/index.js';
+import {
   accountingPreflight,
   createScfAccounting,
   periodLockSerializer,
 } from './modules/scf-accounting/index.js';
-import { createReportsExports } from './modules/reports-exports/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Cache } from './platform/cache/index.js';
 import type { Database } from './platform/database/index.js';
@@ -98,12 +104,14 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   commissionsPreflight,
   cashVanPreflight,
   importPreflight,
+  ownerAlertsPreflight,
 ];
 
 /** What a new company starts with. */
 export const provisionCompany: ProvisionCompany = async (tx, company) => {
   await provisionCatalog(tx, company);
   await provisionInventory(tx, company);
+  await provisionTreasury(tx, company);
 };
 
 const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
@@ -131,8 +139,9 @@ export function createErp(parts: {
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
   readonly version: string;
+  readonly owner: Pick<OwnerDeps, 'messaging' | 'signingKey' | 'log' | 'clock'>;
 }): ApiModule[] {
-  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
+  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version, owner } = parts;
   const audit = auditIsca.calls;
   const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
@@ -267,5 +276,6 @@ export function createErp(parts: {
       },
       renderer,
     }),
+    createOwnerBoard({ db, snapshots, partners, ...owner }),
   ];
 }

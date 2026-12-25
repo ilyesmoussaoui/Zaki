@@ -36,9 +36,14 @@ const settings = z.object({
   RENDERER_URL: z.union([z.url(), z.literal('')]).default(''),
   /** On-premise: the server's key and its place in the synchronisation. In no backup. */
   NODE_STATE_PATH: z.string().default('./.data/node'),
+  /** Owner alerts. The addresses change only in tests, or when Meta retires a version. */
+  TELEGRAM_API_URL: z.url().default('https://api.telegram.org'),
+  WHATSAPP_API_URL: z.url().default('https://graph.facebook.com/v25.0'),
+  /** Given by Meta for the number that sends. It is not the phone number. */
+  WHATSAPP_PHONE_NUMBER_ID: z.string().regex(/^\d*$/).default(''),
 });
 
-export type KeyPurpose = 'pin' | 'totp' | 'approval' | 'preview' | 'idempotency';
+export type KeyPurpose = 'pin' | 'totp' | 'approval' | 'preview' | 'idempotency' | 'alerts';
 
 export interface Config {
   readonly env: 'production' | 'development' | 'test';
@@ -55,6 +60,9 @@ export interface Config {
   readonly rendererUrl: string | null;
   readonly nodeStatePath: string;
   readonly redis: { host: string; port: number; password?: string };
+  /** The vendor's own accounts. Null: this installation does not offer that way of sending. */
+  readonly telegram: { token: string; url: string } | null;
+  readonly whatsapp: { token: string; phoneNumberId: string; url: string } | null;
   /** A 32-byte key for one purpose, derived from SESSION_SECRET. */
   key(purpose: KeyPurpose): Buffer;
   /** Signs for the cloud node of every cloud tenant. Null on a local server. */
@@ -113,6 +121,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
+  const telegramToken = secret(env, 'TELEGRAM_BOT_TOKEN');
+  const whatsappToken = secret(env, 'WHATSAPP_TOKEN');
+  if (Boolean(whatsappToken) !== Boolean(s.WHATSAPP_PHONE_NUMBER_ID)) {
+    throw new Error('WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID go together');
+  }
+
   return {
     env: s.NODE_ENV,
     role: s.ZAKI_ROLE,
@@ -137,6 +151,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       port: s.REDIS_PORT,
       ...(redisPassword ? { password: redisPassword } : {}),
     },
+    telegram: telegramToken ? { token: telegramToken, url: s.TELEGRAM_API_URL } : null,
+    whatsapp: whatsappToken
+      ? {
+          token: whatsappToken,
+          phoneNumberId: s.WHATSAPP_PHONE_NUMBER_ID,
+          url: s.WHATSAPP_API_URL,
+        }
+      : null,
     key: (purpose) => Buffer.from(hkdfSync('sha256', master, 'zaki', purpose, 32)),
     cloudNode,
     licenseSigning,

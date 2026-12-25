@@ -251,6 +251,10 @@ const fr = {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
   },
+  'preflight.owner_alerts.channels': {
+    one: '{count} destinataire ne recevra plus les alertes ni le résumé du soir',
+    other: '{count} destinataires ne recevront plus les alertes ni le résumé du soir',
+  },
   'preflight.scf_accounting.open_period': {
     one: '{count} mois comptable n’est pas verrouillé.',
     other: '{count} mois comptables ne sont pas verrouillés.',
@@ -917,6 +921,13 @@ const app: Catalogs<typeof fr> = {
       many: '{count} صكا أو سفتجة لم تُحصّل ولم تُرجع بعد.',
       other: '{count} صك أو سفتجة لم تُحصّل ولم تُرجع بعد.',
     },
+    'preflight.owner_alerts.channels': {
+      one: 'مستقبل واحد لن تصله التنبيهات ولا ملخص المساء',
+      two: 'مستقبلان لن تصلهما التنبيهات ولا ملخص المساء',
+      few: '{count} مستقبلين لن تصلهم التنبيهات ولا ملخص المساء',
+      many: '{count} مستقبلا لن تصلهم التنبيهات ولا ملخص المساء',
+      other: '{count} مستقبل لن تصلهم التنبيهات ولا ملخص المساء',
+    },
     'preflight.scf_accounting.open_period': {
       one: 'شهر محاسبي واحد غير مؤمّن.',
       two: 'شهران محاسبيان غير مؤمّنين.',
@@ -1528,6 +1539,7 @@ export const useT = createUseT(messages);
 export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
+  'preflight.owner_alerts.channels',
   'preflight.scf_accounting.open_period',
   'preflight.sales_commissions.unpaid',
   'preflight.import_d10.open_file',
