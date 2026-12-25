@@ -2,7 +2,9 @@ import {
   commonMessages,
   entitlementMessages,
   surfaceMessages,
+  type Catalog,
   type Catalogs,
+  type CompleteTranslation,
   type Translator,
 } from '@zaki/i18n';
 import { createUseT } from '@zaki/ui';
@@ -244,13 +246,32 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'roles.removed': 'حُذف الدور.',
 };
 
-const source = { ...commonMessages.fr, ...entitlementMessages.fr, ...surfaceMessages.fr, ...fr };
+const shared = {
+  fr: { ...commonMessages.fr, ...entitlementMessages.fr, ...surfaceMessages.fr },
+  ar: { ...commonMessages.ar, ...entitlementMessages.ar, ...surfaceMessages.ar },
+};
+const source = { ...shared.fr, ...fr };
 export const messages: Catalogs<typeof source> = {
   fr: source,
-  ar: { ...commonMessages.ar, ...entitlementMessages.ar, ...surfaceMessages.ar, ...ar },
+  ar: { ...shared.ar, ...ar },
 };
 export type T = Translator<typeof source>;
 export const useT = createUseT(messages);
+
+/**
+ * The words of one area, in its own file so that teams do not meet in this one. The common
+ * words and the names of pages come with them.
+ */
+export function defineAreaMessages<const Own extends Catalog>(
+  own: Own,
+  arabic: CompleteTranslation<Own>,
+) {
+  const catalogs: Catalogs<typeof shared.fr & Own> = {
+    fr: { ...shared.fr, ...own },
+    ar: { ...shared.ar, ...arabic },
+  };
+  return { catalogs, useT: createUseT(catalogs) };
+}
 
 /** For searching: no accents, no case, no Arabic vowel marks, one form of alef. */
 export const fold = (text: string): string =>

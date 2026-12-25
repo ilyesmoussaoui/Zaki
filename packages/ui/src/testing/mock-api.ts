@@ -25,7 +25,7 @@ interface MockRequest<E extends Endpoint> {
   /** Exactly what was sent, before defaults. */
   rawBody: BodyOf<E>;
 }
-interface MockRoute {
+export interface MockRoute {
   endpoint: Endpoint;
   pattern: RegExp;
   handle: (request: MockRequest<Endpoint>) => unknown;
