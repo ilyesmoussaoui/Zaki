@@ -5,12 +5,19 @@ import {
   Highlight,
   Kbd,
   Lookup,
+  problemOf,
   Quantity,
+  useScanner,
+  useShortcuts,
+  useToast,
   type LookupColumn,
 } from '@zaki/ui';
 import { api, type api as Api } from '@zaki/contracts';
-import { useDeferredValue, useState, type Ref } from 'react';
-import { useApi } from '../api.js';
+import { formatQuantity } from '@zaki/i18n';
+import { useQueryClient } from '@tanstack/react-query';
+import { keyOf } from '@zaki/ui/data';
+import { useDeferredValue, useState, type Ref, type RefObject } from 'react';
+import { call, useApi } from '../api.js';
 import { quotient, sum } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import { useT } from './messages.js';
@@ -71,7 +78,7 @@ export function ClientPicker({
     <div className="min-w-0">
       <p className="flex items-center gap-2 text-[13px] text-ink2">
         <Kbd combo="F4" />
-        {t('key.client')}
+        {t('client.key')}
       </p>
       <div className="mt-0.5 border-b-2 border-carbon">
         <Lookup
@@ -88,6 +95,79 @@ export function ClientPicker({
           {...(onLeave ? { onLeave } : {})}
           {...(onCreate ? { onNothing: onCreate } : {})}
           empty={t(onCreate ? 'client.noneCreate' : 'client.none')}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A supplier, found the way a client is: a few letters and Enter. */
+export function SupplierPicker({
+  onChoose,
+  onLeave,
+  onCreate,
+}: {
+  onChoose: (supplier: Api.Supplier) => void;
+  onLeave?: () => void;
+  onCreate?: (name: string) => void;
+}) {
+  const t = useT();
+  const name = useNames();
+  const [typed, setTyped] = useState('');
+  const q = useDeferredValue(typed.trim());
+  const found = useApi(
+    api.suppliers.list,
+    { query: { q, limit: 12 } },
+    { enabled: q !== '', keepPrevious: true },
+  );
+  return (
+    <div className="min-w-0">
+      <p className="flex items-center gap-2 text-[13px] text-ink2">
+        <Kbd combo="F4" />
+        {t('supplier.key')}
+      </p>
+      <div className="mt-0.5 border-b-2 border-carbon">
+        <Lookup
+          autoFocus
+          label={t('supplier.search')}
+          placeholder={t('supplier.search')}
+          typed={typed}
+          onType={setTyped}
+          items={q === '' ? undefined : found.data?.items}
+          loading={found.isFetching || q !== typed.trim()}
+          itemKey={(row) => row.id}
+          columns={[
+            {
+              key: 'name',
+              header: t('supplier.name'),
+              width: 'minmax(0,1fr)',
+              cell: (row, query) => (
+                <Highlight text={name(row.legalName, row.legalNameAr)} query={query} />
+              ),
+            },
+            {
+              key: 'code',
+              header: t('client.code'),
+              width: '90px',
+              cell: (row) => <Figure>{row.code}</Figure>,
+            },
+            {
+              key: 'balance',
+              header: t('supplier.balance'),
+              width: '130px',
+              figure: true,
+              cell: (row) =>
+                row.isBlocked ? (
+                  <Chip tone="bad">{t('client.blocked')}</Chip>
+                ) : (
+                  <Amount value={row.balance} />
+                ),
+            },
+          ]}
+          onChoose={onChoose}
+          {...(onLeave ? { onLeave } : {})}
+          {...(onCreate ? { onNothing: onCreate } : {})}
+          empty={t(onCreate ? 'supplier.noneCreate' : 'supplier.none')}
         />
       </div>
     </div>
@@ -205,4 +285,74 @@ export function ProductPicker({
       empty={t(onFreeText ? 'product.noneFree' : 'product.none')}
     />
   );
+}
+
+/** The line under the others: F2, a few letters, Enter. Up goes back to the last line. */
+export function GoodsEntry({
+  count,
+  onUp,
+  ...picker
+}: Omit<Parameters<typeof ProductPicker>[0], 'inputRef'> & {
+  count: number;
+  inputRef: RefObject<HTMLInputElement | null>;
+  onUp?: () => void;
+}) {
+  const t = useT();
+  useShortcuts([
+    { combo: 'F2', label: t('key.product'), run: () => picker.inputRef.current?.focus() },
+  ]);
+  return (
+    <div
+      className="flex h-10 items-center gap-3 ps-5 pe-3"
+      onKeyDown={(event) => {
+        const empty = event.target instanceof HTMLInputElement && event.target.value === '';
+        if (event.key !== 'ArrowUp' || !empty || count === 0 || !onUp) return;
+        event.preventDefault();
+        onUp();
+      }}
+    >
+      <Figure className="w-6 text-ink3">{count + 1}</Figure>
+      <Kbd combo="F2" />
+      <ProductPicker {...picker} />
+    </div>
+  );
+}
+
+/**
+ * A scan anywhere on the page. `onFound` returns the new quantity when it added to a line that
+ * was already there, so the person hears about it without looking for the line.
+ */
+export function useGoodsScan(
+  onFound: (product: Api.ProductHit, packagingId: string) => string | undefined,
+  { clientId, enabled = true }: { clientId?: string | undefined; enabled?: boolean } = {},
+) {
+  const t = useT();
+  const name = useNames();
+  const toast = useToast();
+  const cache = useQueryClient();
+  useScanner((code) => {
+    if (!enabled) return;
+    const input = { params: { code }, query: clientId ? { clientId } : {} };
+    cache
+      .fetchQuery({
+        queryKey: keyOf(api.barcodes.lookup, input),
+        queryFn: () => call(api.barcodes.lookup, input),
+      })
+      .then(
+        ({ product, packagingId }) => {
+          const quantity = onFound(product, packagingId);
+          if (quantity === undefined) return;
+          toast(
+            t('scan.again', {
+              product: name(product.nameFr, product.nameAr),
+              quantity: formatQuantity(quantity),
+            }),
+          );
+        },
+        (error: unknown) => {
+          const unknown = problemOf(error).code === 'resource.not_found';
+          toast(unknown ? t('scan.unknown', { code }) : t('scan.failed'), 'bad');
+        },
+      );
+  });
 }

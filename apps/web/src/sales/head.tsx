@@ -1,72 +1,10 @@
-import {
-  Chip,
-  cx,
-  DateText,
-  Figure,
-  Kbd,
-  Link,
-  PAPER_CLASS,
-  useCommonT,
-  type Tone,
-} from '@zaki/ui';
-import { algiersDate, formatDate, parseDateInput } from '@zaki/i18n';
+import { Chip, cx, DateText, Figure, Kbd, Link, PAPER_CLASS, type Tone } from '@zaki/ui';
 import type { api } from '@zaki/contracts';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useNames } from '../shared/names.js';
+import { DateFact, Fact } from '../shared/sheet.js';
 import { hrefOf, KINDS, type DocumentType, type SalesDocument } from './documents.js';
 import { useT } from './messages.js';
-
-/** Label and value on one ruled line, as on the printed form. */
-function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[84px_1fr] items-baseline gap-2">
-      <span className="text-[13px] text-ink2">{label}</span>
-      <span className="min-w-0 truncate border-b border-rule py-[3px] font-medium">{children}</span>
-    </div>
-  );
-}
-
-/** A date typed day first, on the ruled line. */
-function DateFact({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string | null;
-  onChange: (value: string) => void;
-}) {
-  const t = useCommonT();
-  const [typed, setTyped] = useState<string | null>(null);
-  const parsed = typed === null ? null : parseDateInput(typed, algiersDate(new Date()));
-  const wrong = typed !== null && typed !== '' && parsed === null;
-  return (
-    <label className="grid grid-cols-[84px_1fr] items-baseline gap-2">
-      <span className="text-[13px] text-ink2">{label}</span>
-      <input
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder={t('field.datePlaceholder')}
-        aria-invalid={wrong || undefined}
-        value={typed ?? (value ? formatDate(value) : '')}
-        className={cx(
-          'figure w-full min-w-0 border-b bg-transparent py-[3px] font-medium rtl:text-right',
-          wrong ? 'border-stamp text-stamp' : 'border-rule',
-        )}
-        onFocus={(event) => {
-          event.target.select();
-        }}
-        onChange={(event) => {
-          setTyped(event.target.value);
-        }}
-        onBlur={() => {
-          if (parsed && parsed !== value) onChange(parsed);
-          setTyped(null);
-        }}
-      />
-    </label>
-  );
-}
 
 export interface HeadValues {
   issueDate: string | null;
@@ -194,33 +132,5 @@ export function ChainStrip({ chain }: { chain: SalesDocument['chain'] }) {
         );
       })}
     </nav>
-  );
-}
-
-export function SheetHead({
-  title,
-  state,
-  client,
-  facts,
-  chain,
-}: {
-  title: ReactNode;
-  state: ReactNode;
-  client: ReactNode;
-  facts: ReactNode;
-  chain?: ReactNode;
-}) {
-  return (
-    <div className="px-5 pt-4 pb-3">
-      <div className="grid gap-x-8 gap-y-3 md:grid-cols-[minmax(170px,230px)_minmax(0,1fr)_minmax(0,330px)]">
-        <div className="min-w-0">
-          <h1 className="text-title">{title}</h1>
-          <div className="mt-1 text-[13px] text-ink2">{state}</div>
-        </div>
-        {client}
-        {facts}
-      </div>
-      {chain && <div className="mt-2">{chain}</div>}
-    </div>
   );
 }
