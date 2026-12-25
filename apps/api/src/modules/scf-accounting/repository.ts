@@ -1,10 +1,10 @@
-import type { PostingSource } from '@zaki/contracts';
 import { Prisma, type TenantTx } from '../../platform/database/index.js';
 import { AppError, type DossierContext } from '../../platform/kernel/index.js';
 import { toDate, toText, yearLabel, yearPeriods, nextYearStart } from './domain/calendar.js';
 import { isMatched, isHeading, parentCode, SCF_CHART, accountType } from './domain/chart.js';
+import { group } from './domain/trial-balance.js';
 import type { ActiveRule, LedgerAccount } from './domain/posting.js';
-import { DEFAULT_RULES, JOURNALS, ruleId } from './domain/rules.js';
+import { DEFAULT_RULES, JOURNALS, ruleId, type PostingSource } from './domain/rules.js';
 
 /** What every query needs. Row-level security covers the tenant, never the company. */
 export type Company = Pick<DossierContext, 'tenantId' | 'dossierId'>;
@@ -33,21 +33,27 @@ const accountFields = {
 export const isReady = async (tx: TenantTx, c: Company): Promise<boolean> =>
   (await tx.fiscalYear.findFirst({ where: key(c), select: { id: true } })) !== null;
 
-/** Copies the standard chart, journals and rules. Safe to run again: it only adds. */
+/** Copies the standard chart, journals and rules into a company that has none. */
 export async function seed(tx: TenantTx, c: Company): Promise<number> {
-  await tx.glAccount.createMany({
-    data: SCF_CHART.map(({ code, fr, ar }) => ({
-      ...key(c),
-      code,
-      nameFr: fr,
-      nameAr: ar,
-      type: accountType(code),
-      isPostable: !isHeading(code),
-      isReconcilable: isMatched(code) && !isHeading(code),
-    })),
-    skipDuplicates: true,
-  });
-  await linkParents(tx, c);
+  const ids = new Map<string, string>();
+  const codes = new Set(SCF_CHART.map((a) => a.code));
+  // Shortest codes first, so the account above always has its id.
+  for (const [, level] of group(SCF_CHART, (a) => String(a.code.length)).sort()) {
+    const created = await tx.glAccount.createManyAndReturn({
+      data: level.map(({ code, fr, ar }) => ({
+        ...key(c),
+        code,
+        nameFr: fr,
+        nameAr: ar,
+        type: accountType(code),
+        parentId: ids.get(parentCode(code, codes) ?? '') ?? null,
+        isPostable: !isHeading(code),
+        isReconcilable: isMatched(code) && !isHeading(code),
+      })),
+      select: { id: true, code: true },
+    });
+    for (const { id, code } of created) ids.set(code, id);
+  }
   await tx.journal.createMany({
     data: JOURNALS.map(({ code, kind, fr, ar }) => ({
       ...key(c),
@@ -72,20 +78,6 @@ export async function seed(tx: TenantTx, c: Company): Promise<number> {
     skipDuplicates: true,
   });
   return accounts.size;
-}
-
-/** Points each account at the closest one above it. */
-async function linkParents(tx: TenantTx, c: Company): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE gl_accounts child SET parent_id = above.id
-      FROM (SELECT DISTINCT ON (a.id) a.id AS child_id, p.id
-              FROM gl_accounts a
-              JOIN gl_accounts p ON p.tenant_id = a.tenant_id AND p.dossier_id = a.dossier_id
-               AND length(p.code) < length(a.code) AND starts_with(a.code, p.code)
-             WHERE a.tenant_id = ${c.tenantId}::uuid AND a.dossier_id = ${c.dossierId}::uuid
-               AND a.parent_id IS NULL
-             ORDER BY a.id, length(p.code) DESC) above
-     WHERE child.tenant_id = ${c.tenantId}::uuid AND child.id = above.child_id`;
 }
 
 export const findAccounts = (tx: TenantTx, c: Company) =>
@@ -387,7 +379,6 @@ export async function postEntry(
   );
 }
 
-const partnerFields = { select: { id: true, code: true, legalName: true } } as const;
 const entryParts = {
   journal: { select: { code: true } },
   period: { select: { startsOn: true, status: true } },
@@ -413,7 +404,6 @@ const entryParts = {
     orderBy: { lineNo: 'asc' },
     include: {
       account: { select: accountFields },
-      partner: partnerFields,
       lettrageLine: { select: { group: { select: { code: true } } } },
     },
   },
@@ -474,26 +464,6 @@ export const listEntries = (
    ORDER BY e.entry_date DESC, e.id DESC
    LIMIT ${f.limit}`;
 
-export async function searchPartners(tx: TenantTx, q: string) {
-  const rows = await tx.partner.findMany({
-    where: {
-      archivedAt: null,
-      ...(q
-        ? {
-            OR: [
-              { legalName: { contains: q, mode: 'insensitive' } },
-              { code: { startsWith: q, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    },
-    ...partnerFields,
-    orderBy: { legalName: 'asc' },
-    take: 20,
-  });
-  return rows.map((p) => ({ id: p.id, code: p.code, name: p.legalName }));
-}
-
 // What the automatic posting needs, read once for a batch -------------------------------
 
 export interface Book {
@@ -522,4 +492,16 @@ export async function loadBook(tx: TenantTx, c: Company): Promise<Book> {
       accounts.flatMap((a) => (a.treasuryAccountId ? [[a.treasuryAccountId, a]] : [])),
     ),
   };
+}
+
+/** A cashbox or an active rule still sends entries here, or its balance is not zero. */
+export async function accountIsNeeded(tx: TenantTx, c: Company, id: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<{ needed: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM gl_accounts a WHERE a.tenant_id = ${c.tenantId}::uuid AND a.id = ${id}::uuid
+                    AND a.treasury_account_id IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM posting_rules r WHERE r.tenant_id = ${c.tenantId}::uuid AND r.is_active
+                    AND ${id}::uuid IN (r.debit_account_id, r.credit_account_id))
+        OR (SELECT coalesce(sum(l.debit - l.credit), 0) <> 0 FROM journal_entry_lines l
+             WHERE l.tenant_id = ${c.tenantId}::uuid AND l.account_id = ${id}::uuid) AS needed`;
+  return row?.needed ?? false;
 }

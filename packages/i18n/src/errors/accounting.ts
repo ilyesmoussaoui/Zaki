@@ -9,7 +9,8 @@ const fr = {
   'errors.accounting.not_reversible':
     'Seule une écriture validée peut être contrepassée, et une seule fois.',
   'errors.accounting.account_not_usable': 'Ce compte n’accepte pas d’écriture.',
-  'errors.accounting.partner_required': 'Indiquez le tiers sur les comptes clients et fournisseurs.',
+  'errors.accounting.partner_required':
+    'Indiquez le tiers sur les comptes clients et fournisseurs.',
   'errors.accounting.account_in_use':
     'Ce compte est utilisé par des écritures, une règle ou une caisse.',
   'errors.accounting.rule_missing': 'Aucune règle de comptabilisation ne couvre cette opération.',

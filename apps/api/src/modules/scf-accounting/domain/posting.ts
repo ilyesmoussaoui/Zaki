@@ -48,7 +48,10 @@ export function buildLines(
     readonly treasury: (ref: TreasuryAccountRef) => LedgerAccount;
   },
 ): NewLine[] {
-  const totals = new Map<string, { account: LedgerAccount; partnerId: string | null; net: Decimal }>();
+  const totals = new Map<
+    string,
+    { account: LedgerAccount; partnerId: string | null; net: Decimal }
+  >();
   const add = (account: LedgerAccount, amount: Decimal) => {
     const partnerId = needsPartner(account.code) ? (plan.partner?.id ?? null) : null;
     assertUsable(account, partnerId);

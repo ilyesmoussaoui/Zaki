@@ -1,4 +1,6 @@
-import type { PostingSource } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
+
+export type PostingSource = api.PostingSource;
 
 export const JOURNALS = [
   { code: 'VTE', kind: 'SALES', fr: 'Ventes', ar: 'المبيعات' },

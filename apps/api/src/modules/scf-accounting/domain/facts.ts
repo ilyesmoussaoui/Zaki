@@ -1,7 +1,7 @@
-import type { EventPayload, EventType, PostingSource } from '@zaki/contracts';
+import type { EventPayload, EventType } from '@zaki/contracts';
 import { AppError } from '../../../platform/kernel/index.js';
 import { D, sum, toAmount, type Decimal } from './amounts.js';
-import type { JournalCode } from './rules.js';
+import type { JournalCode, PostingSource } from './rules.js';
 
 /** One balanced pair. A negative amount swaps debit and credit. */
 export interface Component {
@@ -19,8 +19,7 @@ export interface TreasuryAccountRef {
   readonly name: string;
 }
 export interface PostingPlan {
-  /** Null: the journal of the rules. */
-  readonly journal: JournalCode | null;
+  readonly journal: JournalCode;
   readonly partner: { readonly id: string; readonly name: string } | null;
   readonly dueDate: string | null;
   readonly components: readonly Component[];
@@ -223,7 +222,9 @@ function payroll(e: EventPayload<'payroll.run.validated.v1'>): PostingPlan {
     partner: null,
     dueDate: null,
     components: [
-      ...e.earningsByAccount.map((line) => part('GROSS', line.amount, { accountCode: line.accountCode })),
+      ...e.earningsByAccount.map((line) =>
+        part('GROSS', line.amount, { accountCode: line.accountCode }),
+      ),
       ...e.contributions.map((c) => part(`EMPLOYEE_${c.fund}`, c.employee)),
       part('IRG', e.irg),
       part('OTHER_DEDUCTIONS', e.otherDeductions),
