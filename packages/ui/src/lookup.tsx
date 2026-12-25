@@ -63,6 +63,7 @@ export function Lookup<Item>({
   columns,
   onChoose,
   onLeave,
+  onNothing,
   loading = false,
   empty,
   placeholder,
@@ -80,6 +81,8 @@ export function Lookup<Item>({
   columns: readonly LookupColumn<Item>[];
   onChoose: (item: Item) => void;
   onLeave?: () => void;
+  /** Enter when nothing matches: the text itself becomes the start of something new. */
+  onNothing?: (typed: string) => void;
   loading?: boolean;
   empty: ReactNode;
   placeholder?: string;
@@ -152,7 +155,7 @@ export function Lookup<Item>({
             if (chosen !== undefined) {
               event.stopPropagation();
               onChoose(chosen);
-            }
+            } else if (open && !loading && items?.length === 0) onNothing?.(typed.trim());
           } else if (event.key === 'Escape' && (typed !== '' || onLeave)) {
             event.preventDefault();
             event.stopPropagation();
