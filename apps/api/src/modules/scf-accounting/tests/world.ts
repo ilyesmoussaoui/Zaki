@@ -22,9 +22,9 @@ import {
   createTestDatabase,
   giveHomeNode,
   newId,
+  testAuditIsca,
   type TestTenant,
 } from '../../../testing/index.js';
-import { createAuditIsca } from '../../audit-isca/index.js';
 import { createScfAccounting, type SubLedgers } from '../index.js';
 
 export type World = Awaited<ReturnType<typeof createWorld>>;
@@ -62,7 +62,7 @@ export async function createWorld() {
   const scf = createScfAccounting({
     db,
     snapshots,
-    auditIsca: createAuditIsca({ db, own: { kind: 'CLOUD' } }).calls,
+    auditIsca: testAuditIsca(db).calls,
     partners: {
       async summaries(tx, ids) {
         const rows = await tx.partner.findMany({ where: { id: { in: [...ids] } } });

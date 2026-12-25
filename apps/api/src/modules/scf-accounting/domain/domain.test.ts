@@ -285,6 +285,7 @@ describe('posting', () => {
         { accountCode: null, amount: '90000' },
         { accountCode: '638', amount: '10000' },
       ],
+      otherChargesByAccount: [],
     });
     expect(posted('PAYROLL_RUN', plan)).toEqual({
       '631': '90000',
