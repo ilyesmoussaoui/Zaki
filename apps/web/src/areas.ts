@@ -6,6 +6,7 @@ import { purchases } from './purchases/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
+import { treasury } from './treasury/index.js';
 
 const settings: AreaScreens = {
   '/settings/account': lazy(async () => ({
@@ -28,6 +29,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...sales,
   ...purchases,
   ...stock,
+  ...treasury,
   ...clients,
   ...company,
   ...salesReps,

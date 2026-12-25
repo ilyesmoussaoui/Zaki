@@ -88,7 +88,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'statements' },
     { key: 'verifications' },
   ]),
-  section('treasury', { module: 'wholesale_core' }, 3, [
+  section('treasury', { module: 'wholesale_core' }, null, [
     { key: 'cashboxes' },
     { key: 'payments' },
     { key: 'checks', flag: 'enable_check_portfolio' },
