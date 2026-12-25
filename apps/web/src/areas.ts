@@ -3,6 +3,7 @@ import { accounting } from './accounting/index.js';
 import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
 import { payroll } from './payroll/index.js';
+import { fiscal } from './fiscal/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
 import { commissions } from './commissions/index.js';
@@ -39,6 +40,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...treasury,
   ...clients,
   ...accounting,
+  ...fiscal,
   ...customFields,
   ...printTemplates,
   ...company,
