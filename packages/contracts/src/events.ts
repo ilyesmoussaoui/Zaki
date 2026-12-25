@@ -32,6 +32,10 @@ export const EVENTS = {
     packagingDeposit: decimalString,
     ttc: decimalString,
   }),
+  /**
+   * goodsHt + charges + tvaDeductible + tvaCapitalGoods + tvaNonDeductible + stampDuty +
+   * packagingDeposit = ttc. No amount is repeated: TVA on equipment is not in tvaDeductible.
+   */
   'purchasing.document.validated.v1': z.object({
     ...header,
     ...partner,
@@ -53,6 +57,8 @@ export const EVENTS = {
     operationType: z.string(),
     /** For `REVERSAL`: the type of the operation it undoes. */
     reversedType: z.string().nullable(),
+    /** For `COST_ASSIGNMENT`: the type of the van operation it values, such as `SALE_ISSUE`. */
+    valuedType: z.string().nullable().optional(),
     /** Signed sum of the movement values. For `COST_ASSIGNMENT`, the change it brings. */
     value: decimalString,
     /** `COST_REVALUATION`: the part that belongs to goods already sold. */
@@ -121,13 +127,19 @@ export const EVENTS = {
     /** Employer charges the company sets itself, on top of `contributions`. */
     otherChargesByAccount: z.array(z.object({ accountCode, amount: decimalString })),
   }),
+  /**
+   * tvaCollected + tvaRegularisation - tvaDeductible - creditBroughtForward +
+   * creditCarriedForward + stampDuty + irgSalaries + otherPayable = totalPayable.
+   */
   'fiscal.g50.filed.v1': z.object({
     ...header,
     /** `YYYY-MM` */
     period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     tvaCollected: decimalString,
-    /** Late entries included. */
+    /** Late entries and equipment included. */
     tvaDeductible: decimalString,
+    /** The part of tvaDeductible that comes from equipment. */
+    tvaDeductibleCapitalGoods: decimalString,
     tvaRegularisation: decimalString,
     creditBroughtForward: decimalString,
     creditCarriedForward: decimalString,

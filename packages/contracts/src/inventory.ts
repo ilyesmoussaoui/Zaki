@@ -134,6 +134,11 @@ export const stockLevel = z.object({
   onHand: decimalString,
   reserved: decimalString,
   available: decimalString,
+  /**
+   * On the road between two warehouses, and in none of the figures above. Zero when one
+   * warehouse is asked for, or when the user is limited to some.
+   */
+  inTransit: decimalString,
   /** Company-wide minimum of the product, or that of the warehouse asked for. */
   minQuantity: z.string(),
   isLow: z.boolean(),
@@ -146,7 +151,7 @@ export const stockLevel = z.object({
     }),
   ),
   pmp: z.string().nullable(),
-  /** Company-wide. */
+  /** Company-wide, goods in transit included. */
   stockValue: z.string().nullable(),
 });
 export type StockLevel = z.infer<typeof stockLevel>;
@@ -355,7 +360,7 @@ export const inventoryCountSummary = z.object({
 export const inventoryCountLine = z.object({
   id: uuid,
   ...productRef,
-  /** What the ledger said when the product was added to the sheet. Null for blind counting. */
+  /** What the ledger said when the line was counted. Null without the right to validate. */
   expectedQuantity: decimalString.nullable(),
   countedQuantity: decimalString.nullable(),
   difference: decimalString.nullable(),
@@ -436,8 +441,8 @@ export const inventoryCounts = {
     response: inventoryCountSummary,
   }),
   /**
-   * Records the difference with the ledger at this moment, so sales made during the count are not
-   * undone. In a full count every line must be counted.
+   * Records the differences found. Each one was measured against the ledger at the moment its line
+   * was counted, so sales made since then are not undone. In a full count every line must be counted.
    */
   validate: endpoint({
     id: 'inventoryCounts.validate',

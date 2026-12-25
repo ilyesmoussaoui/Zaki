@@ -22,9 +22,9 @@ import {
   createTestDatabase,
   giveHomeNode,
   publishLegalRulesets,
+  testAuditIsca,
   type TestTenant,
 } from '../../../testing/index.js';
-import { createAuditIsca } from '../../audit-isca/index.js';
 import { fiscalDz } from '../../fiscal-dz/index.js';
 import { createPayrollHr } from '../index.js';
 
@@ -64,7 +64,7 @@ export async function createWorld(start = '2027-02-01T09:00:00Z') {
     store: diskStore(directory),
     takeSpace: async () => undefined,
   });
-  const audit = createAuditIsca({ db: t.db, own: { kind: 'CLOUD' } });
+  const audit = testAuditIsca(t.db);
   const app = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',

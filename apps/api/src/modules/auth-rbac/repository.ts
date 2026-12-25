@@ -62,6 +62,20 @@ export const listUsers = (
 export const countActiveUsers = (tx: TenantTx | PlatformTx, tenantId: string): Promise<number> =>
   tx.user.count({ where: { tenantId, status: { in: ['ACTIVE', 'INVITED'] } } });
 
+/** For the other modules, to show who did something. Unknown ids are absent. */
+export async function userNames(
+  tx: TenantTx,
+  ids: Iterable<string | null>,
+): Promise<ReadonlyMap<string, string>> {
+  const wanted = [...new Set(ids)].filter((id) => id !== null);
+  if (wanted.length === 0) return new Map();
+  const users = await tx.user.findMany({
+    where: { id: { in: wanted } },
+    select: { id: true, fullName: true },
+  });
+  return new Map(users.map((u) => [u.id, u.fullName]));
+}
+
 /** False when the row changed since the caller read it. */
 export async function updateUser(
   tx: TenantTx,

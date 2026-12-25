@@ -35,7 +35,6 @@ import { CreditMeter } from '../shared/credit-meter.js';
 import { useNames } from '../shared/names.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { DIRECTORY } from './directory.js';
 import {
   bodyOf,
   changesOf,
@@ -43,6 +42,7 @@ import {
   type ClientDraft,
   type ContactDraft,
   type TextKey,
+  DIRECTORY,
 } from './draft.js';
 import { useT } from './messages.js';
 import { ClientChips } from './status.js';

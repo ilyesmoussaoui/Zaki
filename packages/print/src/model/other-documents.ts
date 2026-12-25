@@ -18,14 +18,18 @@ import {
   text,
 } from './common.js';
 
-/** Money received from, or given back to, a partner. This is what bears the stamp duty. */
+/** Money received or paid out. A receipt in cash is what bears the stamp duty. */
 export const paymentReceiptPrint = z.object({
   type: z.literal('PAYMENT_RECEIPT'),
-  direction: z.enum(['RECEIVED', 'REFUNDED']).default('RECEIVED'),
+  /** `PAID`: the voucher of a supplier payment or an expense. */
+  direction: z.enum(['RECEIVED', 'REFUNDED', 'PAID']).default('RECEIVED'),
   number: z.string().min(1),
   issueDate: fiscalDate,
   company: printParty,
-  partner: printParty,
+  /** `null` for an expense without a known beneficiary, which then needs a `label`. */
+  partner: printParty.nullable(),
+  /** What it was for. */
+  label: text,
   mode: paymentMode,
   reference: text,
   bank: text,
@@ -33,10 +37,12 @@ export const paymentReceiptPrint = z.object({
   /** Applied to the debt, without stamp duty. */
   amount: positiveDecimalString,
   stampDuty: positiveDecimalString.default('0'),
-  /** `amount` + `stampDuty`: what changed hands. */
+  /** Stamp duty given back to the client with a cash refund. */
+  stampCredit: positiveDecimalString.default('0'),
+  /** `amount` + `stampDuty` + `stampCredit`: what changed hands. */
   total: positiveDecimalString,
   allocations: z.array(documentRef.extend({ amount: positiveDecimalString })).default([]),
-  /** Part of `amount` not allocated to a document. */
+  /** Part of `amount` not allocated to a document. Not compared when there is no partner. */
   unallocated: positiveDecimalString.default('0'),
   balanceAfter: optionalAmount,
   cashier: text,
@@ -67,6 +73,7 @@ export const purchaseDocumentPrint = z.object({
         description: z.string().min(1),
         descriptionAr: text,
         packagingLabel: text,
+        packagingLabelAr: text,
         quantity: positiveDecimalString,
         /** `null` on a receipt printed without prices. */
         unitPriceHt: positiveDecimalString.nullable().default(null),
@@ -115,10 +122,12 @@ export const stockSlipPrint = z.object({
         description: z.string().min(1),
         descriptionAr: text,
         packagingLabel: text,
+        packagingLabelAr: text,
         packagingQuantity: positiveDecimalString,
         /** In base units, with their name. */
         baseQuantity: positiveDecimalString,
         baseUnit: z.string(),
+        baseUnitAr: text,
         lots: z.array(printLot).default([]),
       }),
     )
@@ -195,10 +204,15 @@ export const zClosingPrint = z.object({
     opening: decimalString,
     receipts: decimalString,
     stampDuty: decimalString,
+    /** With the stamp duty given back. */
     refunds: decimalString,
     expenses: decimalString,
+    /** Positive, although it leaves the cashbox. */
+    supplierPayments: positiveDecimalString.default('0'),
     /** Signed: positive when cash came in. */
     transfers: decimalString,
+    /** Signed as well: reversals, salaries, taxes, the first balance of a new cashbox. */
+    other: decimalString.default('0'),
     expected: decimalString,
     counted: decimalString,
     difference: decimalString,

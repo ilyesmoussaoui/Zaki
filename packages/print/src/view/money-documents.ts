@@ -9,7 +9,12 @@ import {
 } from '@zaki/i18n';
 import { Decimal } from 'decimal.js';
 import { printMessages } from '../messages.js';
-import type { CustomerStatementPrint, PaymentReceiptPrint, ZClosingPrint } from '../model/index.js';
+import {
+  type CustomerStatementPrint,
+  type PaymentReceiptPrint,
+  printParty,
+  type ZClosingPrint,
+} from '../model/index.js';
 import { PrintDataError } from './errors.js';
 import {
   amountOrNothing,
@@ -31,21 +36,47 @@ const PLAIN = {
   cancelledMark: 'cancelledOther',
 } as const;
 
+const RECEIPT_WORDS = {
+  RECEIVED: {
+    titleKey: 'PAYMENT_RECEIVED',
+    introKey: 'wordsReceipt',
+    totalKey: 'totalReceived',
+    // A client, or a supplier who gives money back.
+    partnerKey: 'payer',
+  },
+  REFUNDED: {
+    titleKey: 'PAYMENT_REFUNDED',
+    introKey: 'wordsRefund',
+    totalKey: 'totalRefunded',
+    partnerKey: 'customer',
+  },
+  PAID: {
+    titleKey: 'PAYMENT_PAID',
+    introKey: 'wordsPaid',
+    totalKey: 'totalPaid',
+    partnerKey: 'beneficiary',
+  },
+} as const;
+/** Every field is empty, so its row disappears. */
+const NOBODY = { ...printParty.parse({ legalName: '-', address: '' }), legalName: '' };
+
 export function paymentReceiptView(
   receipt: PaymentReceiptPrint,
   locale: PrintLocale,
 ): DocumentView {
-  if (!sum([receipt.amount, receipt.stampDuty]).equals(receipt.total)) {
+  const { partner } = receipt;
+  if (!partner && !receipt.label) {
+    throw new PrintDataError(`Receipt ${receipt.number}: neither a partner nor a reason`);
+  }
+  if (!sum([receipt.amount, receipt.stampDuty, receipt.stampCredit]).equals(receipt.total)) {
     throw new PrintDataError(`Receipt ${receipt.number}: amount and stamp duty miss the total`);
   }
   const allocated = sum([...receipt.allocations.map((item) => item.amount), receipt.unallocated]);
-  if (!allocated.equals(receipt.amount)) {
+  if (partner && !allocated.equals(receipt.amount)) {
     throw new PrintDataError(`Receipt ${receipt.number}: allocations miss the amount`);
   }
   const t = translatorFor(locale);
-  const isRefund = receipt.direction === 'REFUNDED';
-  const titleKey = isRefund ? 'PAYMENT_REFUNDED' : 'PAYMENT_RECEIVED';
-  const introKey = isRefund ? 'wordsRefund' : 'wordsReceipt';
+  const { titleKey, introKey, totalKey, partnerKey } = RECEIPT_WORDS[receipt.direction];
   return {
     ...PLAIN,
     title: t(titleKey),
@@ -58,10 +89,11 @@ export function paymentReceiptView(
       totalTtc: receipt.total,
       ...receipt.proof,
     },
-    signatures: ['signatureCashier', 'customer'],
+    signatures: ['signatureCashier', partnerKey],
     legal: [
-      ...['title', 'number', 'issueDate', 'company.name', 'partner.name', 'payment.mode'],
-      ...['payment.reference', 'amount', 'stampDuty', 'total', 'words.fr|words.ar', 'slot.proof'],
+      ...['title', 'number', 'issueDate', 'company.name', 'partner.name', 'label'],
+      ...['payment.mode', 'payment.reference', 'amount', 'stampDuty', 'stampCredit', 'total'],
+      ...['words.fr|words.ar', 'slot.proof'],
     ],
     view: {
       title: t(titleKey),
@@ -69,7 +101,9 @@ export function paymentReceiptView(
       number: receipt.number,
       issueDate: formatDate(receipt.issueDate),
       company: partyView(receipt.company, locale),
-      partner: partyView(receipt.partner, locale),
+      partnerLabel: t(partnerKey),
+      partner: partyView(partner ?? NOBODY, locale),
+      label: receipt.label ?? '',
       payment: {
         mode: t(receipt.mode),
         reference: receipt.reference ?? '',
@@ -78,8 +112,9 @@ export function paymentReceiptView(
       },
       amount: formatAmount(receipt.amount),
       stampDuty: amountOrNothing(receipt.stampDuty),
+      stampCredit: amountOrNothing(receipt.stampCredit),
       total: formatAmount(receipt.total),
-      totalLabel: t(isRefund ? 'totalRefunded' : 'totalReceived'),
+      totalLabel: t(totalKey),
       words: {
         introFr: printMessages.fr[introKey],
         fr: asSentence(amountInWordsFr(receipt.total)),
@@ -90,7 +125,7 @@ export function paymentReceiptView(
         ...refView(item),
         amount: formatAmount(item.amount),
       })),
-      unallocated: amountOrNothing(receipt.unallocated),
+      unallocated: partner ? amountOrNothing(receipt.unallocated) : '',
       balanceAfter: receipt.balanceAfter === null ? '' : formatAmount(receipt.balanceAfter),
       cashier: receipt.cashier ?? '',
       notes: receipt.notes ?? '',
@@ -168,9 +203,10 @@ export function customerStatementView(
 
 export function zClosingView(closing: ZClosingPrint, locale: PrintLocale): DocumentView {
   const { cash, sales } = closing;
-  const expected = sum([cash.opening, cash.receipts, cash.stampDuty, cash.transfers])
+  const expected = sum([cash.opening, cash.receipts, cash.stampDuty, cash.transfers, cash.other])
     .minus(cash.refunds)
-    .minus(cash.expenses);
+    .minus(cash.expenses)
+    .minus(cash.supplierPayments);
   if (!expected.equals(cash.expected) || !expected.plus(cash.difference).equals(cash.counted)) {
     throw new PrintDataError(`Closing ${closing.number}: the cash figures do not add up`);
   }
@@ -191,7 +227,14 @@ export function zClosingView(closing: ZClosingPrint, locale: PrintLocale): Docum
     legal: [
       ...['title', 'number', 'businessDate', 'coversFrom', 'company.name', 'cashbox'],
       ...['cash.opening', 'cash.receipts', 'cash.stampDuty', 'cash.refunds', 'cash.expenses'],
-      ...['cash.transfers', 'cash.expected', 'cash.counted', 'cash.difference'],
+      ...[
+        'cash.supplierPayments',
+        'cash.transfers',
+        'cash.other',
+        'cash.expected',
+        'cash.counted',
+        'cash.difference',
+      ],
       ...['otherModes.total', 'rates.base', 'rates.tva', 'totalTtc', 'avoirsTtc'],
       ...['series.first', 'series.last', 'runningTotal', 'slot.proof'],
     ],
@@ -211,7 +254,9 @@ export function zClosingView(closing: ZClosingPrint, locale: PrintLocale): Docum
         stampDuty: formatAmount(cash.stampDuty),
         refunds: formatAmount(cash.refunds),
         expenses: formatAmount(cash.expenses),
+        supplierPayments: amountOrNothing(cash.supplierPayments),
         transfers: formatAmount(cash.transfers),
+        other: amountOrNothing(cash.other),
         expected: formatAmount(cash.expected),
         counted: formatAmount(cash.counted),
         difference: formatAmount(cash.difference),

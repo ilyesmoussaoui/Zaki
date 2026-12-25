@@ -1,4 +1,5 @@
 {
   "extends": "@zaki/tsconfig/web.json",
-  "include": ["src"]
+  "compilerOptions": { "types": ["vite/client"] },
+  "include": ["src", "mock", "test", "vite.config.ts"]
 }
