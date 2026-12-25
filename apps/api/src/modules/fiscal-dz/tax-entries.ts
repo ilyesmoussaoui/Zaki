@@ -1,27 +1,39 @@
 import { countedAmount, sum, toAmount, type LegalRuleset } from '@zaki/fiscal-engine';
 import type { Prisma, TenantTx } from '../../platform/database/index.js';
-import type { ValidationScope } from '../../platform/kernel/index.js';
+import { fiscalDateOf, type ValidationScope } from '../../platform/kernel/index.js';
 import type { FiscalDz, NewTaxEntry } from './contract.js';
 import { fromDbDate, monthOf, toDbDate, yearOf, type MonthStart } from './domain/dates.js';
 import { declaredPeriod, deductionRefusal, type NonDeductibleReason } from './domain/tax-point.js';
 import { rulesetById, rulesetOn } from './rulesets.js';
 
+interface Months {
+  isFiled(month: MonthStart): boolean;
+  /**
+   * For a purchase. The months before the company came to Zaki were declared elsewhere, so an
+   * old invoice found today is a catch-up, unless somebody prepares that return here.
+   */
+  isClosedToPurchases(month: MonthStart): boolean;
+}
+
 /** A corrective return in preparation opens its month again. */
-async function filedMonths(
-  tx: TenantTx,
-  dossierId: string,
-  from: MonthStart,
-): Promise<(month: MonthStart) => boolean> {
+async function returnsFrom(tx: TenantTx, dossierId: string, from: MonthStart): Promise<Months> {
   const latest = await tx.g50Filing.findMany({
     where: { dossierId, period: { gte: toDbDate(from) } },
     orderBy: [{ period: 'asc' }, { revision: 'desc' }],
     distinct: ['period'],
     select: { period: true, status: true },
   });
-  const filed = new Set(
-    latest.filter((f) => f.status === 'FILED').map((f) => fromDbDate(f.period)),
-  );
-  return (month) => filed.has(month);
+  const { createdAt } = await tx.dossier.findFirstOrThrow({
+    where: { id: dossierId },
+    select: { createdAt: true },
+  });
+  const arrival = monthOf(fiscalDateOf(createdAt));
+  const status = new Map(latest.map((f) => [fromDbDate(f.period), f.status]));
+  const isFiled = (month: MonthStart) => status.get(month) === 'FILED';
+  return {
+    isFiled,
+    isClosedToPurchases: (month) => isFiled(month) || (month < arrival && !status.has(month)),
+  };
 }
 
 const earliest = (dates: readonly string[]) => monthOf(dates.reduce((a, b) => (a < b ? a : b)));
@@ -41,7 +53,7 @@ async function recordTax(
   entries: readonly NewTaxEntry[],
 ): Promise<void> {
   if (entries.length === 0) return;
-  const isFiled = await filedMonths(tx, v.dossierId, earliest(entries.map((e) => e.taxPointDate)));
+  const months = await returnsFrom(tx, v.dossierId, earliest(entries.map((e) => e.taxPointDate)));
   const purchases = entries.filter((e) => e.kind === 'TVA_DEDUCTIBLE');
   const proratas = await yearlyProrata(
     tx,
@@ -54,7 +66,10 @@ async function recordTax(
   }
 
   const rows = entries.map((e): Prisma.TaxEntryCreateManyInput => {
-    const { original, declared, isLate } = declaredPeriod(e.taxPointDate, isFiled);
+    const { original, declared, isLate } = declaredPeriod(
+      e.taxPointDate,
+      e.kind === 'TVA_DEDUCTIBLE' ? months.isClosedToPurchases : months.isFiled,
+    );
     const { partner, document, deductible } = e;
     let refusal: NonDeductibleReason | null = null;
     let prorata: string | null = null;
@@ -138,7 +153,7 @@ const about = (e: Stored) => ({
 async function periodOf(tx: TenantTx, dossierId: string, date: string) {
   const { original, declared, isLate } = declaredPeriod(
     date,
-    await filedMonths(tx, dossierId, monthOf(date)),
+    (await returnsFrom(tx, dossierId, monthOf(date))).isFiled,
   );
   return {
     taxPointDate: toDbDate(date),

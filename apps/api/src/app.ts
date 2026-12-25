@@ -9,13 +9,19 @@ import { createSuperAdmin, impersonationPort } from './modules/super-admin/index
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { createInventory, provisionInventory } from './modules/inventory/index.js';
 import { createPartners } from './modules/partners/index.js';
-import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
+import { clientDirectory, clientTerms, createSales } from './modules/sales-wholesale/index.js';
 import {
   createAuditIsca,
   type AuditIsca,
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
-import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
+import {
+  createFiscalDz,
+  fiscalDz,
+  g50Serializer,
+  rulesetDefects,
+  type DeclarationProbe,
+} from './modules/fiscal-dz/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -121,7 +127,10 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     tva: tvaRatesFrom(fiscalDz),
   });
   const sales = createSales({ db, audit, partners: createPartners({}) });
-  serializers.push(...stock.serializers, payrollRunSerializer);
+  serializers.push(...stock.serializers, g50Serializer, payrollRunSerializer);
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [auditIsca.declarationCheck];
+  const returns = createFiscalDz({ db, chain: audit, probes, clients: clientDirectory });
   return {
     modules: [
       entitlements.module,
@@ -130,6 +139,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       storage.module,
       createCompany({ db, files }),
       auditIsca.module,
+      returns,
       products.module,
       stock.module,
       sales.module,
