@@ -1,4 +1,4 @@
-import { createPdfRenderer } from '@zaki/print/node';
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
@@ -55,6 +55,7 @@ import {
   salesPrintSources,
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
+import { createReportsExports } from './modules/reports-exports/index.js';
 import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
@@ -108,9 +109,12 @@ export function createErp(parts: {
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
+  /** Of the running software, printed in the export pack. */
+  readonly version: string;
 }): ApiModule[] {
-  const { db, files, snapshots, auditIsca, rendererUrl } = parts;
+  const { db, files, snapshots, auditIsca, rendererUrl, version } = parts;
   const audit = auditIsca.calls;
+  const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
@@ -154,6 +158,17 @@ export function createErp(parts: {
     createCompany({ db, files }),
     auditIsca.module,
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
     catalog.module,
     stock.module,
     purchasing.module,
@@ -189,7 +204,7 @@ export function createErp(parts: {
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
-      renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
+      renderer,
     }),
   ];
 }
