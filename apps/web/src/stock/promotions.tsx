@@ -27,7 +27,7 @@ import { useSession } from '../session.js';
 import { PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
 import { useT } from './messages.js';
-import { InForce } from './prices.js';
+import { InForce } from './status.js';
 
 type Rule = Api.Promotion['rules'][number];
 

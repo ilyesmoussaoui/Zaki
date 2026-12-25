@@ -1,13 +1,4 @@
-import {
-  Chip,
-  EmptyState,
-  Figure,
-  Rate,
-  SearchField,
-  Segmented,
-  type Column,
-  type Tone,
-} from '@zaki/ui';
+import { EmptyState, Figure, Rate, SearchField, Segmented, type Column } from '@zaki/ui';
 import { api, type api as Api } from '@zaki/contracts';
 import { useDeferredValue, useState } from 'react';
 import { useLocation, useRoute } from 'wouter';
@@ -18,20 +9,13 @@ import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
 import { PackChain } from './packs.js';
+import { PRODUCTS } from './paths.js';
 import { ProductFile } from './product-file.js';
-
-export const PRODUCTS = '/stock/products';
+import type { Status } from './status.js';
 
 export function Products() {
   const [, params] = useRoute(`${PRODUCTS}/:id`);
   return params ? <ProductFile key={params.id} id={params.id} /> : <ProductList />;
-}
-
-type Status = Api.Product['status'];
-const TONES: Record<Status, Tone> = { ACTIVE: 'ok', BLOCKED: 'bad', ARCHIVED: 'mute' };
-export function ProductStatus({ status }: { status: Status }) {
-  const t = useT();
-  return <Chip tone={TONES[status]}>{t(`product.${status}`)}</Chip>;
 }
 
 function ProductList() {

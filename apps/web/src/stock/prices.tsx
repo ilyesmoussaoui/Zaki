@@ -1,6 +1,5 @@
 import {
   Button,
-  Chip,
   DateField,
   DateText,
   Dialog,
@@ -42,6 +41,7 @@ import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell, lineOf, packFields, useGoodsColumns, type GoodsLine } from './goods.js';
 import { useT } from './messages.js';
 import { codeFrom } from './name-dialog.js';
+import { InForce } from './status.js';
 import { PromotionDialog, PromotionTable } from './promotions.js';
 
 const PRICES = '/stock/price-lists';
@@ -110,23 +110,6 @@ function useTierNames() {
 }
 
 /** A list is in force today, will be, or was. */
-export function InForce({
-  from,
-  to,
-  active,
-}: {
-  from: string;
-  to: string | null;
-  active: boolean;
-}) {
-  const t = useT();
-  const today = algiersDate(new Date());
-  if (!active) return <Chip>{t('inForce.off')}</Chip>;
-  if (from > today) return <Chip tone="sel">{t('inForce.later')}</Chip>;
-  if (to !== null && to < today) return <Chip>{t('inForce.over')}</Chip>;
-  return <Chip tone="ok">{t('inForce.now')}</Chip>;
-}
-
 function PriceLists({ kind }: { kind: 'TIER' | 'CLIENT' }) {
   const t = useT();
   const tierOf = useTierNames();
