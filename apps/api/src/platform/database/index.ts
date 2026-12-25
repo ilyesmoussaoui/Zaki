@@ -26,6 +26,8 @@ export interface Database {
   /** Login: finds a tenant by its slug before any row is visible. */
   resolveTenant(slug: string): Promise<{ tenantId: string; status: string } | null>;
   tenantsWithPendingEvents(limit: number): Promise<string[]>;
+  /** Customers who wait for a DGI export pack. */
+  tenantsWithQueuedPacks(): Promise<string[]>;
   /** Throws when the database does not answer. */
   ping(): Promise<void>;
   close(): Promise<void>;
@@ -84,6 +86,11 @@ export function createDatabase(urls: DatabaseUrls): Database {
     async tenantsWithPendingEvents(limit) {
       const rows = await app.$queryRaw<{ tenant_id: string }[]>`
         SELECT tenant_id FROM zaki_tenants_with_pending_events(${limit}::int)`;
+      return rows.map((r) => r.tenant_id);
+    },
+    async tenantsWithQueuedPacks() {
+      const rows = await app.$queryRaw<{ tenant_id: string }[]>`
+        SELECT tenant_id FROM zaki_tenants_with_queued_packs()`;
       return rows.map((r) => r.tenant_id);
     },
     async ping() {

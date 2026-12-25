@@ -1,4 +1,6 @@
-import type { CanonicalValue } from '@zaki/fiscal-engine';
+import type { api } from '@zaki/contracts';
+import type { CanonicalValue, ChainEntry } from '@zaki/fiscal-engine';
+import type { z } from 'zod';
 import type { $Enums, TenantTx } from '../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
 
@@ -104,3 +106,58 @@ export interface ChainSerializer {
   /** Missing rows are absent from the map. */
   payloads(tx: TenantTx, ids: readonly string[]): Promise<Map<string, ChainRecord['payload']>>;
 }
+
+export interface ChainFacts {
+  readonly id: string;
+  readonly nodeId: string;
+  readonly nodeCode: string;
+  readonly nodeName: string;
+  /** PEM, or the raw 32 bytes in base64url. */
+  readonly publicKey: string;
+  readonly genesis: string;
+  readonly head: bigint;
+}
+export interface Stretch {
+  readonly first: bigint;
+  readonly last: bigint;
+}
+export interface SealFacts {
+  readonly sealNo: string;
+  readonly sealedAt: string;
+  readonly headsText: string;
+  readonly prevHash: string;
+  readonly sealHash: string;
+  readonly signature: string;
+  readonly publicKey: string | null;
+  readonly countersignature: {
+    readonly keyId: string;
+    readonly signature: string;
+    readonly signedAt: string;
+  } | null;
+}
+interface Company {
+  readonly tenantId: string;
+  readonly dossierId: string;
+}
+/** The proof as it leaves the product: chain text, seals and signatures. For the DGI pack. */
+export interface Evidence {
+  chains(tx: TenantTx, dossierId: string): Promise<readonly ChainFacts[]>;
+  /** The first and last record of a chain made in a stretch of time. */
+  recordedBetween(tx: TenantTx, chainId: string, from: Date, before: Date): Promise<Stretch | null>;
+  /** Page by page, each in its own transaction. */
+  entries(
+    company: Company,
+    chainId: string,
+    stretch: Stretch,
+  ): AsyncIterable<readonly (ChainEntry & { readonly documentNumber: string | null })[]>;
+  /** From the last seal before `from` to the latest one. */
+  seals(tx: TenantTx, from: Date): Promise<readonly SealFacts[]>;
+  /** A full check, stored like any other. */
+  verify(
+    company: Company,
+    run: { readonly now: Date; readonly userId: string | null },
+  ): Promise<readonly VerificationReport[]>;
+  /** With the key that signs the seals. */
+  sign(bytes: Uint8Array): { readonly publicKey: string; readonly signature: string };
+}
+type VerificationReport = z.input<typeof api.verificationReport>;

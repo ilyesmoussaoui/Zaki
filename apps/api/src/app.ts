@@ -15,7 +15,13 @@ import {
   type AuditIsca,
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
-import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
+import {
+  createFiscalDz,
+  fiscalDz,
+  g50Serializer,
+  rulesetDefects,
+  type DeclarationProbe,
+} from './modules/fiscal-dz/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -23,7 +29,8 @@ import {
 } from './modules/payroll-hr/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
-import { createPdfRenderer } from '@zaki/print/node';
+import { createReportsExports } from './modules/reports-exports/index.js';
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
   ApiModule,
@@ -97,7 +104,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
   const { files } = storage;
   if (!config.cloudNode) throw new Error('The cloud needs its node key');
   /** Each module that validates records adds the function that rebuilds them from its rows. */
-  const serializers: ChainSerializer[] = [];
+  const serializers: ChainSerializer[] = [g50Serializer];
   const auditIsca = createAuditIsca({
     db,
     own: { kind: 'CLOUD' },
@@ -112,7 +119,18 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       ),
     clock: () => new Date(),
   });
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [auditIsca.declarationCheck];
+  const returns = createFiscalDz({
+    db,
+    chain: auditIsca.calls,
+    probes,
+    // Without the client directory a statement uses the identity printed on the last invoice,
+    // and says that it was never verified.
+    clients: () => Promise.resolve(new Map()),
+  });
   const audit = auditIsca.calls;
+  const renderer = config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null;
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
   const products = createCatalog({
     db,
@@ -130,6 +148,18 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       storage.module,
       createCompany({ db, files }),
       auditIsca.module,
+      returns,
+      createReportsExports({
+        db,
+        files,
+        evidence: auditIsca.evidence,
+        fiscal: fiscalDz,
+        pdf:
+          renderer &&
+          ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+        fonts: embeddedFontCss,
+        version: config.version,
+      }),
       products.module,
       stock.module,
       sales.module,
@@ -139,7 +169,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
         company: companyPrintSource(files),
         // Each module that owns a document adds its source here.
         sources: {},
-        renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
+        renderer,
       }),
     ],
     sessions: auth.sessions,
