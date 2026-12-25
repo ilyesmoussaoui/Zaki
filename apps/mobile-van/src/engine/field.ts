@@ -1,7 +1,13 @@
-import { D, sum, toAmount, ZERO, type Decimal } from '@zaki/fiscal-engine';
+import {
+  D,
+  stockOperationPayload,
+  sum,
+  toAmount,
+  ZERO,
+  type Decimal,
+  type StockOperationRecord,
+} from '@zaki/fiscal-engine';
 import type { TourClient } from '@zaki/contracts';
-import { stockOperationPayload } from './payloads.js';
-import type { StockOperationRecord } from './payload-types.js';
 import type { ClientStateRow, GeoPoint, VisitOutcome, VisitRow } from './records.js';
 import { uuidv7 } from './id.js';
 import { Refusal } from './refusal.js';
@@ -93,7 +99,7 @@ export const takeBack = (
       if (!product || !packaging || D(l.quantity).lte(0)) return [];
       const base = D(l.quantity).times(packaging.factor);
       if (!product.allowsDecimals && !base.isInteger()) throw new Refusal('AMOUNT_INVALID');
-      return [{ ...l, product, packaging, base, id: w.id() }];
+      return [{ ...l, product, packaging, base }];
     });
     if (lines.length === 0) throw new Refusal('EMPTY');
     for (const l of lines) {
@@ -110,17 +116,25 @@ export const takeBack = (
       type: 'SALE_RETURN',
       number,
       operationDate: w.date,
-      warehouseId: w.tour.warehouse.id,
       salesDocumentId: null,
+      purchaseDocumentId: null,
+      transferId: null,
+      inventoryCountId: null,
+      reversesId: null,
       reason,
       movements: lines.map((l, index) => ({
-        id: l.id,
         lineNo: index + 1,
+        warehouseId: w.tour.warehouse.id,
         productId: l.product.id,
         lotId: null,
+        quantity: l.base,
         packagingId: l.packaging.id,
         packagingQuantity: l.quantity,
-        quantity: l.base,
+        cost: null,
+        costOfId: null,
+        replacesCostId: null,
+        salesLineId: null,
+        purchaseLineId: null,
       })),
     };
     const proof = w.record('stock_operation', record.id, number, stockOperationPayload(record));
@@ -163,7 +177,8 @@ export const takeBack = (
         visit: visitPayload(after),
         clientId: client.id,
         stock: record,
-        damagedMovementIds: lines.filter((l) => !l.resalable).map((l) => l.id),
+        /** Line numbers of the goods that must not be sold again. */
+        damagedLines: lines.flatMap((l, index) => (l.resalable ? [] : [index + 1])),
       },
       result: { id: record.id, number },
     };

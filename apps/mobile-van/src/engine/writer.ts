@@ -117,7 +117,7 @@ export class Writer {
     };
   }
 
-  number(type: VanDocumentType): { readonly number: string; readonly seriesId: string } {
+  number(type: VanDocumentType) {
     const year = Number(this.date.slice(0, 4));
     const series = this.device.series.find((s) => s.documentType === type && s.fiscalYear === year);
     if (!series) throw new Refusal('SERIES_MISSING', { type, year: `${year}` });
@@ -131,7 +131,12 @@ export class Writer {
         [series.id]: { lastValue: value.toString(), lastIssueDate: this.date },
       },
     };
-    return { number: formatNumber(series, value), seriesId: series.id };
+    return {
+      number: formatNumber(series, value),
+      seriesId: series.id,
+      fiscalYear: series.fiscalYear,
+      numberValue: value.toString(),
+    };
   }
 
   /** Adds a record to the device's hash chain. */
@@ -219,7 +224,10 @@ export class Writer {
   ): Promise<StockRow> {
     const key = stockKey(product.productId, product.lotId);
     const before: StockRow = (await this.db.stock.get(key)) ?? {
-      ...product,
+      productId: product.productId,
+      lotId: product.lotId,
+      lotNumber: product.lotNumber,
+      expiryDate: product.expiryDate,
       key,
       tourId: this.tour.id,
       loaded: '0.0000',

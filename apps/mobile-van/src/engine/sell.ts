@@ -1,26 +1,29 @@
 import type { TourClient } from '@zaki/contracts';
 import {
+  amountInWordsAr,
+  amountInWordsFr,
   D,
+  salesDocumentPayload,
   splitCash,
   stampDutyFor,
+  stockOperationPayload,
   sum,
   toAmount,
   ZERO,
   type Amount,
   type Decimal,
+  type SalesDocumentRecord,
   type StampDuty,
+  type StockOperationRecord,
 } from '@zaki/fiscal-engine';
-import { allocate, quote, sellable, type QuoteLine } from './quote.js';
+import { allocate, quote, sellable, type Allocation, type QuoteLine } from './quote.js';
 import {
   partyOf,
   type CartLine,
   type ClientStateRow,
-  type JournalRow,
   type VisitRow,
 } from './records.js';
 import { Refusal } from './refusal.js';
-import { salesDocumentPayload, stockOperationPayload } from './payloads.js';
-import type { SalesDocumentRecord, StockOperationRecord } from './payload-types.js';
 import { receiptSnapshot, salesSnapshot } from './snapshots.js';
 import { act, stampOf, type Engine, type Writer } from './writer.js';
 
@@ -271,58 +274,133 @@ export async function sell(engine: Engine, input: SaleInput): Promise<SaleResult
       }
     }
 
-    const { number, seriesId } = w.number(type);
     const { taxes, ht, tva, ttc } = q.amounts;
+    const issue = await issueGoods(w, q.lines, blockExpiredOn);
+    const numbered = w.number(type);
+    const { number } = numbered;
+    const lineIds = q.lines.map(() => w.id());
+    const mention = (code: string) =>
+      w.ruleset.tvaRates.find((r) => r.code === code && r.isExempt)?.legalMentionFr ?? null;
     const document: SalesDocumentRecord = {
       ...w.scope,
       id: input.id,
       type,
-      number,
-      seriesId,
+      ...numbered,
+      invoiceKind: type === 'FACTURE' ? 'STANDARD' : null,
+      avoirKind: null,
+      avoirReason: null,
+      corrects: null,
       issueDate: w.date,
+      dueDate: split && split.credited.gte(ttc) ? w.date : addDays(w.date, client.paymentTermDays),
+      validUntil: null,
       deliveryDate: w.date,
-      dueDate:
-        split && split.credited.gte(ttc) ? w.date : addDays(w.date, client.paymentTermDays),
+      periodStart: null,
+      periodEnd: null,
+      channel: 'VAN',
+      establishmentId: null,
+      partnerId: client.id,
+      warehouseId: w.tour.warehouse.id,
+      salesRepId: w.tour.driver.id,
+      tourId: w.tour.id,
+      priceTierId: client.priceTierId,
+      paymentMode: input.payment?.method ?? 'ON_CREDIT',
+      paymentReference: input.payment?.method === 'CHECK' ? input.payment.check.number : null,
+      blAuthorizationNo: type === 'BL' ? (w.company.blAuthorization?.number ?? null) : null,
+      blAuthorizationDate: type === 'BL' ? (w.company.blAuthorization?.date ?? null) : null,
+      deliveryAddress: null,
+      vehiclePlate: w.tour.vehicle.plate,
+      driverName: w.tour.driver.fullName,
+      driverIdNumber: w.tour.driver.idNumber,
+      customerOrderRef: null,
+      notes: null,
       seller: partyOf(w.company),
-      buyerId: client.id,
       buyer: partyOf(client),
-      blAuthorization: type === 'BL' ? w.company.blAuthorization : null,
-      transport: {
-        driverName: w.tour.driver.fullName,
-        driverIdNumber: w.tour.driver.idNumber,
-        vehiclePlate: w.tour.vehicle.plate,
-      },
       lines: q.lines.map((l, index) => ({
-        id: w.id(),
+        id: lineIds[index] ?? '',
         lineNo: index + 1,
         productId: l.product.id,
-        sku: l.product.sku,
-        label: l.product.nameFr,
-        labelAr: l.product.nameAr,
         packagingId: l.packaging.id,
+        warehouseId: w.tour.warehouse.id,
+        description: l.product.nameFr,
+        descriptionAr: l.product.nameAr,
         packagingLabel: l.packaging.labelFr,
         packagingQuantity: l.quantity,
         quantity: l.base,
         unitPriceHt: l.unitPriceHt,
         discountRate: l.discountRate,
-        isFree: l.isFree,
-        priceListItemId: l.priceListItemId,
+        discountAmount: l.discountAmount,
+        isFreeGoods: l.isFree,
         promotionId: l.promotionId,
+        freeForLineId: l.earnedBy === null ? null : (lineIds[l.earnedBy] ?? null),
+        globalDiscountShare: ZERO,
+        lineHt: l.ht,
         tvaCode: l.product.tvaCode,
         tvaRate: l.tvaRate,
-        ht: l.ht,
+        lots: (issue[index] ?? []).flatMap((p) =>
+          p.stock.lotId === null ? [] : [{ lotId: p.stock.lotId, quantity: p.quantity }],
+        ),
+        sources: [],
       })),
-      taxes: taxes.map((t) => ({ tvaCode: t.tvaCode, rate: t.rate, base: t.base, tva: t.tva })),
+      taxes: taxes.map((t) => ({
+        tvaCode: t.tvaCode,
+        tvaRate: t.rate,
+        baseHt: t.base,
+        tvaAmount: t.tva,
+        serviceHt: ZERO,
+        serviceTva: ZERO,
+        exemptionReason: mention(t.tvaCode),
+      })),
+      grossHt: q.amounts.gross,
+      lineDiscountTotal: q.amounts.lineDiscount,
+      globalDiscountRate: ZERO,
+      globalDiscountAmount: ZERO,
       totalHt: ht,
       totalTva: tva,
       totalTtc: ttc,
-      paymentTermDays: client.paymentTermDays,
-      ruleset: stampOf(w.ruleset),
+      // The duty belongs to the receipt, which is a document of its own.
+      stampDuty: ZERO,
+      packagingDepositTotal: ZERO,
+      netPayable: ttc,
+      amountInWordsFr: amountInWordsFr(toAmount(ttc)),
+      amountInWordsAr: amountInWordsAr(toAmount(ttc)),
+      sources: [],
+      ruleset: { id: w.ruleset.id, ...stampOf(w.ruleset) },
+      validatedById: w.tour.driver.userId,
+      validatedAt: w.at,
     };
     const proof = w.record('sales_document', document.id, number, salesDocumentPayload(document));
 
-    const issue = await issueGoods(w, q.lines, document, blockExpiredOn);
-    w.record('stock_operation', issue.record.id, issue.record.number, stockOperationPayload(issue.record));
+    const stockRecord: StockOperationRecord = {
+      ...w.scope,
+      id: w.id(),
+      type: 'SALE_ISSUE',
+      // The sale has its own number.
+      number: null,
+      operationDate: w.date,
+      salesDocumentId: document.id,
+      purchaseDocumentId: null,
+      transferId: null,
+      inventoryCountId: null,
+      reversesId: null,
+      reason: null,
+      movements: q.lines
+        .flatMap((line, i) => (issue[i] ?? []).map((part, _, parts) => ({ line, i, part, parts })))
+        .map(({ line, i, part, parts }, index) => ({
+          lineNo: index + 1,
+          warehouseId: w.tour.warehouse.id,
+          productId: line.product.id,
+          lotId: part.stock.lotId,
+          quantity: part.quantity.neg(),
+          packagingId: line.packaging.id,
+          packagingQuantity: parts.length === 1 ? line.quantity : null,
+          cost: null,
+          costOfId: null,
+          replacesCostId: null,
+          salesLineId: lineIds[i] ?? null,
+          purchaseLineId: null,
+        })),
+    };
+    w.record('stock_operation', stockRecord.id, null, stockOperationPayload(stockRecord));
 
     const owing: ClientStateRow = { ...account, owed: toAmount(D(account.owed).plus(ttc)) };
     await w.db.clientStates.put(owing);
@@ -352,12 +430,15 @@ export async function sell(engine: Engine, input: SaleInput): Promise<SaleResult
         number,
         dueDate: document.dueDate,
         client,
-        lines: q.lines.map((l, i) => ({ ...l, lots: issue.lots[i] ?? [] })),
+        lines: q.lines.map((l, i) => ({
+          ...l,
+          lots: (issue[i] ?? []).flatMap(({ stock: s }) =>
+            s.lotNumber === null ? [] : [{ code: s.lotNumber, expiryDate: s.expiryDate }],
+          ),
+        })),
         taxes: taxes.map((t) => ({
           ...t,
-          mention:
-            w.ruleset.tvaRates.find((r) => r.code === t.tvaCode && r.isExempt)?.legalMentionFr ??
-            null,
+          mention: mention(t.tvaCode),
         })),
         ht,
         tva,
@@ -399,7 +480,7 @@ export async function sell(engine: Engine, input: SaleInput): Promise<SaleResult
       payload: {
         visit: visitPayload(sold),
         document,
-        stock: issue.record,
+        stock: stockRecord,
         // Costs, debts and invoices are the office's work. The receipt says which sale it settles.
         receipt: receipt && { settles: document.id, transaction: receipt.record },
       },
@@ -413,14 +494,13 @@ export async function sell(engine: Engine, input: SaleInput): Promise<SaleResult
   });
 }
 
+/** Takes each line out of the van, lot by lot. */
 async function issueGoods(
   w: Writer,
   lines: readonly QuoteLine[],
-  document: SalesDocumentRecord,
   blockExpiredOn: string | null,
-) {
-  const movements: StockOperationRecord['movements'][number][] = [];
-  const lots: { code: string; expiryDate: string | null }[][] = [];
+): Promise<readonly Allocation[][]> {
+  const issued: Allocation[][] = [];
   for (const line of lines) {
     // Read again on purpose: the line before may have emptied a lot.
     const rows = await w.db.stock.where('tourId').equals(w.tour.id).toArray();
@@ -428,36 +508,8 @@ async function issueGoods(
     if (!parts) throw new Refusal('STOCK_SHORT', { productId: line.product.id });
     for (const part of parts) {
       await w.stock(part.stock, { [line.isFree ? 'free' : 'sold']: part.quantity });
-      movements.push({
-        id: w.id(),
-        lineNo: movements.length + 1,
-        productId: line.product.id,
-        lotId: part.stock.lotId,
-        packagingId: line.packaging.id,
-        packagingQuantity: parts.length === 1 ? D(line.quantity) : null,
-        quantity: part.quantity.neg(),
-      });
     }
-    lots.push(
-      parts.flatMap((p) =>
-        p.stock.lotNumber === null
-          ? []
-          : [{ code: p.stock.lotNumber, expiryDate: p.stock.expiryDate }],
-      ),
-    );
+    issued.push(parts);
   }
-  const record: StockOperationRecord = {
-    ...w.scope,
-    id: w.id(),
-    type: 'SALE_ISSUE',
-    number: w.number('STOCK_OPERATION').number,
-    operationDate: w.date,
-    warehouseId: w.tour.warehouse.id,
-    salesDocumentId: document.id,
-    reason: null,
-    movements,
-  };
-  return { record, lots };
+  return issued;
 }
-
-export type { JournalRow };

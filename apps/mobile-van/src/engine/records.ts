@@ -123,6 +123,7 @@ export type JournalKind =
   | 'RECEIPT'
   | 'RETURN'
   | 'EXPENSE'
+  | 'LOADING'
   | 'DAY_CLOSING'
   | 'TOUR_CLOSING';
 
@@ -209,5 +210,6 @@ export const partyOf = (p: LegalParty) => ({
   ai: p.ai,
   shareCapital: p.shareCapital,
   phone: p.phone,
+  bankAccount: null,
 });
 export type PartySnapshot = ReturnType<typeof partyOf>;

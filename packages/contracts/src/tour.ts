@@ -36,6 +36,8 @@ export const tourCompany = legalParty.extend({
   vanIssueMode: z.enum(['BL_THEN_FACTURE', 'DIRECT_FACTURE']),
 });
 
+export type TourCompany = z.infer<typeof tourCompany>;
+
 export const vanDocumentType = z.enum(['BL', 'FACTURE', 'PAYMENT_RECEIPT', 'STOCK_OPERATION']);
 export type VanDocumentType = z.infer<typeof vanDocumentType>;
 
@@ -61,6 +63,8 @@ export const tourDevice = z.object({
   /** This year's series, and next year's when the tour may last past 31 December. */
   series: z.array(deviceSeries),
 });
+
+export type TourDevice = z.infer<typeof tourDevice>;
 
 export const legalRulesetData = z.object({
   id: uuid,

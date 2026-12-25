@@ -1,12 +1,7 @@
 import type { CanonicalValue } from '../canonical.js';
 import { toAmount, type Amount } from '../decimal.js';
+import type { RulesetStamp } from './ruleset-stamp.js';
 
-/** Which legal rates applied. Null where none did, for example a transfer between accounts. */
-export interface RulesetStamp {
-  readonly code: string;
-  readonly version: number;
-  readonly contentSha256: string;
-}
 const rulesetOf = (r: RulesetStamp | null): CanonicalValue =>
   r && { code: r.code, version: String(r.version), content_sha256: r.contentSha256 };
 
@@ -21,7 +16,8 @@ export interface TreasuryTransactionRecord {
   readonly method: string;
   /** What really moved, stamp duty included. */
   readonly amount: Amount;
-  readonly balanceAfter: Amount;
+  /** Null for a check that a van puts in the portfolio, whose balance it does not know. */
+  readonly balanceAfter: Amount | null;
   /** Cash day, `YYYY-MM-DD`. */
   readonly transactionDate: string;
   /** UTC with milliseconds. */
@@ -78,7 +74,7 @@ export function treasuryTransactionPayload(t: TreasuryTransactionRecord): Canoni
     direction: t.direction,
     method: t.method,
     amount: toAmount(t.amount),
-    balance_after: toAmount(t.balanceAfter),
+    balance_after: t.balanceAfter === null ? null : toAmount(t.balanceAfter),
     transaction_date: t.transactionDate,
     occurred_at: t.occurredAt,
     reference: t.reference,

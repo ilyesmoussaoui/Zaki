@@ -1,10 +1,16 @@
 import type { ChainLink, LegalParty, TourCompany, TourPlan } from '@zaki/contracts';
-import { toAmount, type Amount, type StampDuty } from '@zaki/fiscal-engine';
+import {
+  D,
+  toAmount,
+  type Amount,
+  type DailyClosingRecord,
+  type StampDuty,
+} from '@zaki/fiscal-engine';
 import type {
   PaymentReceiptPrintInput,
-  PrintSnapshotInput,
   SalesDocumentPrintInput,
   StockSlipPrintInput,
+  ZClosingPrintInput,
 } from '@zaki/print';
 import type { QuoteLine } from './quote.js';
 import { partyOf } from './records.js';
@@ -173,4 +179,69 @@ export function slipSnapshot(
     proof: input.proof && proofOf(input.proof),
   };
 }
-export type { PrintSnapshotInput };
+/** The Z slip that goes in the envelope with the money. */
+export function zSnapshot(
+  w: Writer,
+  input: {
+    readonly closing: DailyClosingRecord;
+    readonly figures: {
+      readonly receipts: Amount;
+      readonly stamp: Amount;
+      readonly expenses: Amount;
+    };
+    readonly proof: Proof;
+  },
+): ZClosingPrintInput {
+  const { closing: z, figures } = input;
+  const modes = z.lines.filter((l) => l.kind === 'PAYMENT_MODE' && l.key === 'CHECK');
+  return {
+    type: 'Z_CLOSING',
+    number: `Z-${w.device.code}-${z.zNumber.padStart(4, '0')}`,
+    company: partyOf(w.company),
+    cashbox: `${z.account.code} · ${w.tour.vehicle.plate}`,
+    cashier: w.tour.driver.fullName,
+    businessDate: z.businessDate,
+    coversFrom: z.coversFrom === z.businessDate ? null : z.coversFrom,
+    closedAt: z.closedAt,
+    cash: {
+      opening: toAmount(z.openingBalance),
+      receipts: toAmount(figures.receipts),
+      stampDuty: toAmount(figures.stamp),
+      refunds: '0.0000',
+      expenses: toAmount(figures.expenses),
+      transfers: '0.0000',
+      expected: toAmount(z.expectedBalance),
+      counted: toAmount(z.countedBalance),
+      difference: toAmount(z.difference),
+      differenceReason: z.differenceReason,
+    },
+    denominations: Object.entries(z.denominations ?? {})
+      .sort(([a], [b]) => D(b).cmp(a))
+      .map(([value, count]) => ({ value, count })),
+    otherModes: modes.map((m) => ({ mode: 'CHECK', count: m.count, total: toAmount(m.in) })),
+    sales: {
+      documentCount: z.salesCount,
+      byRate: z.lines
+        .filter((l) => l.kind === 'TVA_RATE')
+        .map((l) => ({
+          tvaRate: toAmount(w.ruleset.tvaRates.find((r) => r.code === l.key)?.rate ?? '0'),
+          baseHt: toAmount(l.tvaBase),
+          tvaAmount: toAmount(l.tvaAmount),
+        })),
+      totalTtc: toAmount(z.salesTtc),
+      avoirsTtc: '0.0000',
+    },
+    series: z.lines.flatMap((l) =>
+      l.kind === 'SERIES' && l.firstNumber !== null && l.lastNumber !== null
+        ? [{ first: l.firstNumber, last: l.lastNumber }]
+        : [],
+    ),
+    runningTotal: toAmount(z.cumulativeSalesTtc),
+    chainRange:
+      z.firstSequenceNo !== null && z.lastSequenceNo !== null
+        ? { first: z.firstSequenceNo, last: z.lastSequenceNo }
+        : null,
+    proof: proofOf(input.proof),
+  };
+}
+

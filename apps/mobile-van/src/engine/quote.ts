@@ -3,6 +3,7 @@ import {
   computeDocument,
   D,
   priceLine,
+  resolvePrice,
   stampDutyOnCash,
   sum,
   toAmount,
@@ -11,6 +12,9 @@ import {
   type Decimal,
   type DocumentAmounts,
   type LegalRuleset,
+  type PackagingFacts,
+  type PriceSource,
+  type PromotionOffer,
 } from '@zaki/fiscal-engine';
 import type { CartLine, StockRow } from './records.js';
 
@@ -24,9 +28,11 @@ export interface QuoteLine {
   readonly base: Decimal;
   readonly unitPriceHt: Decimal;
   readonly discountRate: Decimal;
-  readonly priceListItemId: string | null;
   readonly promotionId: string | null;
   readonly isFree: boolean;
+  /** For free goods: index of the line that earned them. */
+  readonly earnedBy: number | null;
+  readonly discountAmount: Decimal;
   readonly ht: Decimal;
   readonly tvaRate: Decimal;
 }
@@ -106,31 +112,101 @@ export function allocate(
   return left.gt(0) ? null : found;
 }
 
+/** The part of a tariff that concerns one product, in the engine's terms. */
+function pricesOf(
+  tariff: Tariff | undefined,
+  product: TourProduct,
+  products: ReadonlyMap<string, TourProduct>,
+): { readonly sources: readonly PriceSource[]; readonly offers: readonly PromotionOffer[] } {
+  const own = tariff?.products.find((p) => p.productId === product.id);
+  const facts = (packagingId: string, of: TourProduct = product): PackagingFacts | null => {
+    const packaging = of.packagings.find((p) => p.id === packagingId);
+    return packaging ? { id: packaging.id, baseQuantity: D(packaging.factor) } : null;
+  };
+  return {
+    sources: (own?.sources ?? []).map((source) => ({
+      ...source,
+      rows: source.rows.flatMap((row) => {
+        const packaging = facts(row.packagingId);
+        return packaging
+          ? [
+              {
+                id: row.id,
+                packaging,
+                minQuantity: D(row.minQuantity),
+                unitPriceHt: D(row.unitPriceHt),
+                discountRate: D(row.discountRate),
+              },
+            ]
+          : [];
+      }),
+    })),
+    offers: (own?.offers ?? []).flatMap((offer): PromotionOffer[] => {
+      const counted = offer.countedPackagingId === null ? null : facts(offer.countedPackagingId);
+      if (offer.countedPackagingId !== null && !counted) return [];
+      const given = offer.free && products.get(offer.free.productId);
+      const pack = offer.free && given ? facts(offer.free.packagingId, given) : null;
+      return [
+        {
+          promotionId: offer.promotionId,
+          kind: offer.kind,
+          countedBase: counted?.baseQuantity ?? D('1'),
+          buyQuantity: D(offer.buyQuantity),
+          isRepeatable: offer.isRepeatable,
+          discountValue: offer.discountValue === null ? null : D(offer.discountValue),
+          free:
+            offer.free && pack
+              ? {
+                  productId: offer.free.productId,
+                  packagingId: offer.free.packagingId,
+                  packagingBase: pack.baseQuantity,
+                  quantity: D(offer.free.quantity),
+                }
+              : null,
+        },
+      ];
+    }),
+  };
+}
+
+type Wanted = Omit<QuoteLine, 'discountAmount' | 'ht' | 'tvaRate'>;
+
+/** Price of one packaging for a client, for the list of products. */
+export function shelfPrice(
+  input: Pick<QuoteInput, 'tariff' | 'products'>,
+  product: TourProduct,
+  packaging: TourPackaging,
+): Decimal | null {
+  const { sources } = pricesOf(input.tariff, product, input.products);
+  const asked = { id: packaging.id, baseQuantity: D(packaging.factor) };
+  return resolvePrice(sources, asked, D('1'))?.unitPriceHt ?? null;
+}
+
 export function quote(input: QuoteInput): Quote {
   const problems: Quote['problems'][number][] = [];
-  const wanted: Omit<QuoteLine, 'ht' | 'tvaRate'>[] = [];
+  const wanted: Wanted[] = [];
   for (const line of input.lines) {
     const product = input.products.get(line.productId);
     const packaging = product?.packagings.find((p) => p.id === line.packagingId);
     if (!product || !packaging || D(line.quantity).lte(0)) continue;
     const { productId, packagingId } = line;
-    const base = D(line.quantity).times(packaging.factor);
+    const quantity = D(line.quantity);
+    const base = quantity.times(packaging.factor);
     if (!product.allowsDecimals && !base.isInteger()) {
       problems.push({ productId, packagingId, code: 'AMOUNT_INVALID' });
       continue;
     }
     const price = priceLine({
-      sold: line,
-      steps: input.tariff?.prices.find((p) => p.packagingId === packagingId)?.steps ?? [],
-      promotions: input.tariff?.promotions ?? [],
-      factors: new Map(
-        [...input.products.values()].flatMap((p) => p.packagings.map((k) => [k.id, k.factor])),
-      ),
+      asked: { id: packagingId, baseQuantity: D(packaging.factor) },
+      quantity,
+      ...pricesOf(input.tariff, product, input.products),
+      typed: {},
     });
-    if (!price) {
+    if (price.unitPriceHt === null) {
       problems.push({ productId, packagingId, code: 'PRICE_MISSING' });
       continue;
     }
+    const earnedBy = wanted.length;
     wanted.push({
       product,
       packaging,
@@ -138,33 +214,26 @@ export function quote(input: QuoteInput): Quote {
       base,
       unitPriceHt: price.unitPriceHt,
       discountRate: price.discountRate,
-      priceListItemId: price.priceListItemId,
       promotionId: price.promotionId,
       isFree: false,
+      earnedBy: null,
     });
-    for (const gift of price.freeGoods) {
-      const given = input.products.get(gift.productId);
-      const pack = given?.packagings.find((p) => p.id === gift.packagingId);
-      if (!given || !pack) continue;
-      // A gift keeps its own price and a 100 % discount. Without a price of its own it shows zero.
-      const own = priceLine({
-        sold: { ...gift, quantity: gift.quantity },
-        steps: input.tariff?.prices.find((p) => p.packagingId === pack.id)?.steps ?? [],
-        promotions: [],
-        factors: new Map(),
-      });
-      wanted.push({
-        product: given,
-        packaging: pack,
-        quantity: gift.quantity,
-        base: gift.quantity.times(pack.factor),
-        unitPriceHt: own?.unitPriceHt ?? (pack.id === packagingId ? price.unitPriceHt : ZERO),
-        discountRate: D('100'),
-        priceListItemId: null,
-        promotionId: gift.promotionId,
-        isFree: true,
-      });
-    }
+    const gift = price.freeUnits;
+    const given = gift && input.products.get(gift.productId);
+    const pack = given?.packagings.find((p) => p.id === gift?.packagingId);
+    if (!gift || !given || !pack) continue;
+    // A gift keeps its own price and a 100 % discount, as decree 05-468 wants it shown.
+    wanted.push({
+      product: given,
+      packaging: pack,
+      quantity: gift.quantity,
+      base: gift.baseQuantity,
+      unitPriceHt: shelfPrice(input, given, pack) ?? ZERO,
+      discountRate: D('100'),
+      promotionId: gift.promotionId,
+      isFree: true,
+      earnedBy,
+    });
   }
 
   const taken = new Map<string, Decimal>();
@@ -194,6 +263,7 @@ export function quote(input: QuoteInput): Quote {
   return {
     lines: wanted.map((l, index) => ({
       ...l,
+      discountAmount: amounts.lines[index]?.discount ?? ZERO,
       ht: amounts.lines[index]?.ht ?? ZERO,
       tvaRate: amounts.lines[index]?.tvaRate ?? ZERO,
     })),
@@ -205,7 +275,10 @@ export function quote(input: QuoteInput): Quote {
 }
 
 /** What the client may still owe, or null without a ceiling. */
-export const creditLeft = (client: TourClient, exposure: string): Decimal | null =>
-  client.creditLimit === null ? null : D(client.creditLimit).minus(exposure);
-
-export const asAmount = (value: Amount): string => toAmount(value);
+export const creditLeft = (
+  client: Pick<TourClient, 'creditLimit'>,
+  account: { readonly owed: string; readonly pendingInstruments: string },
+): Decimal | null =>
+  client.creditLimit === null
+    ? null
+    : D(client.creditLimit).minus(account.owed).minus(account.pendingInstruments);
