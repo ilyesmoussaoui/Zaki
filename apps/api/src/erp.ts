@@ -36,12 +36,15 @@ import {
   purchaseReader,
   supplierSettlements,
 } from './modules/purchasing/index.js';
+import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
 import {
   openCashDaysProbe,
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
+  openCashDaysProbe,
   transactionSerializer,
+  treasuryBalancesOn,
 } from './modules/treasury/index.js';
 import {
   clientDirectory,
@@ -82,6 +85,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   checkPortfolioPreflight,
   payrollPreflight,
   accountingPreflight,
+  commissionsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -142,6 +146,12 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
+  const commissions = createCommissions({
+    db,
+    auditIsca: audit,
+    partners,
+    collections: treasury.collections,
+  });
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
@@ -170,6 +180,7 @@ export function createErp(parts: {
       settlement: treasury.calls,
     }),
     treasury.module,
+    commissions.module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
     createReportsExports({
       db,
@@ -187,7 +198,11 @@ export function createErp(parts: {
       snapshots,
       auditIsca: audit,
       partners,
-      subLedgers: { customers: customerBalanceOn, suppliers: supplierBalanceOn },
+      subLedgers: {
+        customers: customerBalanceOn,
+        suppliers: supplierBalanceOn,
+        treasury: treasuryBalancesOn,
+      },
     }),
     createCustomFields({
       db,

@@ -3,7 +3,7 @@ import { renderDocument, type PrintSnapshotInput } from '@zaki/print';
 import { sampleSeller } from '@zaki/print/samples';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { openCashDaysProbe } from '../index.js';
+import { openCashDaysProbe, treasuryBalancesOn } from '../index.js';
 import { createWorld, NO_SALES, type World } from './harness.js';
 
 let w: World;
@@ -26,6 +26,25 @@ const receive = (amount: string) =>
 const preview = () => w.ok(api.dailyClosings.preview, { query: { accountId: cash } });
 const close = (body: object, options?: Parameters<World['call']>[2]) =>
   w.call(api.dailyClosings.close, { body: { accountId: cash, ...body } }, options);
+
+describe('balances for the accountant', () => {
+  it('are those of the end of the day that is asked for', async () => {
+    const bank = (await w.account('BANK', 'BNA')).id;
+    await receive('10000');
+    await w.ok(api.treasuryTransfers.create, {
+      body: { fromAccountId: cash, toAccountId: bank, amount: '8000', reference: 'BV-1' },
+    });
+    const { tenantId, dossierId } = w.current();
+    const on = async (day: string) =>
+      Object.fromEntries(
+        (
+          await w.db.withTenant({ tenantId }, (tx) => treasuryBalancesOn(tx, { dossierId }, day))
+        ).map((a) => [a.accountId, a.balance]),
+      );
+    expect(await on('2027-03-10')).toEqual({ [cash]: '7100.0000', [bank]: '8000.0000' });
+    expect(await on('2027-03-09')).toEqual({ [cash]: '0.0000', [bank]: '0.0000' });
+  });
+});
 
 describe('the daily closing', () => {
   it('states cash, stamp duty and sales, and enters the hash chain', async () => {

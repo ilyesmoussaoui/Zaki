@@ -14,9 +14,14 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../platform/cache/index.js';
-import type { TenantTx } from '../platform/database/index.js';
+import type { Database, TenantTx } from '../platform/database/index.js';
 import { buildServer } from '../platform/http/index.js';
-import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
+import {
+  AppError,
+  type ApiModule,
+  type TenantIdentity,
+  type ValidationScope,
+} from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
 import { dossierContext, giveHomeNode, publishLegalRulesets, testAuditIsca } from './legal.js';
 import {
@@ -27,8 +32,9 @@ import {
 import { createCustomFields } from '../modules/custom-fields/index.js';
 import { fiscalDz } from '../modules/fiscal-dz/index.js';
 import { createInventory, provisionInventory } from '../modules/inventory/index.js';
-import { createPartners } from '../modules/partners/index.js';
-import { createTreasury } from '../modules/treasury/index.js';
+import type { AuditIsca } from '../modules/audit-isca/index.js';
+import { createPartners, type Partners } from '../modules/partners/index.js';
+import { createTreasury, type TreasuryModule } from '../modules/treasury/index.js';
 import {
   clientTerms,
   createSales,
@@ -63,11 +69,20 @@ export type World = Awaited<ReturnType<typeof createWorld>>;
 export type Company = Awaited<ReturnType<World['company']>>;
 export type Document = z.output<typeof api.salesDocument>;
 
+export interface WorldParts {
+  readonly db: Database;
+  readonly audit: AuditIsca;
+  readonly partners: Partners;
+  readonly treasury: TreasuryModule;
+}
+
 /**
  * The sales API as in production, on a real database with the real number series, hash chain,
  * tax entries, stock, prices and cash. Only login and entitlements are stand-ins.
+ *
+ * `more` adds the modules that read sales, such as commissions.
  */
-export async function createWorld() {
+export async function createWorld(more: (parts: WorldParts) => readonly ApiModule[] = () => []) {
   const t = await createTestDatabase();
   await publishLegalRulesets(t);
   const { db } = t;
@@ -162,6 +177,7 @@ export async function createWorld() {
         sources: {},
         renderer: null,
       }),
+      ...more({ db, audit, partners, treasury }),
     ],
     clock: () => clock.now,
   });
@@ -439,6 +455,8 @@ export async function createWorld() {
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,
+    /** Switches modules or options of a company while it works. */
+    setRights: (tenantId: string, own: Rights) => void rights.set(tenantId, own),
     async close() {
       await server.close();
       await t.close();
