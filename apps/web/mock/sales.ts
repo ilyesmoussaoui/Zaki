@@ -1,0 +1,697 @@
+import { api } from '@zaki/contracts';
+import { MockProblem, route } from '@zaki/ui/testing';
+import {
+  add,
+  compare,
+  isZero,
+  multiply,
+  negate,
+  quotient,
+  round,
+  subtract,
+  sum,
+} from '../src/decimal.js';
+import { marginOf, packOf, priceFor, productOf } from './catalog.js';
+import { clientOf, exposureOf } from './clients.js';
+import { found, matches, page, uuid, type MockArea } from './kit.js';
+import {
+  CASH,
+  CLIENTS,
+  day,
+  DEPOT_A,
+  DEPOT_B,
+  PRODUCTS,
+  sampleStamp,
+  TODAY,
+  TVA,
+} from './world.js';
+
+type Doc = api.SalesDocument;
+type LineInput = Omit<api.SalesLineInput, 'productId'> & { productId: string | null };
+type Header = Partial<
+  Pick<
+    Doc,
+    | 'issueDate'
+    | 'dueDate'
+    | 'validUntil'
+    | 'warehouseId'
+    | 'paymentTerms'
+    | 'globalDiscountRate'
+    | 'customerOrderRef'
+    | 'deliveryAddress'
+    | 'vehiclePlate'
+    | 'driverName'
+    | 'driverIdNumber'
+    | 'notes'
+    | 'internalNotes'
+  >
+> & { globalDiscountAmount?: string | undefined };
+
+const PREFIX: Record<api.SalesDocumentType, string> = {
+  DEVIS: 'DV',
+  BC: 'BC',
+  BL: 'BL',
+  FACTURE: 'FA',
+  AVOIR: 'AV',
+};
+const last: Record<api.SalesDocumentType, number> = {
+  DEVIS: 871,
+  BC: 1203,
+  BL: 3390,
+  FACTURE: 412,
+  AVOIR: 17,
+};
+const percent = (amount: string, rate: string) => round(quotient(multiply(amount, rate), '100'), 2);
+
+const LOTS = ['C2611', 'T2609', 'J2612', 'K2610', 'G2612', 'E2612', 'H2703'];
+
+function linesOf(inputs: readonly LineInput[], clientId: string, warehouseId: string) {
+  return inputs.map((input, index): api.SalesLine => {
+    if (input.productId === null) {
+      const lineHt = round(multiply(input.unitPriceHt ?? '0', input.quantity), 2);
+      return {
+        id: uuid(),
+        lineNo: index + 1,
+        productId: null,
+        sku: null,
+        packagingId: null,
+        packagingLabel: null,
+        description: input.description ?? '',
+        descriptionAr: null,
+        quantity: input.quantity,
+        unitFactor: '1',
+        baseQuantity: input.quantity,
+        unitPriceHt: input.unitPriceHt ?? '0',
+        discountRate: '0',
+        discountAmount: '0',
+        globalDiscountShare: '0',
+        isFreeGoods: false,
+        tvaCode: input.tvaCode ?? 'TVA19',
+        tvaRate: TVA[input.tvaCode ?? 'TVA19'] ?? '19',
+        lineHt,
+        sourceLineId: null,
+        remainingQuantity: input.quantity,
+        warehouseId: null,
+        lots: [],
+        warnings: [],
+        unitCost: null,
+        marginRate: null,
+      };
+    }
+    const product = productOf(input.productId);
+    const pack = packOf(product, input.packagingId);
+    const resolved = priceFor(product, pack, clientId);
+    const unitPriceHt = input.unitPriceHt ?? resolved;
+    const discountRate = input.isFreeGoods ? '100' : (input.discountRate ?? '0');
+    const gross = round(multiply(unitPriceHt, input.quantity), 2);
+    const discountAmount = percent(gross, discountRate);
+    const lineHt = subtract(gross, discountAmount);
+    const baseQuantity = multiply(input.quantity, pack.baseQuantity);
+    const depot = input.warehouseId ?? warehouseId;
+    const there = product.stock.find((item) => item.warehouseId === depot)?.onHand ?? '0';
+    const margin = input.isFreeGoods
+      ? null
+      : marginOf(
+          product,
+          pack,
+          multiply(unitPriceHt, subtract('1', quotient(discountRate, '100'))),
+        );
+    const warnings: api.SalesLine['warnings'] = [];
+    if (margin?.status === 'BELOW_MINIMUM') warnings.push('MARGIN_BELOW_MINIMUM');
+    if (margin?.status === 'BELOW_COST') warnings.push('BELOW_COST');
+    if (compare(there, baseQuantity) < 0) warnings.push('STOCK_SHORT');
+    if (compare(unitPriceHt, resolved) !== 0) warnings.push('PRICE_OVERRIDDEN');
+    const at_ = PRODUCTS.indexOf(product);
+    return {
+      id: uuid(),
+      lineNo: index + 1,
+      productId: product.id,
+      sku: product.sku,
+      packagingId: pack.id,
+      packagingLabel: pack.nameFr,
+      description: input.description ?? product.nameFr,
+      descriptionAr: product.nameAr,
+      quantity: input.quantity,
+      unitFactor: pack.baseQuantity,
+      baseQuantity,
+      unitPriceHt,
+      discountRate,
+      discountAmount,
+      globalDiscountShare: '0',
+      isFreeGoods: input.isFreeGoods ?? false,
+      tvaCode: input.tvaCode ?? product.tvaCode,
+      tvaRate: TVA[input.tvaCode ?? product.tvaCode] ?? '0',
+      lineHt,
+      sourceLineId: input.sourceLineId ?? null,
+      remainingQuantity: baseQuantity,
+      warehouseId: depot,
+      lots: product.tracksLots
+        ? [
+            {
+              lotId: product.id,
+              lotNumber: LOTS[at_ % LOTS.length] ?? 'C2611',
+              expiryDate: day(170 + at_ * 41),
+              quantity: baseQuantity,
+            },
+          ]
+        : [],
+      warnings,
+      unitCost: multiply(product.pmp, pack.baseQuantity),
+      marginRate: margin?.rate ?? null,
+    };
+  });
+}
+
+function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
+  const warehouseId = header.warehouseId ?? doc.warehouseId ?? DEPOT_A.id;
+  const lines = linesOf(inputs, doc.clientId, warehouseId);
+  const net = sum(lines.map(({ lineHt }) => lineHt));
+  const rate = header.globalDiscountRate ?? '0';
+  const globalDiscount = header.globalDiscountAmount ?? percent(net, rate);
+  let left = globalDiscount;
+  lines.forEach((line, index) => {
+    const part =
+      index === lines.length - 1 || isZero(net)
+        ? left
+        : round(quotient(multiply(line.lineHt, globalDiscount), net), 2);
+    left = subtract(left, part);
+    line.globalDiscountShare = part;
+    line.lineHt = subtract(line.lineHt, part);
+  });
+  const taxes = Object.entries(Object.groupBy(lines, ({ tvaCode }) => tvaCode))
+    .map(([tvaCode, group = []]) => {
+      const baseHt = sum(group.map(({ lineHt }) => lineHt));
+      const tvaRate = TVA[tvaCode] ?? '0';
+      return {
+        tvaCode,
+        tvaRate,
+        baseHt,
+        tvaAmount: percent(baseHt, tvaRate),
+        exemptionReason: null,
+      };
+    })
+    .toSorted((a, b) => compare(b.tvaRate, a.tvaRate));
+  const ht = sum(taxes.map(({ baseHt }) => baseHt));
+  const tva = sum(taxes.map(({ tvaAmount }) => tvaAmount));
+  const ttc = add(ht, tva);
+  const client = clientOf(doc.clientId);
+  const before = exposureOf(client);
+  const adds = doc.type === 'FACTURE' || doc.type === 'BL';
+  const exposureAfter = adds ? add(before.total, ttc) : before.total;
+  const cost = sum(lines.map((line) => multiply(line.unitCost ?? '0', line.quantity)));
+  const { globalDiscountAmount: _amount, ...kept }: Header = header;
+  return {
+    ...doc,
+    ...(Object.fromEntries(
+      Object.entries(kept).filter(([, value]) => value !== undefined),
+    ) as Partial<Doc>),
+    warehouseId,
+    globalDiscountRate: rate,
+    lines,
+    taxes,
+    totals: {
+      grossHt: sum(lines.map((line) => multiply(line.unitPriceHt, line.quantity))),
+      lineDiscount: sum(lines.map(({ discountAmount }) => discountAmount)),
+      globalDiscount,
+      ht,
+      tva,
+      ttc,
+      stampDuty: '0',
+      netPayable: ttc,
+    },
+    totalHt: ht,
+    totalTtc: ttc,
+    costTotal: cost,
+    marginTotal: subtract(ht, cost),
+    credit: {
+      before,
+      exposureAfter,
+      isExceeded: before.limit !== null && compare(exposureAfter, before.limit) > 0,
+      policy: client.creditPolicy === 'UNLIMITED' ? 'UNLIMITED' : 'BLOCK',
+      clientIsBlocked: client.isBlocked,
+      hasOverdue: client.isBlocked,
+    },
+    blockers: [
+      ...(lines.length === 0 ? (['NO_LINES'] as const) : []),
+      ...(client.isBlocked && adds ? (['CLIENT_BLOCKED'] as const) : []),
+      ...(client.warnings.length > 0 && doc.type === 'FACTURE'
+        ? (['CLIENT_IDENTITY_INCOMPLETE'] as const)
+        : []),
+      ...(client.verification.nif === 'UNVERIFIED' && doc.type === 'FACTURE'
+        ? (['CLIENT_UNVERIFIED'] as const)
+        : []),
+    ],
+    version: doc.version + 1,
+  };
+}
+
+function blank(type: api.SalesDocumentType, clientId: string): Doc {
+  const client = clientOf(clientId);
+  const id = uuid();
+  const doc: Doc = {
+    id,
+    type,
+    status: 'DRAFT',
+    number: null,
+    draftRef: `BR-${id.slice(-6).toUpperCase()}`,
+    invoiceKind: type === 'FACTURE' ? 'STANDARD' : null,
+    avoirKind: null,
+    issueDate: TODAY,
+    dueDate: type === 'FACTURE' ? day(client.paymentTermDays) : null,
+    clientId,
+    clientCode: client.code,
+    clientName: client.legalName,
+    clientNameAr: client.legalNameAr,
+    channel: 'OFFICE',
+    totalHt: '0',
+    totalTtc: '0',
+    settledAmount: '0',
+    creditedAmount: '0',
+    settlementStatus: 'UNPAID',
+    cancellationStatus: 'NONE',
+    fulfilmentStatus: type === 'BC' || type === 'BL' ? 'OPEN' : 'NOT_APPLICABLE',
+    version: 1,
+    validUntil: type === 'DEVIS' ? day(30) : null,
+    deliveryDate: null,
+    periodStart: null,
+    periodEnd: null,
+    avoirReason: null,
+    correctsId: null,
+    warehouseId: DEPOT_A.id,
+    paymentTerms: client.paymentTermDays === 0 ? 'CASH' : 'ON_CREDIT',
+    globalDiscountRate: '0',
+    customerOrderRef: null,
+    deliveryAddress: null,
+    vehiclePlate: null,
+    driverName: null,
+    driverIdNumber: null,
+    notes: null,
+    internalNotes: null,
+    lines: [],
+    taxes: [],
+    totals: {
+      grossHt: '0',
+      lineDiscount: '0',
+      globalDiscount: '0',
+      ht: '0',
+      tva: '0',
+      ttc: '0',
+      stampDuty: '0',
+      netPayable: '0',
+    },
+    amountInWords: null,
+    chain: [],
+    credit: null,
+    blockers: [],
+    integrity: null,
+    createdBy: 'Karim Benali',
+    validatedBy: null,
+    validatedAt: null,
+  };
+  return doc;
+}
+
+const step = (doc: Doc) => ({
+  id: doc.id,
+  type: doc.type,
+  status: doc.status,
+  number: doc.number,
+  draftRef: doc.draftRef,
+  issueDate: doc.issueDate,
+  totalTtc: doc.totalTtc,
+  isCurrent: false,
+});
+
+function validated(doc: Doc, date = doc.issueDate, by = 'Karim Benali'): Doc {
+  last[doc.type] += 1;
+  return {
+    ...doc,
+    status: 'VALIDATED',
+    number: `${PREFIX[doc.type]}-${date.slice(0, 4)}-${String(last[doc.type]).padStart(6, '0')}`,
+    draftRef: null,
+    credit: null,
+    blockers: [],
+    validatedAt: date === TODAY ? new Date().toISOString() : `${date}T10:24:00.000Z`,
+    validatedBy: by,
+    integrity: {
+      sequenceNo: String(last[doc.type]),
+      recordHash: `9f41c7${doc.id.slice(-6)}e08ab25d6c`.padEnd(64, '3a7e10b9'),
+    },
+    version: doc.version + 1,
+  };
+}
+
+/** A company that has been working for a few weeks. */
+function seed(): Doc[] {
+  const docs: Doc[] = [];
+  const line = (sku: string, quantity: string, extra: Partial<LineInput> = {}): LineInput => ({
+    productId: PRODUCTS.find((item) => item.sku === sku)?.id ?? null,
+    quantity,
+    ...extra,
+  });
+  const make = (
+    type: api.SalesDocumentType,
+    client: number,
+    days: number,
+    inputs: LineInput[],
+    state: Partial<Doc> = {},
+    done = true,
+  ) => {
+    const clientId = found(CLIENTS[client]).id;
+    const start = { ...blank(type, clientId), issueDate: day(days) };
+    if (type === 'FACTURE') start.dueDate = day(days + clientOf(clientId).paymentTermDays);
+    const doc = priced(start, {}, inputs);
+    const made = { ...(done ? validated(doc, day(days)) : doc), ...state };
+    docs.push(made);
+    return made;
+  };
+  const chainOf = (...items: Doc[]) => {
+    for (const doc of items) {
+      doc.chain = items.map((item) => ({ ...step(item), isCurrent: item === doc }));
+    }
+  };
+  const basket = [
+    line('CAF-0250', '10'),
+    line('TOM-0800', '25', { discountRate: '2' }),
+    line('JUS-1000', '60'),
+    line('COU-1000', '30', { warehouseId: DEPOT_B.id }),
+    line('SAV-0400', '12', { warehouseId: DEPOT_B.id }),
+    line('LES-3000', '20'),
+    line('GAU-0090', '30'),
+    line('GAU-0090', '3', { isFreeGoods: true }),
+    line('EAU-1500', '80'),
+  ];
+  make('FACTURE', 3, -104, [line('TOM-0400', '120'), line('CAF-0250', '60')], {
+    settlementStatus: 'UNPAID',
+  });
+  make('FACTURE', 1, -46, [line('CAF-0250', '80'), line('GAU-0090', '200')], {
+    settlementStatus: 'PARTIAL',
+    settledAmount: '400000',
+  });
+  make('FACTURE', 6, -21, [line('LES-3000', '40')], {}).settlementStatus = 'PAID';
+  const paid = found(docs.at(-1));
+  paid.settledAmount = paid.totalTtc;
+  make('BL', 1, -9, [line('JUS-1000', '120'), line('EAU-1500', '200')]);
+  make('BL', 1, -6, [line('TOM-0800', '40'), line('HUI-5000', '12')]);
+  make('BL', 4, -5, [line('COU-1000', '60')]);
+  make('BC', 1, -2, [line('CAF-0250', '100'), line('GAU-0090', '50')]);
+  make('DEVIS', 5, -2, [line('CAF-0250', '6'), line('SAV-0400', '4')]);
+  const credited = make('FACTURE', 2, -4, [line('TOP-0500', '20'), line('COU-1000', '18')]);
+  const avoir = make('AVOIR', 2, -1, [line('TOP-0500', '3')], {
+    avoirKind: 'PARTIAL',
+    avoirReason: 'RETURN',
+    correctsId: credited.id,
+  });
+  credited.creditedAmount = avoir.totalTtc;
+  credited.cancellationStatus = 'PARTIALLY_CREDITED';
+  chainOf(credited, avoir);
+
+  const devis = make('DEVIS', 0, -3, basket);
+  const bc = make('BC', 0, -3, basket, { fulfilmentStatus: 'COMPLETE' });
+  const bl = make('BL', 0, -1, basket, { fulfilmentStatus: 'COMPLETE' });
+  const facture = make(
+    'FACTURE',
+    0,
+    0,
+    basket.map((input, index) => ({ ...input, sourceLineId: found(bl.lines[index]).id })),
+    {},
+    false,
+  );
+  chainOf(devis, bc, bl, facture);
+  make('DEVIS', 4, 0, [line('HUI-5000', '20'), line('SEM-0025', '40')], {}, false);
+  return docs;
+}
+
+/** What `sales` shares with the other areas of the sample company. */
+export const DOCUMENTS: Doc[] = seed();
+const documentOf = (id: string) => found(DOCUMENTS.find((item) => item.id === id));
+
+const replace = (doc: Doc): Doc => {
+  const index = DOCUMENTS.findIndex((item) => item.id === doc.id);
+  if (index < 0) DOCUMENTS.push(doc);
+  else DOCUMENTS[index] = doc;
+  for (const other of DOCUMENTS) {
+    other.chain = other.chain.map((item) =>
+      item.id === doc.id ? { ...step(doc), isCurrent: item.isCurrent } : item,
+    );
+  }
+  return doc;
+};
+
+const headerOf = (
+  body: Omit<Header, 'dueDate'> & { dueDate?: string | null | undefined },
+): Header => {
+  const { ...rest } = body as Header & { lines?: unknown; version?: unknown; clientId?: unknown };
+  delete rest.lines;
+  delete rest.version;
+  delete rest.clientId;
+  return rest;
+};
+
+/** The next paper of the chain, with what is left. */
+function follow(source: Doc, type: api.SalesDocumentType, extra: Partial<Doc> = {}): Doc {
+  const next = priced(
+    { ...blank(type, source.clientId), ...extra },
+    { warehouseId: source.warehouseId ?? DEPOT_A.id },
+    source.lines.map((line) => ({
+      productId: line.productId,
+      packagingId: line.packagingId ?? undefined,
+      quantity: line.quantity,
+      description: line.description,
+      unitPriceHt: line.unitPriceHt,
+      discountRate: line.discountRate,
+      isFreeGoods: line.isFreeGoods,
+      warehouseId: line.warehouseId ?? undefined,
+      sourceLineId: line.id,
+    })),
+  );
+  const before = source.chain.length > 0 ? source.chain : [{ ...step(source) }];
+  const chain = [...before, step(next)];
+  for (const doc of [...DOCUMENTS, next]) {
+    if (chain.some((item) => item.id === doc.id)) {
+      doc.chain = chain.map((item) => ({ ...item, isCurrent: item.id === doc.id }));
+    }
+  }
+  return replace(next);
+}
+
+export const sales: MockArea = () => [
+  route(api.salesDocuments.list, ({ query }) =>
+    page(
+      DOCUMENTS.filter(
+        (doc) =>
+          doc.status !== 'DISCARDED' &&
+          (!query.type || doc.type === query.type) &&
+          (!query.status || doc.status === query.status) &&
+          (!query.clientId || doc.clientId === query.clientId) &&
+          (!query.settlement ||
+            (doc.status === 'VALIDATED' && doc.settlementStatus === query.settlement)) &&
+          (!query.fulfilment || doc.fulfilmentStatus === query.fulfilment) &&
+          (!query.from || doc.issueDate >= query.from) &&
+          (!query.to || doc.issueDate <= query.to) &&
+          (!query.overdue ||
+            (doc.status === 'VALIDATED' &&
+              doc.settlementStatus !== 'PAID' &&
+              doc.dueDate !== null &&
+              doc.dueDate < TODAY)) &&
+          matches(
+            query.q,
+            doc.number,
+            doc.draftRef,
+            doc.clientName,
+            doc.clientNameAr,
+            doc.clientCode,
+          ),
+      ).toSorted((a, b) => b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id)),
+    ),
+  ),
+  // Before `:id`, which would match the word too.
+  route(api.salesDocuments.recapCandidates, ({ query }) => {
+    const groups = Object.entries(
+      Object.groupBy(
+        DOCUMENTS.filter(
+          (doc) =>
+            doc.type === 'BL' &&
+            doc.status === 'VALIDATED' &&
+            doc.fulfilmentStatus === 'OPEN' &&
+            doc.issueDate.startsWith(query.month) &&
+            (!query.clientId || doc.clientId === query.clientId),
+        ),
+        (doc) => doc.clientId,
+      ),
+    );
+    return {
+      items: groups.map(([clientId, group = []]) => {
+        const client = clientOf(clientId);
+        return {
+          clientId,
+          clientName: client.legalName,
+          clientNameAr: client.legalNameAr,
+          isRegular: client.isRegular,
+          totalTtc: sum(group.map(({ totalTtc }) => totalTtc)),
+          deliveries: group.map((doc) => ({
+            id: doc.id,
+            number: doc.number ?? '',
+            issueDate: doc.issueDate,
+            totalTtc: doc.totalTtc,
+          })),
+        };
+      }),
+    };
+  }),
+  route(api.salesDocuments.recap, ({ body }) => {
+    if (body.month >= TODAY.slice(0, 7)) throw new MockProblem('sales.recap_month_open');
+    const sources = DOCUMENTS.filter(
+      (doc) =>
+        doc.type === 'BL' &&
+        doc.clientId === body.clientId &&
+        doc.fulfilmentStatus === 'OPEN' &&
+        doc.issueDate.startsWith(body.month),
+    );
+    const [first] = sources;
+    if (!first) throw new MockProblem('sales.recap_nothing_to_invoice');
+    return follow({ ...first, lines: sources.flatMap(({ lines }) => lines) }, 'FACTURE', {
+      invoiceKind: 'RECAPITULATIVE',
+    });
+  }),
+  route(api.salesDocuments.get, ({ params }) => documentOf(params.id)),
+  route(api.salesDocuments.create, ({ body }) => {
+    const doc = priced(
+      blank(body.type, body.clientId),
+      headerOf(body as Header),
+      body.lines as LineInput[],
+    );
+    doc.chain = [{ ...step(doc), isCurrent: true }];
+    return replace(doc);
+  }),
+  route(api.salesDocuments.save, ({ params, body }) => {
+    const doc = documentOf(params.id);
+    if (doc.status !== 'DRAFT') throw new MockProblem('resource.invalid_state');
+    if (doc.version !== body.version) throw new MockProblem('resource.version_conflict');
+    const client = clientOf(body.clientId);
+    return replace(
+      priced(
+        {
+          ...doc,
+          clientId: client.id,
+          clientCode: client.code,
+          clientName: client.legalName,
+          clientNameAr: client.legalNameAr,
+        },
+        headerOf(body as Header),
+        body.lines as LineInput[],
+      ),
+    );
+  }),
+  route(api.salesDocuments.discard, ({ params }) => {
+    documentOf(params.id).status = 'DISCARDED';
+    return null;
+  }),
+  route(api.salesDocuments.validate, ({ params, body, approval }) => {
+    const doc = documentOf(params.id);
+    if (doc.version !== body.version) throw new MockProblem('resource.version_conflict');
+    const [blocker] = doc.blockers;
+    if (blocker) {
+      throw new MockProblem(
+        (
+          {
+            NO_LINES: 'sales.document_empty',
+            CLIENT_BLOCKED: 'sales.client_blocked',
+            CLIENT_IDENTITY_INCOMPLETE: 'sales.client_identity_incomplete',
+            CLIENT_UNVERIFIED: 'sales.client_unverified',
+            RULESET_MISSING: 'fiscal.ruleset_missing',
+            BL_AUTHORIZATION_MISSING: 'sales.bl_authorization_missing',
+          } as const
+        )[blocker],
+        blocker === 'CLIENT_BLOCKED' ? { approvable: 'sales.credit_limit.override' } : {},
+      );
+    }
+    if (compare(doc.totalTtc, body.expectedTotalTtc) !== 0) {
+      throw new MockProblem('sales.total_changed', {
+        params: { expected: body.expectedTotalTtc, actual: doc.totalTtc },
+      });
+    }
+    if (doc.credit?.isExceeded && !body.payment && !approval) {
+      throw new MockProblem('sales.credit_limit_exceeded', {
+        params: { limit: doc.credit.before.limit, exposureAfter: doc.credit.exposureAfter },
+        approvable: 'sales.credit_limit.override',
+      });
+    }
+    const paid = body.payment ? (body.payment.amount ?? doc.totalTtc) : '0';
+    const stampDuty = body.payment?.mode === 'CASH' ? sampleStamp(paid) : '0';
+    const done = validated(doc);
+    done.settledAmount = paid;
+    done.settlementStatus = isZero(paid)
+      ? 'UNPAID'
+      : compare(paid, doc.totalTtc) >= 0
+        ? 'PAID'
+        : 'PARTIAL';
+    done.totals = {
+      ...done.totals,
+      stampDuty,
+      netPayable: add(done.totalTtc, stampDuty),
+    };
+    const client = clientOf(doc.clientId);
+    if (doc.type === 'FACTURE') client.balance = add(client.balance, subtract(doc.totalTtc, paid));
+    if (doc.type === 'BL') client.uninvoiced = add(client.uninvoiced, doc.totalTtc);
+    if (doc.type === 'AVOIR') {
+      client.balance = add(client.balance, negate(doc.totalTtc));
+      const origin = DOCUMENTS.find((item) => item.id === doc.correctsId);
+      if (origin) {
+        origin.creditedAmount = add(origin.creditedAmount, doc.totalTtc);
+        origin.cancellationStatus =
+          compare(origin.creditedAmount, origin.totalTtc) >= 0 ? 'CANCELLED' : 'PARTIALLY_CREDITED';
+      }
+    }
+    // The papers before this one in the chain have now been delivered or invoiced.
+    for (const { id } of doc.chain) {
+      const other = DOCUMENTS.find((item) => item.id === id);
+      const closes =
+        (other?.type === 'BC' && (doc.type === 'BL' || doc.type === 'FACTURE')) ||
+        (other?.type === 'BL' && doc.type === 'FACTURE');
+      if (other && closes) other.fulfilmentStatus = 'COMPLETE';
+    }
+    if (doc.type === 'BL' || doc.type === 'FACTURE') {
+      for (const line of doc.lines) {
+        const there = PRODUCTS.find((item) => item.id === line.productId)?.stock.find(
+          (item) => item.warehouseId === line.warehouseId,
+        );
+        if (there && !doc.chain.some(({ type }) => type === 'BL' && doc.type === 'FACTURE')) {
+          there.onHand = subtract(there.onHand, line.baseQuantity);
+        }
+      }
+    }
+    if (body.payment?.mode === 'CASH') CASH.balance = add(CASH.balance, add(paid, stampDuty));
+    return {
+      document: replace(done),
+      receipt: body.payment
+        ? {
+            paymentId: uuid(),
+            number: `RC-${TODAY.slice(0, 4)}-${String(218 + last.FACTURE).padStart(6, '0')}`,
+            mode: body.payment.mode,
+            amount: paid,
+            stampDuty,
+            cashDue: add(paid, stampDuty),
+          }
+        : null,
+    };
+  }),
+  route(api.salesDocuments.convert, ({ params, body }) => follow(documentOf(params.id), body.to)),
+  route(api.salesDocuments.close, ({ params }) => {
+    const doc = documentOf(params.id);
+    doc.fulfilmentStatus = 'CLOSED';
+    return doc;
+  }),
+  route(api.salesDocuments.creditNote, ({ params, body }) => {
+    const source = documentOf(params.id);
+    if (source.cancellationStatus === 'CANCELLED') throw new MockProblem('resource.invalid_state');
+    return follow(source, 'AVOIR', {
+      avoirKind: 'FULL',
+      avoirReason: body.reason,
+      correctsId: source.id,
+      notes: body.note ?? null,
+    });
+  }),
+];
+export const soldOn = (date: string): Doc[] =>
+  DOCUMENTS.filter((doc) => doc.status === 'VALIDATED' && doc.issueDate === date);

@@ -7,6 +7,10 @@ import {
 import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
+import { catalog } from './catalog.js';
+import { clients } from './clients.js';
+import { sales } from './sales.js';
+import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
 
 /** Sample company for design work. Every name is invented. */
@@ -50,7 +54,7 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 };
 
 /** One line per area, from `mock/<area>.ts`. */
-const AREAS: readonly MockArea[] = [];
+const AREAS: readonly MockArea[] = [catalog, clients, sales, treasury];
 
 export interface MockState {
   me: Me | null;
@@ -182,6 +186,13 @@ export function createRoutes(state: MockState, signIn: () => Me) {
         user: { ...signed.user, mustChangePassword: body.password === 'provisoire' },
       };
       return state.me;
+    }),
+    route(session.approve, ({ body }) => {
+      const supervisor = state.users.find((user) => user.username === body.username);
+      if (!supervisor?.hasPin || body.pin === '000000') {
+        throw new MockProblem('auth.approval_invalid');
+      }
+      return { token: uuid(), expiresAt: new Date(Date.now() + 120_000).toISOString() };
     }),
     route(session.logout, () => {
       state.me = null;
@@ -323,6 +334,7 @@ export function install(): void {
   Reflect.deleteProperty(globalThis, 'EventSource');
   globalThis.fetch = createMockFetch(createRoutes(state, signIn), {
     delayMs: 80,
+    rights: () => state.rights,
     headers: () => ({ 'x-entitlements-version': state.rights.revision }),
   });
 }
