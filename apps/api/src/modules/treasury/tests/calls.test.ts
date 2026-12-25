@@ -199,7 +199,7 @@ describe('a van', () => {
     const payloads = await w.db.withTenant(w.current(), (tx) =>
       transactionSerializer.payloads(tx, [record.id]),
     );
-    expect(canonicalize(payloads.get(record.id))).toBe(entry.canonicalText);
+    expect(canonicalize(payloads.get(record.id)!)).toBe(entry.canonicalText);
     return { anomalies, entry };
   }
   let tourId: string;

@@ -1,7 +1,13 @@
-import type { LoadLine, Tariff, TourClient, TourProduct, TourSections } from '@zaki/contracts';
+import type {
+  LoadLine,
+  SectionUpdate,
+  Tariff,
+  TourClient,
+  TourProduct,
+  TourSections,
+} from '@zaki/contracts';
 import { chainGenesis, sha256Hex } from '@zaki/fiscal-engine';
 import { makeSnapshot } from '@zaki/ui/testing';
-import type { SectionUpdate } from '../src/engine/index.js';
 
 /** An invented day for design work and tests. Real data comes from the office. */
 

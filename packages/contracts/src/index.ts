@@ -25,3 +25,4 @@ export {
 } from './printing.js';
 /** Control plane endpoints and shapes, as `platform.tenants.list`. */
 export * as platform from './platform.js';
+export * from './vans.js';
