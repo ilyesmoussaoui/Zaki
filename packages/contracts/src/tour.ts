@@ -148,35 +148,41 @@ export type TourProduct = z.infer<typeof tourProduct>;
 /** The prices of one group of clients. Clients who pay the same share one tariff. */
 export const tariff = z.object({
   id: z.string(),
-  prices: z.array(
+  products: z.array(
     z.object({
-      packagingId: uuid,
-      /** Rising quantities of that packaging. The last row reached applies. */
-      steps: z
-        .array(
-          z.object({
-            minQuantity: positiveDecimalString,
-            unitPriceHt: positiveDecimalString,
-            discountRate: z.string(),
-            priceListItemId: uuid.nullable(),
-          }),
-        )
-        .min(1),
-    }),
-  ),
-  promotions: z.array(
-    z.object({
-      id: uuid,
-      kind: z.enum(['FREE_UNITS', 'PERCENT_DISCOUNT', 'AMOUNT_DISCOUNT']),
       productId: uuid,
-      /** Packaging that is counted. Null: base units. */
-      packagingId: uuid.nullable(),
-      buyQuantity: positiveDecimalString,
-      freeProductId: uuid.nullable(),
-      freePackagingId: uuid.nullable(),
-      freeQuantity: positiveDecimalString.nullable(),
-      discountValue: positiveDecimalString.nullable(),
-      isRepeatable: z.boolean(),
+      /** Negotiated prices, then the client's tier, then the base list. The first match wins. */
+      sources: z.array(
+        z.object({
+          rule: z.enum(['CLIENT', 'TIER', 'BASE']),
+          priceListId: uuid,
+          rows: z.array(
+            z.object({
+              id: uuid,
+              packagingId: uuid,
+              /** In units of that packaging. */
+              minQuantity: positiveDecimalString,
+              unitPriceHt: positiveDecimalString,
+              discountRate: z.string(),
+            }),
+          ),
+        }),
+      ),
+      /** Promotions already known to concern this product, these clients and this day. */
+      offers: z.array(
+        z.object({
+          promotionId: uuid,
+          kind: z.enum(['FREE_UNITS', 'PERCENT_DISCOUNT', 'AMOUNT_DISCOUNT']),
+          /** Packaging that is counted. Null: base units. */
+          countedPackagingId: uuid.nullable(),
+          buyQuantity: positiveDecimalString,
+          isRepeatable: z.boolean(),
+          discountValue: positiveDecimalString.nullable(),
+          free: z
+            .object({ productId: uuid, packagingId: uuid, quantity: positiveDecimalString })
+            .nullable(),
+        }),
+      ),
     }),
   ),
 });

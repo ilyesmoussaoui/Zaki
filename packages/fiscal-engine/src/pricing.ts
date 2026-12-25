@@ -1,141 +1,229 @@
-import { D, Decimal, FiscalError, round4, ZERO, type Amount } from './decimal.js';
+import { D, round4, roundMoney, ZERO, type Decimal } from './decimal.js';
 
 /**
- * From a resolved tariff to a price: SPEC.md, section 7. Which list and which promotions concern
- * a client is decided by the catalogue. What follows is the same sum in the office and on a van
- * without a network.
+ * The price of a line, from what a price list and the promotions say. Pure, so the office and a
+ * van without network give the client the same dinar.
  */
-export interface PriceStep {
-  /** In units of the packaging. */
-  readonly minQuantity: Amount;
-  readonly unitPriceHt: Amount;
-  /** Percent. */
-  readonly discountRate: Amount;
-  readonly priceListItemId: string | null;
-}
+export type PriceRule = 'OVERRIDE' | 'CLIENT' | 'TIER' | 'BASE' | 'NONE';
 
-export interface PromotionRule {
+export interface PackagingFacts {
   readonly id: string;
-  readonly kind: 'FREE_UNITS' | 'PERCENT_DISCOUNT' | 'AMOUNT_DISCOUNT';
-  readonly productId: string;
-  /** Packaging that is counted. Null: base units. */
-  readonly packagingId: string | null;
-  readonly buyQuantity: Amount;
-  readonly freeProductId: string | null;
-  readonly freePackagingId: string | null;
-  readonly freeQuantity: Amount | null;
-  /** Percent, or dinars off each unit of the counted packaging. */
-  readonly discountValue: Amount | null;
-  readonly isRepeatable: boolean;
+  readonly baseQuantity: Decimal;
 }
-
-export interface SoldQuantity {
-  readonly productId: string;
-  readonly packagingId: string;
-  /** Number of packagings. */
-  readonly quantity: Amount;
-}
-
-export interface LinePrice {
-  /** For one unit of the packaging, before discount. */
+/** One row of a price list: from this quantity on, one unit of this packaging costs that. */
+export interface PriceRow {
+  readonly id: string;
+  readonly packaging: PackagingFacts;
+  readonly minQuantity: Decimal;
   readonly unitPriceHt: Decimal;
-  /** Percent, every discount combined. */
   readonly discountRate: Decimal;
+}
+/** The rows of one list for one product. */
+export interface PriceSource {
+  readonly rule: Extract<PriceRule, 'CLIENT' | 'TIER' | 'BASE'>;
+  readonly priceListId: string;
+  readonly rows: readonly PriceRow[];
+}
+export interface ListPrice {
+  readonly rule: PriceRule;
+  readonly priceListId: string | null;
   readonly priceListItemId: string | null;
-  readonly promotionId: string | null;
-  readonly freeGoods: readonly {
-    readonly promotionId: string;
+  readonly unitPriceHt: Decimal;
+  readonly volumeDiscountRate: Decimal;
+}
+
+/**
+ * First match wins, in the order of `sources`: negotiated price, the client's tier, base price.
+ *
+ * Inside a list, a row for the packaging asked for wins. Otherwise the price is converted from
+ * another packaging, the nearest smaller one first: twelve cartons at the price of the pack are
+ * priced correctly, while a pallet price must not leak down to a single bottle.
+ */
+export function resolvePrice(
+  sources: readonly PriceSource[],
+  asked: PackagingFacts,
+  quantity: Decimal,
+): ListPrice | null {
+  for (const source of sources) {
+    const row = bestRow(source.rows, asked, quantity);
+    if (!row) continue;
+    const factor = asked.baseQuantity.div(row.packaging.baseQuantity);
+    return {
+      rule: source.rule,
+      priceListId: source.priceListId,
+      priceListItemId: row.id,
+      unitPriceHt:
+        row.packaging.id === asked.id ? row.unitPriceHt : round4(row.unitPriceHt.mul(factor)),
+      volumeDiscountRate: row.discountRate,
+    };
+  }
+  return null;
+}
+
+function bestRow(
+  rows: readonly PriceRow[],
+  asked: PackagingFacts,
+  quantity: Decimal,
+): PriceRow | null {
+  const base = quantity.mul(asked.baseQuantity);
+  const distance = (p: PackagingFacts): readonly [number, Decimal] => {
+    if (p.id === asked.id) return [0, ZERO];
+    const gap = asked.baseQuantity.minus(p.baseQuantity);
+    return gap.gte(0) ? [1, gap] : [2, gap.neg()];
+  };
+  const reached = rows.filter((row) => base.gte(row.minQuantity.mul(row.packaging.baseQuantity)));
+  const [first] = [...reached].sort((a, b) => {
+    const [groupA, gapA] = distance(a.packaging);
+    const [groupB, gapB] = distance(b.packaging);
+    return groupA - groupB || gapA.cmp(gapB) || b.minQuantity.cmp(a.minQuantity);
+  });
+  return first ?? null;
+}
+
+// Promotions ---------------------------------------------------------------------------
+
+export type PromotionKind = 'FREE_UNITS' | 'PERCENT_DISCOUNT' | 'AMOUNT_DISCOUNT';
+
+/** A rule already known to apply to this product, client and date. */
+export interface PromotionOffer {
+  readonly promotionId: string;
+  readonly kind: PromotionKind;
+  /** The packaging that is counted. One base unit when the rule names none. */
+  readonly countedBase: Decimal;
+  readonly buyQuantity: Decimal;
+  readonly isRepeatable: boolean;
+  readonly discountValue: Decimal | null;
+  readonly free: {
     readonly productId: string;
     readonly packagingId: string;
+    readonly packagingBase: Decimal;
     readonly quantity: Decimal;
-  }[];
+  } | null;
+}
+export interface FreeUnits {
+  readonly promotionId: string;
+  readonly productId: string;
+  readonly packagingId: string;
+  readonly quantity: Decimal;
+  readonly baseQuantity: Decimal;
+}
+export interface PricedLine {
+  readonly rule: PriceRule;
+  readonly priceListId: string | null;
+  readonly priceListItemId: string | null;
+  readonly unitPriceHt: Decimal | null;
+  readonly volumeDiscountRate: Decimal;
+  /** Everything together, in percent, as stored on the line. */
+  readonly discountRate: Decimal;
+  readonly promotionId: string | null;
+  readonly lineHt: Decimal | null;
+  readonly freeUnits: FreeUnits | null;
 }
 
-/** The last step whose quantity is reached. Null when no price is defined for this quantity. */
-export function priceStep<S extends PriceStep>(steps: readonly S[], quantity: Amount): S | null {
-  const wanted = D(quantity);
-  return steps.reduce<S | null>(
-    (best, step) =>
-      wanted.gte(step.minQuantity) && (!best || D(step.minQuantity).gt(best.minQuantity))
-        ? step
-        : best,
-    null,
-  );
+const ONE = D('1');
+const HUNDRED = D('100');
+const keepOf = (rate: Decimal) => ONE.minus(rate.div(HUNDRED));
+
+/** Line net HT: the only place where a line is rounded (fiscal-dz.md, 5.1). */
+export const lineNet = (quantity: Decimal, unitPriceHt: Decimal, discountRate: Decimal): Decimal =>
+  roundMoney(quantity.mul(unitPriceHt).mul(keepOf(discountRate)));
+
+export interface TypedByUser {
+  readonly unitPriceHt?: Decimal | undefined;
+  readonly discountRate?: Decimal | undefined;
 }
 
 /**
- * `factors` gives the base units of each packaging. When several discounts of one kind are
- * reached, the most demanding one applies, so buying more never costs more per unit.
+ * Price list, then volume discount, then the best promotion, then bonus goods. What the seller
+ * typed replaces the price or the discount, and bonus goods still apply.
  */
 export function priceLine(input: {
-  readonly sold: SoldQuantity;
-  readonly steps: readonly PriceStep[];
-  readonly promotions: readonly PromotionRule[];
-  readonly factors: ReadonlyMap<string, Amount>;
-}): LinePrice | null {
-  const { sold, factors } = input;
-  const step = priceStep(input.steps, sold.quantity);
-  if (!step) return null;
-  const factorOf = (packagingId: string | null): Decimal => {
-    if (packagingId === null) return new Decimal(1);
-    const factor = factors.get(packagingId);
-    if (factor === undefined) throw new FiscalError('PACKAGING_UNKNOWN', { packagingId });
-    return D(factor);
-  };
-  const base = D(sold.quantity).times(factorOf(sold.packagingId));
-  const reached = input.promotions
-    .filter((rule) => rule.productId === sold.productId)
-    .map((rule) => ({ rule, counted: base.div(factorOf(rule.packagingId)) }))
-    .filter(({ rule, counted }) => counted.gte(rule.buyQuantity));
-  const strongest = (free: boolean) =>
-    reached
-      .filter(({ rule }) => (rule.kind === 'FREE_UNITS') === free)
-      .reduce<(typeof reached)[number] | null>(
-        (best, one) =>
-          !best ||
-          D(one.rule.buyQuantity)
-            .times(factorOf(one.rule.packagingId))
-            .gt(D(best.rule.buyQuantity).times(factorOf(best.rule.packagingId)))
-            ? one
-            : best,
-        null,
-      );
-
-  let unitPriceHt = round4(step.unitPriceHt);
-  let kept = new Decimal(100).minus(step.discountRate).div(100);
-  const reduction = strongest(false);
-  if (reduction?.rule.kind === 'PERCENT_DISCOUNT') {
-    kept = kept.times(new Decimal(100).minus(reduction.rule.discountValue ?? ZERO).div(100));
-  } else if (reduction) {
-    const perUnit = D(reduction.rule.discountValue ?? ZERO)
-      .times(factorOf(sold.packagingId))
-      .div(factorOf(reduction.rule.packagingId));
-    unitPriceHt = Decimal.max(ZERO, round4(unitPriceHt.minus(perUnit)));
-  }
-
-  const gift = strongest(true);
-  const times =
-    gift === null
-      ? ZERO
-      : gift.rule.isRepeatable
-        ? gift.counted.divToInt(gift.rule.buyQuantity)
-        : new Decimal(1);
-  const freeGoods =
-    gift?.rule.freeQuantity == null
-      ? []
-      : [
-          {
-            promotionId: gift.rule.id,
-            productId: gift.rule.freeProductId ?? sold.productId,
-            packagingId: gift.rule.freePackagingId ?? gift.rule.packagingId ?? sold.packagingId,
-            quantity: times.times(gift.rule.freeQuantity),
-          },
-        ];
+  readonly asked: PackagingFacts;
+  readonly quantity: Decimal;
+  readonly sources: readonly PriceSource[];
+  readonly offers: readonly PromotionOffer[];
+  readonly typed: TypedByUser;
+}): PricedLine {
+  const { asked, quantity, typed } = input;
+  const list = resolvePrice(input.sources, asked, quantity);
+  const unitPriceHt = typed.unitPriceHt ?? list?.unitPriceHt ?? null;
+  const freeUnits = bestFreeUnits(input.offers, asked, quantity);
+  // A typed price is final: a list discount computed for another price must not reduce it.
+  const volumeDiscountRate =
+    typed.unitPriceHt === undefined ? (list?.volumeDiscountRate ?? ZERO) : ZERO;
+  const promo =
+    unitPriceHt === null || typed.unitPriceHt !== undefined || typed.discountRate !== undefined
+      ? null
+      : bestDiscount(input.offers, asked, quantity, unitPriceHt);
+  const discountRate =
+    typed.discountRate ??
+    round4(ONE.minus(keepOf(volumeDiscountRate).mul(keepOf(promo?.rate ?? ZERO))).mul(HUNDRED));
   return {
+    rule: typed.unitPriceHt !== undefined ? 'OVERRIDE' : (list?.rule ?? 'NONE'),
+    priceListId: typed.unitPriceHt === undefined ? (list?.priceListId ?? null) : null,
+    priceListItemId: typed.unitPriceHt === undefined ? (list?.priceListItemId ?? null) : null,
     unitPriceHt,
-    discountRate: round4(new Decimal(100).minus(kept.times(100))),
-    priceListItemId: step.priceListItemId,
-    promotionId: reduction?.rule.id ?? null,
-    freeGoods,
+    volumeDiscountRate,
+    discountRate,
+    promotionId: promo?.promotionId ?? freeUnits?.promotionId ?? null,
+    lineHt: unitPriceHt === null ? null : lineNet(quantity, unitPriceHt, discountRate),
+    freeUnits,
   };
+}
+
+/** How many times the rule's quantity was bought, whole times only. */
+function timesReached(offer: PromotionOffer, asked: PackagingFacts, quantity: Decimal): Decimal {
+  const counted = quantity.mul(asked.baseQuantity).div(offer.countedBase);
+  const times = counted.div(offer.buyQuantity).floor();
+  return offer.isRepeatable || times.lt(1) ? times : ONE;
+}
+
+/** Offers are not added up. The client gets the most generous one. */
+function bestDiscount(
+  offers: readonly PromotionOffer[],
+  asked: PackagingFacts,
+  quantity: Decimal,
+  unitPriceHt: Decimal,
+): { promotionId: string; rate: Decimal } | null {
+  let best: { promotionId: string; rate: Decimal } | null = null;
+  for (const offer of offers) {
+    if (offer.kind === 'FREE_UNITS' || offer.discountValue === null) continue;
+    if (timesReached(offer, asked, quantity).lt(1)) continue;
+    const rate =
+      offer.kind === 'PERCENT_DISCOUNT'
+        ? offer.discountValue
+        : unitPriceHt.isZero()
+          ? ZERO
+          : offer.discountValue
+              .mul(asked.baseQuantity)
+              .div(offer.countedBase)
+              .div(unitPriceHt)
+              .mul(HUNDRED);
+    const capped = rate.gt(HUNDRED) ? HUNDRED : rate;
+    if (best === null || capped.gt(best.rate)) {
+      best = { promotionId: offer.promotionId, rate: capped };
+    }
+  }
+  return best;
+}
+
+function bestFreeUnits(
+  offers: readonly PromotionOffer[],
+  asked: PackagingFacts,
+  quantity: Decimal,
+): FreeUnits | null {
+  let best: FreeUnits | null = null;
+  for (const offer of offers) {
+    if (offer.kind !== 'FREE_UNITS' || !offer.free) continue;
+    const times = timesReached(offer, asked, quantity);
+    if (times.lt(1)) continue;
+    const given = times.mul(offer.free.quantity);
+    const baseQuantity = given.mul(offer.free.packagingBase);
+    if (best === null || baseQuantity.gt(best.baseQuantity)) {
+      const { productId, packagingId } = offer.free;
+      const { promotionId } = offer;
+      best = { promotionId, productId, packagingId, quantity: given, baseQuantity };
+    }
+  }
+  return best;
 }
