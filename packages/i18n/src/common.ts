@@ -116,6 +116,11 @@ const fr = {
   'errors.entitlements.dependency_missing': 'Un module exigé par ce choix est coupé.',
   'errors.entitlements.module_not_available': 'Ce module n’est pas encore disponible.',
   'errors.license.invalid': 'La licence n’est pas valable.',
+  'errors.device.unauthenticated': 'Cet appareil n’est pas reconnu.',
+  'errors.device.revoked': 'Cet appareil a été retiré par le bureau.',
+  'errors.device.clock_skew': 'L’heure de l’appareil est incorrecte.',
+  'errors.device.quarantined':
+    'L’envoi de cet appareil est arrêté : un document ne correspond pas à son empreinte.',
   'errors.license.clock_rollback':
     'L’horloge du serveur est en retard. Corrigez-la avant de valider un document.',
   'errors.fiscal.ruleset_missing': 'Aucune règle fiscale publiée pour cette date.',
@@ -249,6 +254,10 @@ export const commonMessages: Catalogs<typeof fr> = {
     'errors.entitlements.dependency_missing': 'وحدة يتطلبها هذا الاختيار معطلة.',
     'errors.entitlements.module_not_available': 'هذه الوحدة غير متاحة بعد.',
     'errors.license.invalid': 'الرخصة غير صالحة.',
+    'errors.device.unauthenticated': 'هذا الجهاز غير معروف.',
+    'errors.device.revoked': 'سحب المكتب هذا الجهاز.',
+    'errors.device.clock_skew': 'ساعة الجهاز غير صحيحة.',
+    'errors.device.quarantined': 'توقف إرسال هذا الجهاز: وثيقة لا تطابق بصمتها.',
     'errors.license.clock_rollback': 'ساعة الخادم متأخرة. صححها قبل المصادقة على أي وثيقة.',
     'errors.fiscal.ruleset_missing': 'لا توجد قواعد جبائية منشورة لهذا التاريخ.',
     'errors.fiscal.ruleset_overlap': 'تتداخل هذه التواريخ مع قواعد أخرى منشورة.',

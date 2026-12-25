@@ -20,9 +20,7 @@ export async function webCryptoSigner(keys: CryptoKeyPair): Promise<Signer> {
   return {
     publicKey,
     sign: async (text) =>
-      toBase64Url(
-        new Uint8Array(await crypto.subtle.sign('Ed25519', keys.privateKey, utf8(text))),
-      ),
+      toBase64Url(new Uint8Array(await crypto.subtle.sign('Ed25519', keys.privateKey, utf8(text)))),
   };
 }
 

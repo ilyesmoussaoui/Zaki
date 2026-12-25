@@ -36,6 +36,13 @@ export const ERRORS = {
   'fiscal.ruleset_self_approval': 409,
   'billing.period_not_payable': 409,
   'billing.price_missing': 409,
+  /** Unknown device, bad signature or repeated request. Never says which. */
+  'device.unauthenticated': 401,
+  /** The device was withdrawn. It keeps its records and can no longer send. */
+  'device.revoked': 401,
+  /** `serverTime` lets the device correct the time it signs with. */
+  'device.clock_skew': 401,
+  'device.quarantined': 409,
   'request.rate_limited': 429,
   'server.unexpected': 500,
   'server.unavailable': 503,

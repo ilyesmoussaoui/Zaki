@@ -18,6 +18,7 @@ import {
   AppError,
   fiscalDateOf,
   type ApiModule,
+  type DeviceContext,
   type PlatformContext,
   type PublicContext,
   type RequestMeta,
@@ -28,7 +29,9 @@ import {
   type TenantContext,
   type TenantIdentity,
 } from '../kernel/index.js';
-import { readBody } from './body.js';
+import { createDeviceReader } from '../sync/index.js';
+import { parseBody, readBody, readText } from './body.js';
+import { authenticateDevice } from './device.js';
 import { invalidInput, toAppError } from './errors.js';
 import { KEY_FORMAT, requestHash, runOnce } from './idempotency.js';
 import { openApiFor } from './openapi.js';
@@ -73,6 +76,7 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
   const clock = parts.clock ?? (() => new Date());
   const origin = new URL(config.publicUrl).origin;
   const idempotencyKey = config.key('idempotency');
+  const devices = createDeviceReader(db);
 
   const app = Fastify({
     logger: {
@@ -120,6 +124,18 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
     if (from !== undefined && from !== origin) throw new AppError('auth.forbidden');
   };
 
+  const checkLifecycle = (
+    { lifecycle }: EntitlementSnapshot,
+    allowedUntil: 'READ_ONLY' | 'ARCHIVED' | undefined,
+    writes: boolean,
+  ) => {
+    const allowed =
+      lifecycle === 'ACTIVE' ||
+      allowedUntil === 'ARCHIVED' ||
+      (lifecycle === 'READ_ONLY' && (!writes || allowedUntil === 'READ_ONLY'));
+    if (!allowed) throw new AppError('tenant.read_only');
+  };
+
   const openTenant = async (req: FastifyRequest, reply: FastifyReply, meta: RequestMeta) => {
     const identity = await sessions.readTenant(cookiesOf(req), meta);
     if (!identity) throw new AppError('auth.unauthenticated');
@@ -154,8 +170,13 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
     };
   };
 
-  const parseInput = async (route: Route, req: FastifyRequest, snapshot: EntitlementSnapshot) => {
-    const source = { params: req.params, query: req.query, body: await readBody(req) };
+  const parseInput = async (
+    route: Route,
+    req: FastifyRequest,
+    snapshot: EntitlementSnapshot,
+    readJson: () => unknown = () => readBody(req),
+  ) => {
+    const source = { params: req.params, query: req.query, body: await readJson() };
     const result: Record<string, unknown> = {};
     for (const part of ['params', 'query', 'body'] as const) {
       const schema = restrict(route.endpoint[part], snapshot, 'input');
@@ -210,6 +231,30 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
       return send(route, reply, UNGATED, value);
     }
 
+    if (access.audience === 'device') {
+      const text = await readText(req, access.maxBodyBytes);
+      const device = await authenticateDevice({ devices, cache }, req, text, meta.now);
+      const entitlements = await snapshots.current(device.tenantId, meta.now);
+      reply.header(HEADERS.entitlementsVersion, entitlements.revision);
+      if (!access.kinds.includes(device.kind) || !isOpen(access.gate, entitlements)) {
+        throw new AppError('resource.not_found');
+      }
+      if (device.isQuarantined && !access.allowQuarantined) {
+        throw new AppError('device.quarantined');
+      }
+      checkLifecycle(entitlements, access.allowedUntil, req.method !== 'GET');
+      const ctx: DeviceContext = {
+        ...meta,
+        tenantId: device.tenantId,
+        device,
+        entitlements,
+        reply: controls(reply),
+      };
+      const input = await parseInput(route, req, entitlements, () => parseBody(req, text));
+      const value = await route.handler(input as never, ctx as never, undefined as never);
+      return send(route, reply, entitlements, value);
+    }
+
     const { identity, entitlements } = await openTenant(req, reply, meta);
     // Before every other check, so a closed feature looks like an unknown address.
     if (!isOpen(access.gate, entitlements)) throw new AppError('resource.not_found');
@@ -217,12 +262,7 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
       throw new AppError('auth.password_change_required');
     }
     const writes = req.method !== 'GET';
-    const { lifecycle } = entitlements;
-    const allowed =
-      lifecycle === 'ACTIVE' ||
-      access.allowedUntil === 'ARCHIVED' ||
-      (lifecycle === 'READ_ONLY' && (!writes || access.allowedUntil === 'READ_ONLY'));
-    if (!allowed) throw new AppError('tenant.read_only');
+    checkLifecycle(entitlements, access.allowedUntil, writes);
     if (identity.impersonation && writes && route.endpoint.id !== 'session.logout') {
       throw new AppError('tenant.read_only');
     }
