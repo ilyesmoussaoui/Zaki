@@ -234,8 +234,16 @@ function Findings({ id, name, several }: { id: string; name: string; several: bo
       share: 2.6,
       cell: (row) => (
         <>
-          {row.recordType && t(`record.${row.recordType}`)}{' '}
-          {row.detail['document'] && <Figure>{row.detail['document']}</Figure>}
+          {row.detail['document'] && (
+            <span className="block truncate">
+              <Figure>{row.detail['document']}</Figure>
+            </span>
+          )}
+          {row.recordType && (
+            <span className="block truncate text-label text-ink2">
+              {t(`record.${row.recordType}`)}
+            </span>
+          )}
         </>
       ),
     },
