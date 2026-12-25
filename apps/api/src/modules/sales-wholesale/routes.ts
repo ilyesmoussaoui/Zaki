@@ -28,7 +28,7 @@ export function salesRoutes(deps: SalesDeps): Route[] {
   const drafting = draftingUseCases(deps);
   const drafts = draftUseCases(drafting);
   const conversions = conversionUseCases(deps, drafting);
-  const creditNotes = creditNoteUseCases();
+  const creditNotes = creditNoteUseCases(deps);
   const { validate } = validationUseCases(deps);
   const view = viewUseCases(deps);
   const within = <T>(ctx: TenantContext, work: (tx: TenantTx) => Promise<T>) =>

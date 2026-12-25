@@ -14,6 +14,7 @@ import { computeTotals } from '../domain/totals.js';
 import { requireClient, requireSalesRep, type ClientRow } from '../repository/clients.js';
 import { findDocuments, newIds, type DocumentRow, type LineRow } from '../repository/documents.js';
 import type { SalesDeps } from '../ports.js';
+import { packagingUseCases } from './packaging.js';
 
 export type DraftInput = Omit<z.output<typeof api.salesDocuments.save.body>, 'version'>;
 type LineInput = DraftInput['lines'][number];
@@ -65,6 +66,8 @@ export interface DraftHeader {
   readonly driverIdNumber: string | null;
   readonly notes: string | null;
   readonly internalNotes: string | null;
+  /** As typed. Undefined: what the lines or the earlier documents call for. */
+  readonly packagingDeposits: DraftInput['packagingDeposits'];
 }
 
 /** How long a Devis holds when nobody says otherwise. */
@@ -107,6 +110,7 @@ export async function tvaPolicy(tx: TenantTx, d: DossierContext, client: ClientR
 
 export function draftingUseCases(deps: SalesDeps) {
   const { catalog, fiscal } = deps;
+  const packaging = packagingUseCases(deps);
 
   /** The header a user typed, completed with the client's terms. */
   function headerOf(
@@ -162,6 +166,7 @@ export function draftingUseCases(deps: SalesDeps) {
       driverIdNumber: input.driverIdNumber ?? null,
       notes: input.notes ?? null,
       internalNotes: input.internalNotes ?? null,
+      packagingDeposits: input.packagingDeposits,
     };
   }
 
@@ -176,7 +181,8 @@ export function draftingUseCases(deps: SalesDeps) {
   ): Promise<DraftLine[]> {
     const kept = inputs
       .map((input, index) => ({ input, index }))
-      .filter(({ input }) => !(input.isFreeGoods && input.promotionId));
+      // A promotion works its gifts out again. One that was already delivered stays as it is.
+      .filter(({ input }) => !(input.isFreeGoods && input.promotionId && !input.sourceLineId));
     const productIds = kept.flatMap(({ input }) => (input.productId ? [input.productId] : []));
     const facts = await catalog.products(tx, [...new Set(productIds)]);
     const defaultCode = await tvaPolicy(tx, d, client);
@@ -337,6 +343,13 @@ export function draftingUseCases(deps: SalesDeps) {
     const owner = { tenantId: d.tenantId, dossierId: d.dossierId };
 
     await clearLines(tx, id);
+    const deposit = await packaging.onDraft(tx, d, {
+      id,
+      partnerId: header.partnerId,
+      lines: numbered,
+      sources,
+      chosen: header.packagingDeposits,
+    });
     await tx.salesDocument.updateMany({
       where: { id, dossierId: d.dossierId },
       data: {
@@ -369,7 +382,8 @@ export function draftingUseCases(deps: SalesDeps) {
         totalHt: text4(totals.ht),
         totalTva: text4(totals.tva),
         totalTtc: text4(totals.ttc),
-        netPayable: text4(totals.ttc),
+        packagingDepositTotal: text4(deposit),
+        netPayable: text4(totals.ttc.plus(deposit)),
       },
     });
     await tx.salesDocumentLine.createMany({
@@ -561,5 +575,6 @@ export function headerFrom(
     driverIdNumber: source.driverIdNumber,
     notes: source.notes,
     internalNotes: source.internalNotes,
+    packagingDeposits: undefined,
   };
 }

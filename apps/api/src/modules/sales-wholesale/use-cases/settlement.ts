@@ -3,7 +3,7 @@ import type { ValidationScope } from '../../../platform/kernel/index.js';
 import type { FiscalDz, NewTaxEntry, TaxPartner } from '../../fiscal-dz/index.js';
 import type { SettlementListener } from '../../partners/index.js';
 import { fromDbDate } from '../domain/calendar.js';
-import { D, text4, ZERO } from '../domain/money.js';
+import { D, owedOf, text4, ZERO } from '../domain/money.js';
 import { serviceTvaDue } from '../domain/totals.js';
 
 /** Who the client was on the day of the document, for the tax statements. */
@@ -45,13 +45,13 @@ export const createSalesSettlement = (fiscal: FiscalDz): SettlementListener => (
       where: { id: change.documentId, dossierId: v.dossierId },
       include: { salesDocumentTaxes: true },
     });
-    const ttc = D(document.totalTtc);
+    const owed = owedOf(document);
     const settled = D(change.settledTotal);
     await tx.salesDocument.updateMany({
       where: { id: document.id, dossierId: v.dossierId },
       data: {
         settledAmount: text4(settled),
-        settlementStatus: settled.gte(ttc) ? 'PAID' : settled.gt(ZERO) ? 'PARTIAL' : 'UNPAID',
+        settlementStatus: settled.gte(owed) ? 'PAID' : settled.gt(ZERO) ? 'PARTIAL' : 'UNPAID',
       },
     });
 
@@ -68,7 +68,7 @@ export const createSalesSettlement = (fiscal: FiscalDz): SettlementListener => (
       services.flatMap((tax): NewTaxEntry[] => {
         const due = serviceTvaDue(
           { serviceHt: D(tax.serviceHt), serviceTva: D(tax.serviceTva) },
-          ttc,
+          owed,
           steps,
         );
         if (due.base.eq(ZERO) && due.tva.eq(ZERO)) return [];

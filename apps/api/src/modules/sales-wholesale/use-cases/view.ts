@@ -12,7 +12,7 @@ import {
 import { readCustomFields } from '../../custom-fields/index.js';
 import { fromDbDate, fromNullableDate, toDbDate } from '../domain/calendar.js';
 import { exposureView } from '../domain/credit.js';
-import { D, sum, text4, ZERO, type Money } from '../domain/money.js';
+import { D, owedOf, sum, text4, ZERO, type Money } from '../domain/money.js';
 import { requireClient, termsOf, type ClientRow } from '../repository/clients.js';
 import {
   listDocuments,
@@ -51,6 +51,7 @@ const toSummary = (row: SummaryRow): SummaryView => ({
   channel: row.channel,
   totalHt: row.totalHt.toFixed(4),
   totalTtc: row.totalTtc.toFixed(4),
+  owedAmount: text4(owedOf(row)),
   settledAmount: row.settledAmount.toFixed(4),
   creditedAmount: row.creditedAmount.toFixed(4),
   settlementStatus: row.settlementStatus,
@@ -60,7 +61,7 @@ const toSummary = (row: SummaryRow): SummaryView => ({
 });
 
 export function viewUseCases(deps: SalesDeps) {
-  const { inventory, fiscal } = deps;
+  const { inventory, fiscal, deposits } = deps;
   const assess = assessment(deps);
 
   /** Lines that would take more than is free in their depot. */
@@ -312,6 +313,8 @@ export function viewUseCases(deps: SalesDeps) {
           stampDuty: row.stampDuty.toFixed(4),
           netPayable: row.netPayable.toFixed(4),
         },
+        packagingDeposits: [...((await deposits.read(tx, [id])).get(id) ?? [])],
+        packagingDepositTotal: row.packagingDepositTotal.toFixed(4),
         amountInWords:
           row.amountInWordsFr && row.amountInWordsAr
             ? { fr: row.amountInWordsFr, ar: row.amountInWordsAr }

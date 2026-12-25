@@ -9,7 +9,7 @@ import {
 import { fromDbDate, monthOf } from '../domain/calendar.js';
 import { invalidField } from '../domain/errors.js';
 import { isAmountCorrection } from '../domain/flow.js';
-import { D, text4, ZERO, type Money } from '../domain/money.js';
+import { D, owedOf, text4, ZERO, type Money } from '../domain/money.js';
 import { priceFacts } from '../domain/pricing.js';
 import { computeTotals, type TaxRow } from '../domain/totals.js';
 import type { ClientRow } from '../repository/clients.js';
@@ -242,7 +242,7 @@ export function validationRules(deps: SalesDeps) {
         limit: text4(D(client.account.creditLimit)),
         exposureAfter: text4(credit.after),
       };
-      const isCovered = payment !== null && payment.certain.gte(totalTtc);
+      const isCovered = payment !== null && payment.certain.gte(owedOf(document));
       const { maxOverdueDays } = client.account;
       if (maxOverdueDays !== null && credit.hasOverdue && !isCovered) {
         approvals.credit = await allowOrRefuse(tx, ctx, {

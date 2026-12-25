@@ -6,7 +6,7 @@ import { daysBetween, fromDbDate } from '../domain/calendar.js';
 import { decideCredit, type Balance, type CreditDecision } from '../domain/credit.js';
 import { uninvoicedOf } from '../domain/flow.js';
 import { checkedNumbers, missingFields, type IdentityField } from '../domain/identity.js';
-import { D, sum, ZERO, type Money } from '../domain/money.js';
+import { D, owedOf, sum, ZERO, type Money } from '../domain/money.js';
 import { changedPrices, discountsMore, unitNet, type OfferedLine } from '../domain/pricing.js';
 import { isAcceptable, verificationState } from '../domain/verification.js';
 import { clientChecks, termsOf, type ClientRow } from '../repository/clients.js';
@@ -213,7 +213,7 @@ export function assessment({ catalog, inventory, partners }: SalesDeps) {
       };
       const { oldestDueDate } = view;
       const added = isNewSale(document)
-        ? D(document.totalTtc)
+        ? owedOf(document)
             .minus(await this.released(tx, d, document))
             .minus(paid)
         : ZERO;
@@ -279,7 +279,7 @@ export async function exposureDrop(
             quantity: D(line.quantity),
             used: (used.get(line.id) ?? ZERO).plus(more.get(line.id) ?? ZERO),
           })),
-          D(delivery.totalTtc),
+          { ttc: D(delivery.totalTtc), deposit: D(delivery.packagingDepositTotal) },
         );
       return at(new Map()).minus(at(taken));
     }),

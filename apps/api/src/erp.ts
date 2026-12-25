@@ -168,6 +168,7 @@ export function createErp(parts: {
       partners,
       catalog: catalog.catalog,
       inventory: stock.inventory,
+      deposits: packaging.deposits,
       fiscal: fiscalDz,
       quota: {
         take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
@@ -193,7 +194,7 @@ export function createErp(parts: {
       company: companyPrintSource(files),
       sources: {
         ...treasury.prints,
-        ...salesPrintSources({ partners }),
+        ...salesPrintSources({ partners, deposits: packaging.deposits }),
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
