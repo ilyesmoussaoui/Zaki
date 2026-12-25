@@ -81,7 +81,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'lots', module: 'batch_fefo', phase: 4 },
     { key: 'deposits', module: 'packaging_deposits', phase: 4 },
   ]),
-  section('clients', { module: 'wholesale_core' }, 2, [
+  section('clients', { module: 'wholesale_core' }, null, [
     { key: 'directory' },
     { key: 'statements' },
     { key: 'verifications' },
