@@ -97,8 +97,10 @@ export const salesDocumentPrint = z.object({
       mode: paymentMode,
       /** Cheque number, transfer reference or card authorisation. */
       reference: text,
-      /** Decree 05-468 art. 3. The due date for a credit sale. */
+      /** Decree 05-468 art. 3. The due date when nothing was collected yet. */
       date: optionalDate,
+      /** True when the money came in at validation. A planned cash payment stays false. */
+      isCollected: z.boolean().default(false),
     })
     .nullable()
     .default(null),

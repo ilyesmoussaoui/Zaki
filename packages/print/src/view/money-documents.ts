@@ -1,0 +1,247 @@
+import { amountInWordsAr, amountInWordsFr } from '@zaki/fiscal-engine';
+import {
+  formatAmount,
+  formatCount,
+  formatDate,
+  formatInstant,
+  formatQuantity,
+  formatRate,
+} from '@zaki/i18n';
+import { Decimal } from 'decimal.js';
+import { printMessages } from '../messages.js';
+import type { CustomerStatementPrint, PaymentReceiptPrint, ZClosingPrint } from '../model/index.js';
+import { PrintDataError } from './errors.js';
+import {
+  amountOrNothing,
+  asSentence,
+  dateOrNothing,
+  isZero,
+  partyView,
+  type PrintLocale,
+  refView,
+  sum,
+  translatorFor,
+} from './format.js';
+import type { DocumentView } from './types.js';
+
+const otherLocale = (locale: PrintLocale): PrintLocale => (locale === 'ar' ? 'fr' : 'ar');
+const PLAIN = {
+  isDraft: false,
+  cancelledBy: null,
+  cancelledMark: 'cancelledOther',
+} as const;
+
+export function paymentReceiptView(
+  receipt: PaymentReceiptPrint,
+  locale: PrintLocale,
+): DocumentView {
+  if (!sum([receipt.amount, receipt.stampDuty]).equals(receipt.total)) {
+    throw new PrintDataError(`Receipt ${receipt.number}: amount and stamp duty miss the total`);
+  }
+  const allocated = sum([...receipt.allocations.map((item) => item.amount), receipt.unallocated]);
+  if (!allocated.equals(receipt.amount)) {
+    throw new PrintDataError(`Receipt ${receipt.number}: allocations miss the amount`);
+  }
+  const t = translatorFor(locale);
+  const isRefund = receipt.direction === 'REFUNDED';
+  const titleKey = isRefund ? 'PAYMENT_REFUNDED' : 'PAYMENT_RECEIVED';
+  const introKey = isRefund ? 'wordsRefund' : 'wordsReceipt';
+  return {
+    ...PLAIN,
+    title: t(titleKey),
+    number: receipt.number,
+    paperColour: 'sheet',
+    proof: receipt.proof && {
+      sellerNif: receipt.company.nif ?? '',
+      number: receipt.number,
+      issueDate: receipt.issueDate,
+      totalTtc: receipt.total,
+      ...receipt.proof,
+    },
+    signatures: ['signatureCashier', 'customer'],
+    legal: [
+      ...['title', 'number', 'issueDate', 'company.name', 'partner.name', 'payment.mode'],
+      ...['payment.reference', 'amount', 'stampDuty', 'total', 'words.fr|words.ar', 'slot.proof'],
+    ],
+    view: {
+      title: t(titleKey),
+      titleOther: printMessages[otherLocale(locale)][titleKey],
+      number: receipt.number,
+      issueDate: formatDate(receipt.issueDate),
+      company: partyView(receipt.company, locale),
+      partner: partyView(receipt.partner, locale),
+      payment: {
+        mode: t(receipt.mode),
+        reference: receipt.reference ?? '',
+        bank: receipt.bank ?? '',
+        dueDate: dateOrNothing(receipt.dueDate),
+      },
+      amount: formatAmount(receipt.amount),
+      stampDuty: amountOrNothing(receipt.stampDuty),
+      total: formatAmount(receipt.total),
+      totalLabel: t(isRefund ? 'totalRefunded' : 'totalReceived'),
+      words: {
+        introFr: printMessages.fr[introKey],
+        fr: asSentence(amountInWordsFr(receipt.total)),
+        introAr: printMessages.ar[introKey],
+        ar: `${amountInWordsAr(receipt.total)}.`,
+      },
+      allocations: receipt.allocations.map((item) => ({
+        ...refView(item),
+        amount: formatAmount(item.amount),
+      })),
+      unallocated: amountOrNothing(receipt.unallocated),
+      balanceAfter: receipt.balanceAfter === null ? '' : formatAmount(receipt.balanceAfter),
+      cashier: receipt.cashier ?? '',
+      notes: receipt.notes ?? '',
+    },
+  };
+}
+
+export function customerStatementView(
+  statement: CustomerStatementPrint,
+  locale: PrintLocale,
+): DocumentView {
+  const t = translatorFor(locale);
+  let balance = new Decimal(statement.openingBalance);
+  let debit = new Decimal(0);
+  let credit = new Decimal(0);
+  const entries = statement.entries.map((entry) => {
+    const amount = new Decimal(entry.amount);
+    balance = balance.plus(amount);
+    if (amount.isNegative()) credit = credit.minus(amount);
+    else debit = debit.plus(amount);
+    return {
+      date: formatDate(entry.date),
+      dueDate: dateOrNothing(entry.dueDate),
+      operation: t(entry.kind),
+      reference: entry.reference ?? '',
+      label: entry.label ?? '',
+      debit: amount.isNegative() ? '' : formatAmount(amount.toFixed(4)),
+      credit: amount.isNegative() ? formatAmount(amount.negated().toFixed(4)) : '',
+      balance: formatAmount(balance.toFixed(4)),
+    };
+  });
+  if (!balance.equals(statement.closingBalance)) {
+    throw new PrintDataError(
+      `Closing balance is ${statement.closingBalance}, the entries lead to ${balance.toFixed()}`,
+    );
+  }
+  const { aging } = statement;
+  return {
+    ...PLAIN,
+    title: t('CUSTOMER_STATEMENT'),
+    number: '',
+    paperColour: 'sheet',
+    proof: null,
+    signatures: ['signatureCompany', 'signatureCustomer'],
+    legal: [
+      ...['title', 'range', 'company.name', 'customer.name', 'openingBalance'],
+      ...['entries.date', 'entries.debit', 'entries.credit', 'closingBalance'],
+    ],
+    view: {
+      title: t('CUSTOMER_STATEMENT'),
+      titleOther: printMessages[otherLocale(locale)].CUSTOMER_STATEMENT,
+      range: t('range', { from: formatDate(statement.from), to: formatDate(statement.to) }),
+      company: partyView(statement.company, locale),
+      customer: partyView(statement.customer, locale),
+      openingLabel: t('openingBalance', { date: formatDate(statement.from) }),
+      openingBalance: formatAmount(statement.openingBalance),
+      entries,
+      totalDebit: formatAmount(debit.toFixed(4)),
+      totalCredit: formatAmount(credit.toFixed(4)),
+      closingLabel: t(balance.isNegative() ? 'balanceInFavour' : 'balanceDue'),
+      closingBalance: formatAmount(balance.abs().toFixed(4)),
+      hasAging: aging !== null,
+      aging: {
+        notDue: aging ? formatAmount(aging.notDue) : '',
+        days0To30: aging ? formatAmount(aging.days0To30) : '',
+        days31To60: aging ? formatAmount(aging.days31To60) : '',
+        days61To90: aging ? formatAmount(aging.days61To90) : '',
+        over90: aging ? formatAmount(aging.over90) : '',
+      },
+      creditLimit: amountOrNothing(statement.creditLimit),
+      pendingInstruments: amountOrNothing(statement.pendingInstruments),
+    },
+  };
+}
+
+export function zClosingView(closing: ZClosingPrint, locale: PrintLocale): DocumentView {
+  const { cash, sales } = closing;
+  const expected = sum([cash.opening, cash.receipts, cash.stampDuty, cash.transfers])
+    .minus(cash.refunds)
+    .minus(cash.expenses);
+  if (!expected.equals(cash.expected) || !expected.plus(cash.difference).equals(cash.counted)) {
+    throw new PrintDataError(`Closing ${closing.number}: the cash figures do not add up`);
+  }
+  const t = translatorFor(locale);
+  return {
+    ...PLAIN,
+    title: t('Z_CLOSING'),
+    number: closing.number,
+    paperColour: 'sheet',
+    proof: closing.proof && {
+      sellerNif: closing.company.nif ?? '',
+      number: closing.number,
+      issueDate: closing.businessDate,
+      totalTtc: sales.totalTtc,
+      ...closing.proof,
+    },
+    signatures: ['signatureCashier', 'signatureManager'],
+    legal: [
+      ...['title', 'number', 'businessDate', 'coversFrom', 'company.name', 'cashbox'],
+      ...['cash.opening', 'cash.receipts', 'cash.stampDuty', 'cash.refunds', 'cash.expenses'],
+      ...['cash.transfers', 'cash.expected', 'cash.counted', 'cash.difference'],
+      ...['otherModes.total', 'rates.base', 'rates.tva', 'totalTtc', 'avoirsTtc'],
+      ...['series.first', 'series.last', 'runningTotal', 'slot.proof'],
+    ],
+    view: {
+      title: t('Z_CLOSING'),
+      titleOther: printMessages[otherLocale(locale)].Z_CLOSING,
+      number: closing.number,
+      company: partyView(closing.company, locale),
+      cashbox: closing.cashbox,
+      cashier: closing.cashier ?? '',
+      businessDate: formatDate(closing.businessDate),
+      coversFrom: dateOrNothing(closing.coversFrom),
+      closedAt: formatInstant(closing.closedAt),
+      cash: {
+        opening: formatAmount(cash.opening),
+        receipts: formatAmount(cash.receipts),
+        stampDuty: formatAmount(cash.stampDuty),
+        refunds: formatAmount(cash.refunds),
+        expenses: formatAmount(cash.expenses),
+        transfers: formatAmount(cash.transfers),
+        expected: formatAmount(cash.expected),
+        counted: formatAmount(cash.counted),
+        difference: formatAmount(cash.difference),
+        differenceReason: cash.differenceReason ?? '',
+      },
+      denominations: closing.denominations
+        .filter((item) => item.count > 0)
+        .map((item) => ({
+          value: formatQuantity(item.value),
+          count: formatCount(item.count),
+          total: formatAmount(new Decimal(item.value).times(item.count).toFixed(4)),
+        })),
+      otherModes: closing.otherModes.map((item) => ({
+        mode: t(item.mode),
+        count: formatCount(item.count),
+        total: formatAmount(item.total),
+      })),
+      documentCount: formatCount(sales.documentCount),
+      rates: sales.byRate.map((rate) => ({
+        rate: isZero(rate.tvaRate) ? t('exempt') : formatRate(rate.tvaRate),
+        base: formatAmount(rate.baseHt),
+        tva: formatAmount(rate.tvaAmount),
+      })),
+      totalTtc: formatAmount(sales.totalTtc),
+      avoirsTtc: formatAmount(sales.avoirsTtc),
+      series: closing.series.map(({ first, last }) => ({ first, last })),
+      runningTotal: formatAmount(closing.runningTotal),
+      chainRange: closing.chainRange
+        ? t('range', { from: closing.chainRange.first, to: closing.chainRange.last })
+        : '',
+    },
+  };
+}
