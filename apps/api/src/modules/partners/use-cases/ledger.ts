@@ -199,8 +199,8 @@ export function createLedger(listeners: SettlementListeners): PartnerLedger {
       };
     },
 
-    async openItems(tx, ctx, { entryIds, documentIds, partnerId, side }) {
-      const filter = { partnerId, side, ids: entryIds, documentIds, onlyOpen: true };
+    async openItems(tx, ctx, { entryIds, documentIds, partnerId, side, asOf }) {
+      const filter = { partnerId, side, ids: entryIds, documentIds, asOf, onlyOpen: true };
       return (await store.findEntries(tx, ctx, filter)).map(openItem);
     },
 

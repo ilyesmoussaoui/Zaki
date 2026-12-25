@@ -58,3 +58,7 @@ export function identityWarnings(identity: Identity): IdentityWarning[] {
     ...unusual.map((field): IdentityWarning => ({ field, code: 'unusual_format' })),
   ];
 }
+
+/** The numbers that the seller must check on the official sites before a sale (art. 183 ter CIDTA). */
+export const checkedNumbers = (kind: PartnerKind): readonly ('RC' | 'NIF')[] =>
+  kind === 'COMPANY' ? ['RC', 'NIF'] : kind === 'PUBLIC_BODY' ? ['NIF'] : [];
