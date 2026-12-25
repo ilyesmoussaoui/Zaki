@@ -48,6 +48,7 @@ export function rulesetFixture(overrides: Partial<RulesetContent> = {}): Ruleset
       text('client_statement_monthly', 'false'),
       text('publisher_commitment_required', 'false'),
       number('g50_due_day', '20'),
+      text('annual_return_due', '04-30'),
       number('snmg_monthly', '24000'),
       number('irg_abatement_rate', '40'),
       number('irg_abatement_min', '1000'),
