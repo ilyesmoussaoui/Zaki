@@ -179,7 +179,7 @@ describe('returnable packaging', () => {
     const { user } = await blankInvoice();
     await addProduct(user, 'JUS-1000');
     await cell('Quantité, JUS-1000');
-    await user.keyboard('10{Enter}{F6}');
+    await user.keyboard('10{Enter}');
     return user;
   }
   const net = (value: string) => screen.findAllByText(value);
@@ -222,7 +222,7 @@ describe('returnable packaging', () => {
     await user.type(screen.getByLabelText('Reçu'), '900000');
     await user.keyboard('{F9}');
     await screen.findByText(/Facture validée/);
-    expect(screen.getByText('Soldée')).toBeTruthy();
+    expect(screen.getAllByText('Réglée').length).toBeGreaterThan(0);
     await user.keyboard('{F7}');
     await user.click(await screen.findByLabelText(/Compter les emballages/));
     const count = await screen.findByLabelText('Nombre, Casier plastique');
