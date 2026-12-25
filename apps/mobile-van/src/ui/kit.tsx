@@ -152,12 +152,15 @@ export const Heading = ({ children, end }: { children: ReactNode; end?: ReactNod
 
 /** The total block that stays above the buttons. */
 export const Totals = ({ children }: { children: ReactNode }) => (
-  <div className="grid gap-[3px] bg-well px-4 py-3">{children}</div>
+  // One column of figures, so the units stand under each other in both writing directions.
+  <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-[3px] bg-well px-4 py-3 *:col-span-2">
+    {children}
+  </div>
 );
 export const Total = ({ label, value }: { label: ReactNode; value: string }) => (
-  <div className="flex justify-between gap-3 text-van">
+  <div className="grid grid-cols-subgrid text-van">
     <span>{label}</span>
-    <Figure className="min-w-[90px] text-right">{formatAmount(value)}</Figure>
+    <Figure className="text-right">{formatAmount(value)}</Figure>
   </div>
 );
 export const GrandTotal = ({
@@ -169,11 +172,9 @@ export const GrandTotal = ({
   value: string;
   bad?: boolean;
 }) => (
-  <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-ink pt-1.5 text-van-lg font-semibold">
+  <div className="mt-1.5 grid grid-cols-subgrid items-baseline border-t border-ink pt-1.5 text-van-lg font-semibold">
     <span>{label}</span>
-    <Figure
-      className={cx('min-w-[90px] text-right text-van-total leading-[1.15]', bad && 'text-stamp')}
-    >
+    <Figure className={cx('text-right text-van-total leading-[1.15]', bad && 'text-stamp')}>
       {signed(value)}
     </Figure>
   </div>

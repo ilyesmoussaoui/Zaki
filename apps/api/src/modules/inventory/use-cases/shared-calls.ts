@@ -6,6 +6,7 @@ import type { InventoryDeps } from '../ports.js';
 import * as repo from '../repository.js';
 import { accessOf, requireAccess, type Access } from './access.js';
 import { post, refuseShortage, type Move, type Operation } from './ledger.js';
+import { lotStrategy, type LeavingLine } from './lots/strategy.js';
 
 /** One line of a document, before it is split over lots. */
 interface Line {
@@ -15,8 +16,16 @@ interface Line {
   readonly quantity: string;
   readonly packagingId: string | null;
   readonly packagingQuantity: string | null;
-  readonly lots?: readonly LotQuantity[] | undefined;
 }
+/** Lots per line, in the order of the lines. */
+type Lots = readonly (readonly LotQuantity[])[];
+/** Quantities as numbers, once checked. */
+const measured = <L extends { readonly quantity: string }>(lines: readonly L[]) =>
+  lines.map((line, index) => {
+    const quantity = D(line.quantity);
+    if (!quantity.gt(0)) throw invalidField(`lines.${index}.quantity`, 'not_positive');
+    return { ...line, quantity };
+  });
 
 /** The calls of contract.ts. */
 export function sharedCalls(deps: InventoryDeps): Inventory {
@@ -27,6 +36,7 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
     operation: Operation,
     direction: 1 | -1,
     lines: readonly Line[],
+    chooseLots: () => Promise<Lots>,
     detail: (line: Line, index: number) => Pick<Move, 'costing'> & Partial<Move>,
   ): Promise<StockResult> {
     const right: keyof Access = direction === 1 ? 'canReceive' : 'canIssue';
@@ -35,14 +45,10 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
       v,
       lines.map(({ warehouseId }) => ({ warehouseId, right })),
     );
+    const lots = await chooseLots();
     const moves: { line: number; move: Move }[] = [];
     for (const [index, line] of lines.entries()) {
-      const total = D(line.quantity);
-      if (!total.gt(0)) throw invalidField(`lines.${index}.quantity`, 'not_positive');
-      const chosen =
-        line.lots ??
-        (direction === -1 ? await deps.lots?.allocate(tx, v, { ...line, quantity: total }) : null);
-      const parts = splitOverLots(total, chosen ?? [], index);
+      const parts = splitOverLots(D(line.quantity), lots[index] ?? [], index);
       for (const part of parts) {
         moves.push({
           line: index,
@@ -94,6 +100,7 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
         { type: 'SALE_ISSUE', date, link: { salesDocumentId } },
         -1,
         lines.map((line) => ({ ...line, lineId: line.salesLineId })),
+        () => lotStrategy(v.entitlements).leaving(tx, v, 'SALE', measured(lines)),
         (line, index) => ({
           costing: { kind: 'CURRENT' },
           salesLineId: line.lineId,
@@ -112,6 +119,7 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
         { type: 'SALE_RETURN', date, link: { salesDocumentId } },
         1,
         lines.map((line) => ({ ...line, lineId: line.salesLineId })),
+        () => lotStrategy(v.entitlements).returning(tx, v, measured(lines)),
         (line, index) => {
           const unitCost = costs.get(lines[index]?.originalLineId ?? '');
           return {
@@ -123,42 +131,50 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
     },
 
     async receivePurchase(tx, v, { purchaseDocumentId, date, lines }) {
-      const received: (Line & { unitCost: Exact })[] = [];
-      for (const { lots, ...line } of lines) {
-        const known: LotQuantity[] = [];
-        for (const lot of lots ?? []) {
-          const lotId = await repo.findOrCreateLot(tx, v, { ...lot, productId: line.productId });
-          known.push({ lotId, quantity: lot.quantity });
-        }
-        received.push({
-          ...line,
-          lineId: line.purchaseLineId,
-          unitCost: D(line.unitCost),
-          lots: known,
-        });
-      }
+      const supplier = await tx.purchaseDocument.findFirst({
+        where: { id: purchaseDocumentId },
+        select: { partnerId: true },
+      });
       return move(
         tx,
         v,
         { type: 'PURCHASE_RECEIPT', date, link: { purchaseDocumentId } },
         1,
-        received,
+        lines.map((line) => ({ ...line, lineId: line.purchaseLineId })),
+        () =>
+          lotStrategy(v.entitlements).arriving(tx, v, measured(lines), supplier?.partnerId ?? null),
         (line, index) => ({
-          costing: { kind: 'AT', unitCost: received[index]?.unitCost ?? ZERO },
+          costing: { kind: 'AT', unitCost: D(lines[index]?.unitCost ?? '0') },
           purchaseLineId: line.lineId,
         }),
       );
     },
 
-    returnPurchase: (tx, v, { purchaseDocumentId, date, lines }) =>
-      move(
+    async returnPurchase(tx, v, { purchaseDocumentId, date, lines }) {
+      const lots = lotStrategy(v.entitlements);
+      const named: LeavingLine[] = [];
+      for (const { lotNumber, ...line } of measured(lines)) {
+        const lot = lotNumber
+          ? await tx.productLot.findFirst({
+              where: { dossierId: v.dossierId, productId: line.productId, lotNumber },
+              select: { id: true },
+            })
+          : null;
+        named.push({
+          ...line,
+          lots: lot ? [{ lotId: lot.id, quantity: text4(line.quantity) }] : line.lots,
+        });
+      }
+      return move(
         tx,
         v,
         { type: 'PURCHASE_RETURN', date, link: { purchaseDocumentId } },
         -1,
         lines.map((line) => ({ ...line, lineId: line.purchaseLineId })),
+        () => lots.leaving(tx, v, 'REMOVE', named),
         (line) => ({ costing: { kind: 'CURRENT' }, purchaseLineId: line.lineId }),
-      ),
+      );
+    },
 
     async revalue(tx, v, { purchaseDocumentId, date, reason, lines }) {
       const posted = await post(
@@ -187,6 +203,11 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
       );
     },
 
+    async saleCosts(tx, _ctx, salesLineIds) {
+      const known = await repo.issueCosts(tx, salesLineIds);
+      return new Map([...known].map(([id, cost]) => [id, text4(cost)]));
+    },
+
     async available(tx, ctx, { warehouseId, productIds }) {
       const free = new Map(productIds.map((id) => [id, ZERO]));
       for (const row of await repo.readLevels(tx, ctx, {
@@ -196,7 +217,13 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
         const sum = free.get(row.productId) ?? ZERO;
         free.set(row.productId, sum.plus(row.onHand).minus(row.reserved));
       }
-      return new Map([...free].map(([id, quantity]) => [id, text4(quantity)]));
+      const stuck = await lotStrategy(ctx.entitlements).unsellable(tx, ctx, {
+        warehouseId,
+        productIds,
+      });
+      return new Map(
+        [...free].map(([id, quantity]) => [id, text4(quantity.minus(stuck.get(id) ?? ZERO))]),
+      );
     },
 
     async defaultWarehouse(tx, ctx) {
@@ -268,7 +295,7 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
 }
 
 /** The chosen lots, then what they do not cover without a lot. */
-function splitOverLots(
+export function splitOverLots(
   total: Exact,
   lots: readonly LotQuantity[],
   index: number,

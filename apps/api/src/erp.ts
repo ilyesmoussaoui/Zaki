@@ -1,5 +1,6 @@
 import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
+import { cashVanPreflight, createCashVan } from './modules/cash-van/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
@@ -17,10 +18,14 @@ import {
 } from './modules/fiscal-dz/index.js';
 import {
   createInventory,
+  createPackagingDeposits,
+  depositsPreflight,
+  lotsPreflight,
   multiWarehousePreflight,
   provisionInventory,
   stockOperationSerializer,
   stockTransferPrint,
+  stockValueOn,
 } from './modules/inventory/index.js';
 import { createPartners } from './modules/partners/index.js';
 import {
@@ -50,14 +55,17 @@ import {
   clientTerms,
   createSales,
   createSalesSettlement,
+  createVanSales,
   sales,
   salesDocumentSerializer,
   salesPrintSources,
   uninvoicedDeliveries,
+  type SalesDeps,
 } from './modules/sales-wholesale/index.js';
 import { createReportsExports } from './modules/reports-exports/index.js';
 import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
+import type { Cache } from './platform/cache/index.js';
 import type { Database } from './platform/database/index.js';
 import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
 import type { Files } from './platform/storage/index.js';
@@ -77,8 +85,11 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 /** What has to be finished before a module or an option may be switched off. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
+  lotsPreflight,
+  depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
+  cashVanPreflight,
   commissionsPreflight,
 ];
 
@@ -104,22 +115,31 @@ const purchasesNotEntered: DeclarationProbe = async (tx, scope) => {
 /** The business modules, the same in the cloud and on a customer's server. */
 export function createErp(parts: {
   readonly db: Database;
+  readonly cache: Cache;
   readonly files: Files;
   readonly snapshots: SnapshotProvider;
+  /** Every customer this server works for, for the jobs. */
+  readonly tenants: () => Promise<readonly string[]>;
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
   /** Of the running software, printed in the export pack. */
   readonly version: string;
 }): ApiModule[] {
-  const { db, files, snapshots, auditIsca, rendererUrl, version } = parts;
+  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
   const audit = auditIsca.calls;
   const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
   });
-  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const stock = createInventory({
+    db,
+    audit,
+    fiscal: fiscalDz,
+    watch: { tenants, snapshots },
+  });
+  const packaging = createPackagingDeposits({ db, audit, partners });
   const catalog = createCatalog({
     db,
     stock: stock.stock,
@@ -132,6 +152,7 @@ export function createErp(parts: {
     partners,
     fiscal: fiscalDz,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
   });
   const treasury = createTreasury({
     db,
@@ -141,6 +162,19 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
+  const salesDeps: SalesDeps = {
+    db,
+    audit,
+    partners,
+    catalog: catalog.catalog,
+    inventory: stock.inventory,
+    fiscal: fiscalDz,
+    quota: {
+      take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+      record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+    },
+    settlement: treasury.calls,
+  };
   const commissions = createCommissions({
     db,
     auditIsca: audit,
@@ -171,21 +205,22 @@ export function createErp(parts: {
     }),
     catalog.module,
     stock.module,
+    packaging.module,
     purchasing.module,
-    createSales({
+    createSales(salesDeps),
+    treasury.module,
+    createCashVan({
       db,
+      cache,
+      snapshots,
       audit,
       partners,
-      catalog: catalog.catalog,
-      inventory: stock.inventory,
       fiscal: fiscalDz,
-      quota: {
-        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
-        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
-      },
-      settlement: treasury.calls,
+      stock: stock.vanStock,
+      treasury: treasury.calls,
+      sales: createVanSales(salesDeps),
+      catalog: catalog.catalog,
     }),
-    treasury.module,
     commissions.module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz, commissions: commissions.source }),
     createScfAccounting({
@@ -193,7 +228,7 @@ export function createErp(parts: {
       snapshots,
       auditIsca: audit,
       partners,
-      subLedgers: { treasury: treasuryBalancesOn },
+      subLedgers: { stockValue: stockValueOn, treasury: treasuryBalancesOn },
     }),
     createCustomFields({
       db,
