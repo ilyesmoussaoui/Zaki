@@ -11,7 +11,7 @@ export function HomeScreen({ sections }: { sections: readonly SurfaceSection[] }
       <h1 className="text-title">{me.tenant.displayName}</h1>
       <div className="mt-6 columns-[250px] gap-x-10">
         {sections.map((section, index) => (
-          <section key={section.key} className="mb-7 break-inside-avoid">
+          <section key={section.key} className="break-inside-avoid pb-7">
             <h2 className="flex items-center justify-between gap-3 border-b border-ink pb-1.5 text-name">
               <Link href={`/${section.key}`} className="hover:text-carbon">
                 {t(section.label)}

@@ -1,21 +1,11 @@
-import {
-  Amount,
-  AmountField,
-  Box,
-  Button,
-  cx,
-  DateField,
-  Line,
-  Meter,
-  Rate,
-  TextField,
-} from '@zaki/ui';
+import { Amount, AmountField, Box, Button, cx, DateField, Line, Rate, TextField } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
-import { parseDecimalInput } from '@zaki/i18n';
+import { algiersDate, parseDecimalInput } from '@zaki/i18n';
 import { useId, type ReactNode, type Ref } from 'react';
 import { useApi } from '../api.js';
-import { compare, isNegative, isZero, share, subtract } from '../decimal.js';
+import { compare, isNegative, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
+import { CreditMeter } from '../shared/credit-meter.js';
 import { useNames } from '../shared/names.js';
 import type { SalesDocument } from './documents.js';
 import { useT } from './messages.js';
@@ -32,39 +22,9 @@ export function CreditBox({
   const t = useT();
   const { before } = credit;
   const after = paid ? before.total : credit.exposureAfter;
-  const available = before.limit === null ? null : subtract(before.limit, after);
-  const over = available !== null && isNegative(available);
   return (
     <Box title={t('credit.title')}>
-      {before.limit === null || available === null ? (
-        <Line label={t('credit.used')} note={t('credit.unlimited')}>
-          <Amount value={after} />
-        </Line>
-      ) : (
-        <>
-          <Line label={t(over ? 'credit.over' : 'credit.available')} strong>
-            <span className={cx(over && 'text-stamp')}>
-              <Amount value={available} />
-            </span>
-          </Line>
-          <div className="mt-1.5 mb-2 [&>div]:h-3">
-            <Meter used={share(after, before.limit)} limit={100} label={t('credit.used')} />
-          </div>
-          <p className="flex flex-wrap justify-between gap-x-3 text-[13px]">
-            <span>
-              {t('credit.used')} <Amount value={after} />
-            </span>
-            <span>
-              {t('credit.limit')} <Amount value={before.limit} />
-            </span>
-          </p>
-        </>
-      )}
-      {!isZero(before.checks) && (
-        <p className="mt-1 text-label text-ink2">
-          {t('credit.checks')} <Amount value={before.checks} />
-        </p>
-      )}
+      <CreditMeter limit={before.limit} used={after} />
       {credit.hasOverdue && <p className="mt-1 text-[13px] text-stamp">{t('credit.overdue')}</p>}
     </Box>
   );
@@ -201,7 +161,8 @@ export function paymentBody(
   draft: PaymentDraft,
   payment: Payment,
 ):
-  { body: BodyPayment | undefined } | { missing: 'amount' | 'received' | 'reference' | 'dueDate' } {
+  | { body: BodyPayment | undefined }
+  | { missing: 'amount' | 'received' | 'reference' | 'bankName' | 'dueDate' } {
   if (!payment.active || mode === 'ON_CREDIT' || !payment.account) return { body: undefined };
   if (payment.amount === null || isZero(payment.amount) || isNegative(payment.amount)) {
     return { missing: 'amount' };
@@ -211,14 +172,24 @@ export function paymentBody(
   if (draft.dueDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(draft.dueDate)) {
     return { missing: 'dueDate' };
   }
+  const bankName = draft.bankName.trim();
+  // A check kept in the portfolio is followed until the bank pays it. One already handed to the
+  // bank is a plain entry on that account.
+  const kept = payment.account.kind === 'CHECK_PORTFOLIO';
+  if (kept && bankName.length < 2) return { missing: 'bankName' };
+  const today = algiersDate(new Date());
   return {
     body: {
-      mode,
-      accountId: payment.account.id,
-      ...(draft.amount === null ? {} : { amount: cents(payment.amount) }),
-      ...(draft.reference.trim() ? { reference: draft.reference.trim() } : {}),
-      ...(draft.bankName.trim() ? { bankName: draft.bankName.trim() } : {}),
-      ...(draft.dueDate ? { dueDate: draft.dueDate } : {}),
+      parts: [
+        {
+          mode,
+          amount: cents(payment.amount),
+          ...(mode === 'CASH' ? {} : { reference: draft.reference.trim() }),
+          ...(kept
+            ? { instrument: { bankName, issuedOn: today, dueDate: draft.dueDate || today } }
+            : { accountId: payment.account.id }),
+        },
+      ],
     },
   };
 }
@@ -368,6 +339,7 @@ export function PaymentBox({
                   <TextField
                     label={t('payment.bank')}
                     value={draft.bankName}
+                    error={missing === 'bankName' ? t('field.required') : undefined}
                     onChange={(event) => {
                       onDraft({ bankName: event.target.value });
                     }}

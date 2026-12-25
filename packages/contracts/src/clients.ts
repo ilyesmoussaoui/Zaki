@@ -73,6 +73,8 @@ export const clientSummary = z.object({
   nif: z.string().nullable(),
   verification: verificationSummary,
   priceTierId: uuid.nullable(),
+  /** Goes on every new document of the client. */
+  salesRepId: uuid.nullable(),
   paymentTermDays: z.int(),
   isBlocked: z.boolean(),
   flaggedForBouncedCheck: z.boolean(),
@@ -163,6 +165,7 @@ const identityInput = z.object({
   /** Replaces the whole list. */
   contacts: z.array(contactInput).max(20).optional(),
   priceTierId: uuid.nullable().optional(),
+  salesRepId: uuid.nullable().optional(),
   paymentTermDays: z.int().min(0).max(365).optional(),
   /** Repeat client: needed to deliver on BL and invoice once a month (decree 05-468, art. 14). */
   isRegular: z.boolean().optional(),
@@ -271,6 +274,8 @@ export const clients = {
         .string()
         .regex(/^\d{2}$/)
         .optional(),
+      /** Active clients whose RC or NIF is missing, unverified, invalid or checked too long ago. */
+      verification: z.enum(['DUE']).optional(),
     }),
     response: pageOf(clientSummary),
   }),

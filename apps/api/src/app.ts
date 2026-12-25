@@ -2,13 +2,9 @@ import {
   createAuditIsca,
   type AuditIsca,
   type AuditIscaModule,
-  type ChainSerializer,
   type OwnNode,
 } from './modules/audit-isca/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
-import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
-import { companyPrintSource, createCompany } from './modules/company/index.js';
-import { createCustomFields } from './modules/custom-fields/index.js';
 import {
   consumeQuota,
   createEntitlements,
@@ -54,7 +50,7 @@ import {
   type TenantContext,
 } from './platform/kernel/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
-import { createPdfRenderer } from '@zaki/print/node';
+import { CHAIN_SERIALIZERS, createErp, PREFLIGHT_CHECKS, provisionCompany } from './erp.js';
 import type { Runtime } from './runtime.js';
 
 /** What the web server needs. */
@@ -77,9 +73,6 @@ export type AppParts = Omit<Runtime, 'log'> & {
   readonly fetch?: typeof fetch;
 };
 
-/** Each module that validates records adds the function that rebuilds them from its rows. */
-const serializers: readonly ChainSerializer[] = [stockOperationSerializer, payrollRunSerializer];
-
 const auditOf = (
   { db }: Pick<AppParts, 'db'>,
   own: OwnNode,
@@ -90,7 +83,7 @@ const auditOf = (
     db,
     own,
     sealKey,
-    serializers,
+    serializers: CHAIN_SERIALIZERS,
     rulesetDefects,
     tenants,
     clock: () => new Date(),
@@ -187,18 +180,12 @@ export function createApp(parts: AppParts): App {
         entitlements.module,
         auth.module,
         storage.module,
-        createCompany({ db, files }),
-        audit.module,
-        products.module,
-        stock.module,
-        sales.module,
-        createPayrollHr({ db, files, audit: audit.calls, fiscal: fiscalDz }),
-        createCustomFields({
+        ...createErp({
           db,
-          company: companyPrintSource(files),
-          // Each module that owns a document adds its source here.
-          sources: {},
-          renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
+          files,
+          snapshots: entitlements.snapshots,
+          auditIsca: audit,
+          rendererUrl: config.rendererUrl,
         }),
       ],
       sessions: auth.sessions,
@@ -232,7 +219,7 @@ export function createApp(parts: AppParts): App {
     config,
     db,
     cache,
-    preflightChecks: [payrollPreflight],
+    preflightChecks: PREFLIGHT_CHECKS,
   });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
   const audit = auditOf(parts, { kind: 'CLOUD' }, cloudNode.privateKey, () =>

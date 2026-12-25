@@ -32,10 +32,10 @@ const settings = z.object({
   /** Files on this disk, or on a volume mounted there. The backup job copies it. */
   STORAGE_DRIVER: z.enum(['disk']).default('disk'),
   STORAGE_PATH: z.string().default('./.data/files'),
-  /** On-premise: the server's key and its place in the synchronisation. In no backup. */
-  NODE_STATE_PATH: z.string().default('./.data/node'),
   /** The PDF service. Without it, documents print from the browser. */
   RENDERER_URL: z.union([z.url(), z.literal('')]).default(''),
+  /** On-premise: the server's key and its place in the synchronisation. In no backup. */
+  NODE_STATE_PATH: z.string().default('./.data/node'),
 });
 
 export type KeyPurpose = 'pin' | 'totp' | 'approval' | 'preview' | 'idempotency';
@@ -52,8 +52,8 @@ export interface Config {
   readonly trustedProxies: string[];
   readonly database: { app: string; platform?: string; readonly?: string; poolSize: number };
   readonly storagePath: string;
-  readonly nodeStatePath: string;
   readonly rendererUrl: string | null;
+  readonly nodeStatePath: string;
   readonly redis: { host: string; port: number; password?: string };
   /** A 32-byte key for one purpose, derived from SESSION_SECRET. */
   key(purpose: KeyPurpose): Buffer;
@@ -130,8 +130,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       poolSize: s.DB_POOL_SIZE,
     },
     storagePath: s.STORAGE_PATH,
-    nodeStatePath: s.NODE_STATE_PATH,
     rendererUrl: s.RENDERER_URL || null,
+    nodeStatePath: s.NODE_STATE_PATH,
     redis: {
       host: s.REDIS_HOST,
       port: s.REDIS_PORT,

@@ -137,7 +137,7 @@ export function salesDocumentView(document: SalesDocumentPrint, locale: PrintLoc
       lines: document.lines.map((line) => ({
         reference: line.reference ?? '',
         description: inLocale(locale, line.description, line.descriptionAr),
-        unit: line.packagingLabel ?? '',
+        unit: inLocale(locale, line.packagingLabel ?? '', line.packagingLabelAr),
         quantity: formatQuantity(line.quantity),
         unitPrice: formatAmount(line.unitPriceHt),
         discount: line.isFreeGoods
