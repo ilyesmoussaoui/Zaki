@@ -44,6 +44,7 @@ import { Fact, SheetHead } from '../shared/sheet.js';
 import { useSureAction } from '../shared/sure.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
+import { NoPlace } from './parts.js';
 import { CHECKS, MONEY, PAYMENTS } from './paths.js';
 
 type Check = Api.Check;
@@ -220,7 +221,7 @@ function Portfolio() {
       },
     },
   ]);
-  return deposits ? (
+  return deposits && pages.items?.length !== 0 ? (
     <Deposit
       checks={[...chosen.values()]}
       today={today}
@@ -277,7 +278,7 @@ function Deposit({
             <Box title={t('deposit.title')}>
               <div className="grid gap-3">
                 {deposit.error && <ErrorNotice error={deposit.error} />}
-                {ready && !bank && <p className="text-stamp">{t('part.noPlace')}</p>}
+                {ready && !bank && <NoPlace />}
                 {bank && (
                   <SelectField
                     label={t('deposit.bank')}
@@ -811,7 +812,7 @@ function DepositOne({ check, onClose }: StepProps) {
           onChange={setBankId}
         />
       ) : (
-        <p className="text-stamp">{t('part.noPlace')}</p>
+        <NoPlace />
       )}
       <div className="grid grid-cols-2 gap-4">
         <TextField
