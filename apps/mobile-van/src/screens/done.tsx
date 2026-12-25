@@ -56,15 +56,15 @@ export function DoneScreen({ id, documentId }: { id: string; documentId: string 
       }
     >
       <Notice tone="ok">
-        {t(
-          isSale ? 'sale.done' : main.kind === 'RETURN' ? 'back.done' : 'collect.done',
-        )}
+        {t(isSale ? 'sale.done' : main.kind === 'RETURN' ? 'back.done' : 'collect.done')}
       </Notice>
       <div className="grid flex-1 content-center justify-items-center gap-1 px-4 py-10 text-center">
         {paid && D(change).gt(0) ? (
           <>
             <p className="text-van-lg font-semibold">{t('sale.change')}</p>
-            <Figure className="text-[56px] leading-none font-semibold">{formatAmount(change)}</Figure>
+            <Figure className="text-[56px] leading-none font-semibold">
+              {formatAmount(change)}
+            </Figure>
             <p className="text-ink2">{t('dza')}</p>
           </>
         ) : paid ? (
@@ -84,7 +84,9 @@ export function DoneScreen({ id, documentId }: { id: string; documentId: string 
             title={t(`journal.${p.kind}`)}
             below={p.number && <Figure>{p.number}</Figure>}
             href={`/documents/${p.id}`}
-            end={D(p.amount).gt(0) && <Figure className="text-[16px]">{formatAmount(p.amount)}</Figure>}
+            end={
+              D(p.amount).gt(0) && <Figure className="text-[16px]">{formatAmount(p.amount)}</Figure>
+            }
           />
         ))}
       </div>

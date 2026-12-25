@@ -61,7 +61,10 @@ export function LoadScreen() {
   const go = () =>
     run(
       () => {
-        const totals = new Map<string, { productId: string; lotId: string | null; parts: typeof lines }>();
+        const totals = new Map<
+          string,
+          { productId: string; lotId: string | null; parts: typeof lines }
+        >();
         for (const l of lines) {
           const key = `${l.line.productId}|${l.line.lotId ?? ''}`;
           const entry = totals.get(key);
@@ -119,7 +122,8 @@ export function LoadScreen() {
               {line.lotNumber && (
                 <small className="block text-[13px] text-ink2">
                   {t('load.lot', { lot: line.lotNumber })}
-                  {line.expiryDate && `, ${t('load.expires', { date: formatDate(line.expiryDate) })}`}
+                  {line.expiryDate &&
+                    `, ${t('load.expires', { date: formatDate(line.expiryDate) })}`}
                 </small>
               )}
               {missing.gt(0) && (

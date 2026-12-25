@@ -25,7 +25,6 @@ import type { Link, Van } from './van.js';
 /** Runs a database query again whenever what it read changes. `undefined` until the first answer. */
 export function useLive<T>(query: () => Promise<T>, key: string): T | undefined {
   const [value, setValue] = useState<{ key: string; data: T }>();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything the query reads
   const stable = useCallback(query, [key]);
   useEffect(() => {
     const subscription = liveQuery(stable).subscribe({

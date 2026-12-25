@@ -143,16 +143,15 @@ export function RouteScreen() {
                   {done ? (sale || visit.outcome === 'COLLECTION_ONLY' ? '✓' : '–') : index + 1}
                 </span>
                 <span className="min-w-0">
-                  <b
-                    className={cx(
-                      'block leading-[1.3] font-semibold',
-                      isNow && 'text-[18px]',
-                    )}
-                  >
+                  <b className={cx('block leading-[1.3] font-semibold', isNow && 'text-[18px]')}>
                     {name(client.legalName, client.legalNameAr)}
                   </b>
                   <small className="block text-[13px] text-ink2">
-                    <StopText visit={visit} client={client} owed={day.accounts.get(client.id)?.owed} />
+                    <StopText
+                      visit={visit}
+                      client={client}
+                      owed={day.accounts.get(client.id)?.owed}
+                    />
                   </small>
                 </span>
                 {sale ? (
@@ -209,8 +208,12 @@ function StopText({
       return t('tour.noSale', { reason: visit.reason ?? '' });
     case 'PENDING':
       return (
-        client.note ??
-        (D(owed).gt(0) ? t('tour.owes', { amount: formatAmount(owed) }) : client.address)
+        (client.note && <bdi>{client.note}</bdi>) ??
+        (D(owed).gt(0) ? (
+          t('tour.owes', { amount: formatAmount(owed) })
+        ) : (
+          <bdi>{client.address}</bdi>
+        ))
       );
   }
 }
@@ -234,9 +237,14 @@ export function ClientsScreen() {
         <Row
           key={client.id}
           title={name(client.legalName, client.legalNameAr)}
-          below={client.address}
+          below={<bdi>{client.address}</bdi>}
           end={<Figure className="text-ink2">{client.code}</Figure>}
-          onClick={() => void run(() => addStop(van.engine, client.id), (id) => void start(id))}
+          onClick={() =>
+            void run(
+              () => addStop(van.engine, client.id),
+              (id) => void start(id),
+            )
+          }
         />
       ))}
       <Link href="/" className="sr-only">

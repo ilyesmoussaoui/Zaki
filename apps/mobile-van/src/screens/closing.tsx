@@ -204,9 +204,7 @@ export function ClosingScreen() {
           <Row
             title={t('close.checks')}
             below={<Figure>{figures.checkCount}</Figure>}
-            end={
-              <Figure className="text-[16px]">{formatAmount(figures.checks.toFixed(2))}</Figure>
-            }
+            end={<Figure className="text-[16px]">{formatAmount(figures.checks.toFixed(2))}</Figure>}
           />
         )}
         <div className="px-4 py-4">
@@ -261,11 +259,18 @@ function CashTotals({
     <Totals>
       <Total label={t('close.expected')} value={figures.expected.toFixed(2)} />
       <Total label={t('close.found')} value={counted} />
-      <GrandTotal
-        label={t('close.cashGap')}
-        value={figures.difference.toFixed(2)}
-        bad={!figures.difference.isZero()}
-      />
+      {D(counted).isZero() && figures.expected.gt(0) ? (
+        // An empty form is not a shortage yet.
+        <p className="mt-1.5 border-t border-ink pt-2.5 pb-1 text-van-lg font-semibold">
+          {t('close.cashToCount')}
+        </p>
+      ) : (
+        <GrandTotal
+          label={t('close.cashGap')}
+          value={figures.difference.toFixed(2)}
+          bad={!figures.difference.isZero()}
+        />
+      )}
       {children}
     </Totals>
   );
@@ -442,8 +447,7 @@ export function ReturnedScreen() {
   const { pending } = useLink(van).sync;
   const closing = day.journal.find((j) => j.kind === 'DAY_CLOSING');
   const z = closing?.print as
-    | { readonly cash?: { readonly counted: string; readonly difference: string } }
-    | undefined;
+    { readonly cash?: { readonly counted: string; readonly difference: string } } | undefined;
   const checks = sum(
     day.journal.filter((j) => j.kind === 'RECEIPT' && j.method === 'CHECK').map((j) => j.amount),
   );
@@ -454,16 +458,16 @@ export function ReturnedScreen() {
       below={day.sections.tour?.number}
       end={<MenuButton />}
       banner={<LinkBanner />}
-      footer={
-        <Big onClick={() => void van.pull()}>{t('none.refresh')}</Big>
-      }
+      footer={<Big onClick={() => void van.pull()}>{t('none.refresh')}</Big>}
     >
       <Notice tone={pending > 0 ? 'offline' : 'ok'}>
         {pending > 0 ? t('close.sending', { count: pending }) : t('close.sent')}
       </Notice>
       <div className="grid justify-items-center gap-1 border-b border-rule px-4 py-10 text-center">
         <p className="font-semibold text-ink2">{t('close.cashGap')}</p>
-        <Figure className={cx('text-[56px] leading-none font-semibold', !D(gap).isZero() && 'text-stamp')}>
+        <Figure
+          className={cx('text-[56px] leading-none font-semibold', !D(gap).isZero() && 'text-stamp')}
+        >
           {signed(gap)}
         </Figure>
         <p className="mt-3 max-w-[34ch]">{t('close.doneText')}</p>

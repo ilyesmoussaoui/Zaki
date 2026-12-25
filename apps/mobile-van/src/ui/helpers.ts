@@ -56,7 +56,7 @@ export function useAct() {
   const toast = useToast();
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
-  const run = async <T,>(action: () => Promise<T>, done?: (result: T) => void): Promise<void> => {
+  const run = async <T>(action: () => Promise<T>, done?: (result: T) => void): Promise<void> => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
@@ -120,14 +120,18 @@ export function inPackages(
   const parts = [
     whole.isZero() && !rest.isZero()
       ? null
-      : `${formatQuantity(whole.toFixed(0))} ${shortName(name(pack.labelFr, pack.labelAr))}`,
+      : `${formatQuantity(whole.toFixed(0))} ${counted(name(pack.labelFr, pack.labelAr), whole.gte(2))}`,
     rest.isZero()
       ? null
-      : `${formatQuantity(rest.toFixed(4))} ${unit ? name(unit.labelFr, unit.labelAr).toLowerCase() : ''}`,
+      : `${formatQuantity(rest.toFixed(4))} ${unit ? counted(name(unit.labelFr, unit.labelAr), rest.gte(2)) : ''}`,
   ];
   return parts.filter(Boolean).join(' + ').trim();
 }
-/** `Carton × 24` is a carton once counted. */
-const shortName = (label: string): string => (label.split('×')[0] ?? label).trim().toLowerCase();
+/** `Fardeau × 6`, sixty times, is `fardeaux`. Arabic keeps the word as the company wrote it. */
+export function counted(label: string, isPlural: boolean): string {
+  const word = (label.split('×')[0] ?? label).trim().toLowerCase();
+  if (!isPlural || !/[a-zà-ÿ]$/.test(word) || /[sxz]$/.test(word)) return word;
+  return `${word}${/(eau|eu)$/.test(word) ? 'x' : 's'}`;
+}
 
 export const ZERO4 = '0.0000';

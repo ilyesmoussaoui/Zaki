@@ -22,7 +22,11 @@ export function StockScreen() {
     return [{ product, total }];
   });
   return (
-    <Screen title={t('stock.title')} below={day.sections.tour?.vehicle.plate} back="/">
+    <Screen
+      title={t('stock.title')}
+      below={<bdi dir="ltr">{day.sections.tour?.vehicle.plate}</bdi>}
+      back="/"
+    >
       <SearchBox label={t('sale.search')} value={query} onChange={setQuery} />
       {rows.map(({ product, total }) => {
         const loaded = total('loaded');

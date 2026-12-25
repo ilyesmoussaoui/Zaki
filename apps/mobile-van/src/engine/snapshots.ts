@@ -244,4 +244,3 @@ export function zSnapshot(
     proof: proofOf(input.proof),
   };
 }
-

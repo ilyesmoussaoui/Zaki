@@ -99,5 +99,7 @@ function Viewfinder({ onCode, onFail }: { onCode: (code: string) => void; onFail
       });
     };
   }, []);
-  return <video ref={video} muted playsInline className="aspect-[4/3] w-full bg-ink object-cover" />;
+  return (
+    <video ref={video} muted playsInline className="aspect-[4/3] w-full bg-ink object-cover" />
+  );
 }

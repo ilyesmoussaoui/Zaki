@@ -86,9 +86,12 @@ export function Big({
       className={cx(
         'relative min-h-[54px] rounded-paper px-3 font-semibold',
         narrow ? 'shrink-0 basis-[118px] text-van' : 'flex-1 text-van-lg',
-        tone === 'primary' && 'bg-carbon text-sheet active:bg-carbon-deep disabled:bg-rule disabled:text-ink2',
-        tone === 'outline' && 'border-[1.5px] border-ink bg-sheet active:bg-well disabled:border-rule disabled:text-ink3',
-        tone === 'danger' && 'border-[1.5px] border-stamp bg-sheet text-stamp active:bg-stamp-wash disabled:border-rule disabled:text-ink3',
+        tone === 'primary' &&
+          'bg-carbon text-sheet active:bg-carbon-deep disabled:bg-rule disabled:text-ink2',
+        tone === 'outline' &&
+          'border-[1.5px] border-ink bg-sheet active:bg-well disabled:border-rule disabled:text-ink3',
+        tone === 'danger' &&
+          'border-[1.5px] border-stamp bg-sheet text-stamp active:bg-stamp-wash disabled:border-rule disabled:text-ink3',
         className,
       )}
     >
@@ -168,7 +171,9 @@ export const GrandTotal = ({
 }) => (
   <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-ink pt-1.5 text-van-lg font-semibold">
     <span>{label}</span>
-    <Figure className={cx('min-w-[90px] text-right text-van-total leading-[1.15]', bad && 'text-stamp')}>
+    <Figure
+      className={cx('min-w-[90px] text-right text-van-total leading-[1.15]', bad && 'text-stamp')}
+    >
       {signed(value)}
     </Figure>
   </div>
@@ -278,7 +283,7 @@ export function Sheet({
         if (event.target === ref.current) onClose();
       }}
     >
-      <div className="grid">
+      <div className="grid grid-cols-1">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-ink bg-sheet py-1.5 ps-4 pe-1.5">
           <h2 id={id} className="text-name">
             {title}
@@ -364,7 +369,10 @@ export function MoneyInput({
       <label htmlFor={id} className="mb-1 block font-semibold">
         {label}
       </label>
-      <div className="flex items-baseline gap-2 border-b-2 border-ink pb-1 focus-within:border-carbon" dir="ltr">
+      <div
+        className="flex items-baseline gap-2 border-b-2 border-ink pb-1 focus-within:border-carbon"
+        dir="ltr"
+      >
         <input
           id={id}
           inputMode="decimal"
@@ -372,7 +380,7 @@ export function MoneyInput({
           autoFocus={autoFocus}
           value={value}
           placeholder="0,00"
-          className="min-w-0 flex-1 bg-transparent text-right font-figure text-title font-semibold tabular-nums outline-none placeholder:text-ink3"
+          className="w-0 flex-1 bg-transparent text-right font-figure text-title font-semibold tabular-nums outline-none placeholder:text-ink3"
           onFocus={(event) => {
             event.target.select();
           }}

@@ -62,7 +62,10 @@ export function overSerial(port: SerialPort): Printer {
   };
 }
 
-export function overBle(device: BleDevice, pause: (ms: number) => Promise<unknown> = wait): Printer {
+export function overBle(
+  device: BleDevice,
+  pause: (ms: number) => Promise<unknown> = wait,
+): Printer {
   let channel: BleCharacteristic | null = null;
   const connect = async (): Promise<BleCharacteristic> => {
     if (channel && device.gatt?.connected) return channel;

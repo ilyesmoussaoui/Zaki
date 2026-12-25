@@ -34,7 +34,7 @@ export function App({ db }: { db: VanDatabase }) {
         setLocale(next);
       }}
     >
-      <ToastProvider>
+      <ToastProvider className="inset-x-4! top-auto! bottom-24! justify-items-stretch!">
         <Router base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Device db={db} />
         </Router>

@@ -132,22 +132,28 @@ function Ticket({ snapshot, duplicate }: { snapshot: PrintSnapshotInput; duplica
     if (width) setScale(Math.min(1, width / 576));
   }, []);
   return (
-    <div className="flex-1 bg-desk px-5 py-5">
-      <div ref={box} dir="ltr" className="overflow-hidden bg-sheet shadow-list" style={{ blockSize: height * scale }}>
-        {html && (
-          <iframe
-            ref={frame}
-            title={t('journal.title')}
-            sandbox="allow-same-origin"
-            srcDoc={html}
-            className="origin-top-left border-0"
-            style={{ inlineSize: 576, blockSize: height, transform: `scale(${scale.toString()})` }}
-            onLoad={() => {
-              const body = frame.current?.contentDocument?.body;
-              if (body) setHeight(Math.ceil(body.getBoundingClientRect().height) + 8);
-            }}
-          />
-        )}
+    <div className="flex-1 bg-desk p-5">
+      <div className="bg-sheet p-3 shadow-list">
+        <div ref={box} dir="ltr" className="overflow-hidden" style={{ blockSize: height * scale }}>
+          {html && (
+            <iframe
+              ref={frame}
+              title={t('journal.title')}
+              sandbox="allow-same-origin"
+              srcDoc={html}
+              className="origin-top-left border-0"
+              style={{
+                inlineSize: 576,
+                blockSize: height,
+                transform: `scale(${scale.toString()})`,
+              }}
+              onLoad={() => {
+                const body = frame.current?.contentDocument?.body;
+                if (body) setHeight(Math.ceil(body.getBoundingClientRect().height) + 8);
+              }}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

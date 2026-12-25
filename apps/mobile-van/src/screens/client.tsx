@@ -58,7 +58,11 @@ export function ClientScreen({ id }: { id: string }) {
     <Screen
       title={name(client.legalName, client.legalNameAr)}
       below={
-        visit.arrivedAt ? t('visit.started', { time: timeOf(visit.arrivedAt) }) : client.address
+        visit.arrivedAt ? (
+          t('visit.started', { time: timeOf(visit.arrivedAt) })
+        ) : (
+          <bdi>{client.address}</bdi>
+        )
       }
       back="/"
       banner={<LinkBanner end={visit.gps ? t('link.gps') : undefined} />}
@@ -82,7 +86,11 @@ export function ClientScreen({ id }: { id: string }) {
     >
       {client.isBlocked && <Notice tone="bad">{t('visit.blocked')}</Notice>}
       {client.flaggedForBouncedCheck && <Notice tone="warn">{t('visit.bounced')}</Notice>}
-      {client.note && <Notice tone="info">{client.note}</Notice>}
+      {client.note && (
+        <Notice tone="info">
+          <bdi>{client.note}</bdi>
+        </Notice>
+      )}
       <div className="flex items-start justify-between gap-4 border-b border-rule px-4 py-3">
         <span>
           <small className="block text-[13px] text-ink2">{t('visit.owed')}</small>
@@ -95,9 +103,7 @@ export function ClientScreen({ id }: { id: string }) {
         {limit && (
           <span className="text-end">
             <small className="block text-[13px] text-ink2">{t('visit.limit')}</small>
-            <Figure
-              className={`text-van-count font-semibold ${limit.lte(0) ? 'text-stamp' : ''}`}
-            >
+            <Figure className={`text-van-count font-semibold ${limit.lte(0) ? 'text-stamp' : ''}`}>
               {signed(limit.toFixed(2))}
             </Figure>
           </span>

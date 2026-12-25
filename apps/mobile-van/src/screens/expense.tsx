@@ -31,7 +31,8 @@ export function ExpenseScreen() {
           disabled={categoryId === null || amount === null || D(amount).lte(0)}
           onClick={() =>
             void run(
-              () => spend(van.engine, { categoryId: categoryId ?? '', amount: amount ?? '', label }),
+              () =>
+                spend(van.engine, { categoryId: categoryId ?? '', amount: amount ?? '', label }),
               () => {
                 toast(t('expense.done'));
                 go('/');

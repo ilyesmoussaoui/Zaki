@@ -84,7 +84,11 @@ export interface ReturnLine {
 /** Goods a client gives back. The office decides the credit note; no money moves here. */
 export const takeBack = (
   engine: Engine,
-  input: { readonly visitId: string; readonly lines: readonly ReturnLine[]; readonly reason: string },
+  input: {
+    readonly visitId: string;
+    readonly lines: readonly ReturnLine[];
+    readonly reason: string;
+  },
 ) =>
   act(engine, 'van.return.v1', {}, async (w) => {
     const visit = await w.db.visits.get(input.visitId);
@@ -235,7 +239,10 @@ export async function arrive(
 ): Promise<void> {
   const { db } = engine;
   await db.transaction('rw', db.visits, db.state, async () => {
-    const [visit, state] = await Promise.all([db.visits.get(input.visitId), db.state.get('device')]);
+    const [visit, state] = await Promise.all([
+      db.visits.get(input.visitId),
+      db.state.get('device'),
+    ]);
     if (!visit || state?.phase !== 'OPEN') return;
     const at = new Date(Math.max(engine.now(), Date.parse(state.lastInstant))).toISOString();
     await db.visits.put({

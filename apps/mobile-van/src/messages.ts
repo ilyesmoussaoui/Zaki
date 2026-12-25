@@ -40,7 +40,8 @@ const fr = {
   'link.SERVER_BEHIND': 'Le bureau a perdu des ventes déjà envoyées. Appelez le support.',
 
   'none.title': 'Pas de tournée prête',
-  'none.text': 'Le bureau prépare le chargement. Il arrivera ici tout seul dès qu’il y a du réseau.',
+  'none.text':
+    'Le bureau prépare le chargement. Il arrivera ici tout seul dès qu’il y a du réseau.',
   'none.refresh': 'Vérifier maintenant',
 
   'load.title': 'Contrôle du chargement',
@@ -131,7 +132,7 @@ const fr = {
   'sale.reprint': 'Imprimer encore',
   'sale.nextClient': 'Client suivant',
   'sale.printing': 'Impression en cours',
-  'sale.printFailed': 'L’imprimante n’a pas répondu. La vente est bien enregistrée.',
+  'sale.printFailed': 'L’imprimante n’a pas répondu. Le document est bien enregistré.',
 
   'pay.title': 'Encaisser',
   'pay.CASH': 'Espèces',
@@ -208,6 +209,7 @@ const fr = {
   'close.value': 'Valeur',
   'close.expected': 'Espèces attendues',
   'close.found': 'Espèces comptées',
+  'close.cashToCount': 'Comptez les billets et les pièces',
   'close.cashGap': 'Écart de caisse',
   'close.checks': 'Chèques à remettre',
   'close.odometer': 'Compteur kilométrique',
@@ -427,7 +429,7 @@ const ar: CompleteTranslation<typeof fr> = {
   'sale.reprint': 'طباعة مرة أخرى',
   'sale.nextClient': 'الزبون التالي',
   'sale.printing': 'جارية الطباعة',
-  'sale.printFailed': 'لم تستجب الطابعة. البيع مسجل فعلا.',
+  'sale.printFailed': 'لم تستجب الطابعة. الوثيقة مسجلة فعلا.',
 
   'pay.title': 'القبض',
   'pay.CASH': 'نقدا',
@@ -504,6 +506,7 @@ const ar: CompleteTranslation<typeof fr> = {
   'close.value': 'القيمة',
   'close.expected': 'النقود المنتظرة',
   'close.found': 'النقود المعدودة',
+  'close.cashToCount': 'عُدّ الأوراق والقطع',
   'close.cashGap': 'فرق الصندوق',
   'close.checks': 'شيكات للتسليم',
   'close.odometer': 'عداد الكيلومترات',

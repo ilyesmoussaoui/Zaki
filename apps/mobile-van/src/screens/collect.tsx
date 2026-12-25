@@ -49,7 +49,9 @@ export function CollectScreen({ id }: { id: string }) {
     >
       <div className="grid justify-items-center gap-1 border-b border-rule px-4 py-8 text-center">
         <p className="font-semibold text-ink2">{t('collect.owed')}</p>
-        <Figure className="text-net leading-none font-semibold">{formatAmount(account.owed)}</Figure>
+        <Figure className="text-net leading-none font-semibold">
+          {formatAmount(account.owed)}
+        </Figure>
       </div>
       <Heading>{t('visit.openItems')}</Heading>
       {items.map((i) => (

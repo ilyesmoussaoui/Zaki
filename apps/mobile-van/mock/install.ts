@@ -26,7 +26,7 @@ export function installMock(): void {
       })),
       route(vanSync.envelopes, ({ body }) => ({
         acknowledged: body.envelopes.at(-1)?.nodeSeq ?? '0',
-        status: 'OK',
+        status: 'OK' as const,
         quarantine: null,
         serverTime: now(),
       })),

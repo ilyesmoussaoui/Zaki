@@ -237,8 +237,7 @@ export class Writer {
       damaged: '0.0000',
       onHand: '0.0000',
     };
-    const add = (name: keyof typeof change) =>
-      toAmount(D(before[name]).plus(change[name] ?? '0'));
+    const add = (name: keyof typeof change) => toAmount(D(before[name]).plus(change[name] ?? '0'));
     const [loaded, sold, free, returned, damaged] = [
       add('loaded'),
       add('sold'),
@@ -344,8 +343,7 @@ export async function act<Result>(
       }
       if (
         openDay !== null &&
-        (dayAfter(openDay) < date ||
-          (openDay < date && formatInstant(at).slice(11) >= GRACE_ENDS))
+        (dayAfter(openDay) < date || (openDay < date && formatInstant(at).slice(11) >= GRACE_ENDS))
       ) {
         throw new Refusal('DAY_NOT_CLOSED', { date: openDay });
       }

@@ -91,7 +91,9 @@ function Cart({ view, draft }: { view: VisitView; draft: DraftRow | null }) {
 
   const change = (productId: string, packagingId: string, quantity: number) => {
     setLines((all) => {
-      const index = all.findIndex((l) => l.productId === productId && l.packagingId === packagingId);
+      const index = all.findIndex(
+        (l) => l.productId === productId && l.packagingId === packagingId,
+      );
       const line = { productId, packagingId, quantity: quantity.toString() };
       if (index < 0) return quantity > 0 ? [...all, line] : all;
       return quantity > 0 ? all.with(index, line) : all.toSpliced(index, 1);
@@ -221,7 +223,9 @@ function Cart({ view, draft }: { view: VisitView; draft: DraftRow | null }) {
                     change(product.id, packaging.id, value);
                   }}
                 />
-                <small className={cx('text-[13px]', problem ? 'font-semibold text-stamp' : 'text-ink2')}>
+                <small
+                  className={cx('text-[13px]', problem ? 'font-semibold text-stamp' : 'text-ink2')}
+                >
                   {problem?.code === 'PRICE_MISSING'
                     ? t('sale.noPrice')
                     : t('sale.onBoard', {
@@ -237,7 +241,10 @@ function Cart({ view, draft }: { view: VisitView; draft: DraftRow | null }) {
                   </small>
                 )}
                 {gifts.map((gift) => (
-                  <small key={gift.packaging.id} className="col-span-2 text-[13px] font-medium text-ok">
+                  <small
+                    key={gift.packaging.id}
+                    className="col-span-2 text-[13px] font-medium text-ok"
+                  >
                     {t('sale.free')} : <Figure>{formatQuantity(toAmount(gift.quantity))}</Figure>{' '}
                     {name(gift.packaging.labelFr, gift.packaging.labelAr)}
                     {gift.product.id !== product.id &&
@@ -250,9 +257,7 @@ function Cart({ view, draft }: { view: VisitView; draft: DraftRow | null }) {
         {(query !== '' || shown.length > 0) && lines.length > 0 && query === '' && (
           <Heading>{t('sale.inVan')}</Heading>
         )}
-        {query !== '' && shown.length === 0 && (
-          <p className="p-4 text-ink2">{t('sale.nothing')}</p>
-        )}
+        {query !== '' && shown.length === 0 && <p className="p-4 text-ink2">{t('sale.nothing')}</p>}
         {shown.map(({ product, left }) => {
           const packaging = product.packagings.find((p) => p.id === product.salesPackagingId);
           const shelf = packaging && shelfPrice(price, product, packaging);
@@ -368,9 +373,7 @@ function PackagingChoice({
   const t = useT();
   const name = useName();
   const label = name(packaging.labelFr, packaging.labelAr);
-  const text = price
-    ? t('sale.at', { packaging: label, price: formatAmount(price) })
-    : label;
+  const text = price ? t('sale.at', { packaging: label, price: formatAmount(price) }) : label;
   const all = product.packagings;
   if (all.length < 2) return <small className="block text-[13px] text-ink2">{text}</small>;
   return (

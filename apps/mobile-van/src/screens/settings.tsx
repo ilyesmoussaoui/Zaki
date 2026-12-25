@@ -36,7 +36,12 @@ export function SettingsScreen({ onLock }: { onLock: () => void }) {
   };
   const last = day.journal.find((j) => j.print !== null);
   return (
-    <Screen title={t('set.title')} below={van.identity.companyName} back="/" end={<LanguageChoice />}>
+    <Screen
+      title={t('set.title')}
+      below={van.identity.companyName}
+      back="/"
+      end={<LanguageChoice />}
+    >
       {updateReady && (
         <div className="flex items-center gap-3 bg-carbon-wash px-4 py-3 font-medium text-carbon-deep">
           <span className="flex-1">{t('set.update')}</span>
@@ -85,8 +90,8 @@ export function SettingsScreen({ onLock }: { onLock: () => void }) {
             label={t('set.paper')}
             value={settings.paper}
             options={[
-              { value: 'THERMAL_80', label: '80 mm' },
-              { value: 'THERMAL_58', label: '58 mm' },
+              { value: 'THERMAL_80', label: '\u206680 mm\u2069' },
+              { value: 'THERMAL_58', label: '\u206658 mm\u2069' },
             ]}
             onChange={(paper) => {
               change({ paper });
@@ -116,13 +121,13 @@ export function SettingsScreen({ onLock }: { onLock: () => void }) {
       <Heading>{t('set.sync')}</Heading>
       <Row
         title={t('set.lastSync')}
-        end={
-          <Figure>{link.lastSyncAt ? formatInstant(link.lastSyncAt) : t('set.never')}</Figure>
-        }
+        end={<Figure>{link.lastSyncAt ? formatInstant(link.lastSyncAt) : t('set.never')}</Figure>}
       />
       <Row
         title={
-          link.sync.pending > 0 ? t('link.pending', { count: link.sync.pending }) : t('set.upToDate')
+          link.sync.pending > 0
+            ? t('link.pending', { count: link.sync.pending })
+            : t('set.upToDate')
         }
         end={!link.online && <Chip tone="warn">{t('link.offline')}</Chip>}
       />
@@ -132,7 +137,10 @@ export function SettingsScreen({ onLock }: { onLock: () => void }) {
         </Big>
       </div>
       <Heading>{t('set.device')}</Heading>
-      <Row title={van.identity.code} end={<Figure>{`${t('set.version')} ${APP_VERSION}`}</Figure>} />
+      <Row
+        title={van.identity.code}
+        end={<Figure>{`${t('set.version')} ${APP_VERSION}`}</Figure>}
+      />
       <div className="px-4 py-4">
         <Big tone="outline" className="w-full" onClick={onLock}>
           {t('set.lock')}
