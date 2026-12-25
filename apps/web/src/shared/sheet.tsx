@@ -61,16 +61,19 @@ export function TextFact({
   label,
   value,
   onChange,
+  ref,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  ref?: React.Ref<HTMLInputElement>;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <label className="grid grid-cols-[84px_1fr] items-baseline gap-2">
       <span className="text-[13px] text-ink2">{label}</span>
       <input
+        ref={ref}
         autoComplete="off"
         maxLength={80}
         value={typed ?? value}

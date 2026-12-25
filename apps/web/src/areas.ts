@@ -53,8 +53,8 @@ export const SCREENS: Partial<AreaScreens> = {
   ...accounting,
   ...tours,
   ...fiscal,
-  ...customFields,
-  ...printTemplates,
   ...company,
   ...salesReps,
+  ...customFields,
+  ...printTemplates,
 };
