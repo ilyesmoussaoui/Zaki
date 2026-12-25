@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { customFieldsInput, customFieldsOutput } from './custom-fields.js';
 import { endpoint } from './endpoint.js';
 import { gated } from './gating.js';
 import {
@@ -74,6 +73,8 @@ export const clientSummary = z.object({
   nif: z.string().nullable(),
   verification: verificationSummary,
   priceTierId: uuid.nullable(),
+  /** Goes on every new document of the client. */
+  salesRepId: uuid.nullable(),
   paymentTermDays: z.int(),
   isBlocked: z.boolean(),
   flaggedForBouncedCheck: z.boolean(),
@@ -110,7 +111,6 @@ export const client = clientSummary.extend({
   maxOverdueDays: z.int().nullable(),
   blockedReason: z.string().nullable(),
   contacts: z.array(contact),
-  customFields: customFieldsOutput,
   /**
    * Identity fields that are missing or look wrong. They never prevent saving, but a missing one
    * stops a BL or a Facture, and two clients with one NIF stop the État 104.
@@ -165,7 +165,7 @@ const identityInput = z.object({
   /** Replaces the whole list. */
   contacts: z.array(contactInput).max(20).optional(),
   priceTierId: uuid.nullable().optional(),
-  customFields: customFieldsInput,
+  salesRepId: uuid.nullable().optional(),
   paymentTermDays: z.int().min(0).max(365).optional(),
   /** Repeat client: needed to deliver on BL and invoice once a month (decree 05-468, art. 14). */
   isRegular: z.boolean().optional(),
