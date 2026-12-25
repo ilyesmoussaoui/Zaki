@@ -37,6 +37,7 @@ import {
   supplierSettlements,
 } from './modules/purchasing/index.js';
 import {
+  openCashDaysProbe,
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
@@ -141,6 +142,7 @@ export function createErp(parts: {
     auditIsca.declarationCheck,
     uninvoicedDeliveries,
     purchasesNotEntered,
+    openCashDaysProbe,
   ];
   return [
     createCompany({ db, files }),
