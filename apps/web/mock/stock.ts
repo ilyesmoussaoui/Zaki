@@ -223,7 +223,6 @@ const transferLines = (lines: TransferLines): api.StockTransfer['lines'] =>
       packagingNameFr: pack.nameFr,
       packagingNameAr: pack.nameAr,
       baseQuantityPerPackaging: pack.baseQuantity,
-      lot: null,
       packagingQuantity: line.quantity,
       quantity: multiply(line.quantity, pack.baseQuantity),
       receivedQuantity: '0',

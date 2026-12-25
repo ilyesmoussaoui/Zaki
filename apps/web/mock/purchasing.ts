@@ -252,8 +252,6 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   returnsGoods: false,
   notes: null,
   lines: [],
-  packagingDeposits: [],
-  packagingDepositTotal: '0',
   taxes: [],
   links: [],
   warnings: [],
