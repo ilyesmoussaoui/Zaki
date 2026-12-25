@@ -125,9 +125,6 @@ function priced(doc: Doc, input: Input): Doc {
       productionDate: line.productionDate ?? null,
       expiryDate: line.expiryDate ?? null,
       remainingQuantity: quantity,
-      lotNumber: line.lotNumber ?? null,
-      productionDate: line.productionDate ?? null,
-      expiryDate: line.expiryDate ?? null,
     };
   });
   const net = sum(lines.map(({ lineHt }) => lineHt));
