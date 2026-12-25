@@ -456,7 +456,7 @@ function Sum({ commission: c, mine }: { commission: Commission; mine: boolean })
       )}
       <NetPanel
         label={t(mine ? 'month.total' : 'sum.payable')}
-        below={isNegative(c.total) ? t('sum.nextMonth') : t('dza')}
+        below={isNegative(c.total) ? t('sum.nextMonth') : t('net.currency')}
       >
         {formatAmount(c.payable)}
       </NetPanel>
