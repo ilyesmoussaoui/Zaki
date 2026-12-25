@@ -1,5 +1,6 @@
 export * from './avoir.js';
 export * from './canonical.js';
+export * from './words.js';
 export * from './chain.js';
 export * from './closing.js';
 export * from './costing.js';
