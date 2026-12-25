@@ -2,7 +2,6 @@ import {
   api,
   PAPERS_OF_KIND,
   TEMPLATE_KINDS,
-  type Paper,
   type ResponseOf,
   type TemplateKind,
 } from '@zaki/contracts';
@@ -12,10 +11,10 @@ import { useRoute } from 'wouter';
 import { useApi } from '../api.js';
 import { SettingsSheet } from '../screens/settings-tabs.js';
 import { useSession } from '../session.js';
+import { newTemplate, TEMPLATES } from './addresses.js';
 import { TemplatePage } from './editor.js';
 import { useT } from './messages.js';
 
-export const TEMPLATES = '/settings/templates';
 type Template = ResponseOf<typeof api.printTemplates.list>['items'][number];
 
 export function PrintTemplatesScreen() {
@@ -141,6 +140,3 @@ function TemplateLink({ template }: { template: Template }) {
     </span>
   );
 }
-
-export const newTemplate = (kind: TemplateKind, paper: Paper, from?: string) =>
-  `${TEMPLATES}/new?kind=${kind}&paper=${paper}${from ? `&from=${from}` : ''}`;

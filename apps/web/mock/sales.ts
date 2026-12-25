@@ -261,6 +261,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     issueDate: TODAY,
     dueDate: type === 'FACTURE' ? day(client.paymentTermDays) : null,
     salesRepId: null,
+    customFields: { quai: 'B2', fragile: true },
     clientId,
     clientCode: client.code,
     clientName: client.legalName,

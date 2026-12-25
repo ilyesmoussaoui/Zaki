@@ -98,6 +98,10 @@ export function useValidation(onDone: (answer: Answer) => void) {
         approvals: [...before.approvals, token],
       });
     },
+    /** A field of this company that must be filled in first. */
+    lacksCustomField:
+      problemOf(refusal?.error).fields?.some(({ path }) => path.startsWith('customFields.')) ??
+      false,
     /** Goods that ran out while the paper was being written. */
     shortages: new Set(
       problemOf(refusal?.error).fields?.flatMap(({ path }) =>

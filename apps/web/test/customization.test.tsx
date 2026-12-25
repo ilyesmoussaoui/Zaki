@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { open } from './helpers.js';
 
 const names = () =>
@@ -69,6 +69,36 @@ describe('custom fields', () => {
     await user.keyboard('{F9}');
     expect(weight.getAttribute('aria-invalid')).toBe('true');
     expect(requests.some(({ url }) => url.endsWith('/api/v1/products'))).toBe(false);
+  });
+
+  it('open the details of an invoice that cannot be validated without one', async () => {
+    const user = userEvent.setup({ delay: 60 });
+    open('/sales/invoices');
+    const answer = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      input.endsWith('/validate')
+        ? Promise.resolve(
+            Response.json(
+              {
+                ...{ type: 'urn:zaki:problem:request.invalid', status: 400 },
+                code: 'request.invalid',
+                fields: [{ path: 'customFields.quai', code: 'required' }],
+              },
+              { status: 400, headers: { 'content-type': 'application/problem+json' } },
+            ),
+          )
+        : answer(input, init),
+    );
+    const [draft] = await within(await screen.findByRole('table')).findAllByRole('link');
+    if (!draft) throw new Error('No draft');
+    await user.click(draft);
+    await screen.findByRole('combobox', { name: /Référence, désignation/ });
+    await user.click(screen.getByRole('radio', { name: 'À crédit' }));
+    await user.keyboard('{F9}');
+    const dock = await screen.findByLabelText(/Quai de chargement/);
+    expect(dock.getAttribute('aria-invalid')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('leave no trace when the company did not buy them', async () => {

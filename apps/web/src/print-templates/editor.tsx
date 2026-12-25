@@ -23,11 +23,11 @@ import { useAction, useApi } from '../api.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { PrimaryAction } from '../shell/primary-action.js';
+import { newTemplate, TEMPLATES } from './addresses.js';
 import { CodeArea, type CodeAreaHandle } from './code-area.js';
 import { FieldPicker, snippetOf } from './field-picker.js';
 import { useT } from './messages.js';
 import { PagePreview } from './preview.js';
-import { newTemplate, TEMPLATES } from './screen.js';
 import { SettingsDialog, type TemplateDetail, type TemplateSettings } from './settings-dialog.js';
 
 interface Source {
