@@ -101,7 +101,6 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
-  ownerAlertsPreflight,
   accountingPreflight,
   commissionsPreflight,
   cashVanPreflight,
