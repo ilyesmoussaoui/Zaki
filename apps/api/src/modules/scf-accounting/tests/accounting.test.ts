@@ -154,6 +154,74 @@ describe('automatic posting', () => {
     });
   });
 
+  it('warns about wages paid as an expense once payroll counts them, and nothing before', async () => {
+    const other = await w.company();
+    await open(other);
+    const bank = await other.treasury('BANK', 'BNA Alger');
+    const wages = async () =>
+      (await other.ok(api.accountingControls.get, { query: { asOf: '2027-01-31' } })).items.find(
+        (i) => i.key === 'WAGES_AS_EXPENSE',
+      );
+    const pay = (accountCode: string, amount: string) =>
+      other.publish(
+        'treasury.transaction.recorded.v1',
+        cash(bank, 'EXPENSE', 'OUT', amount, {
+          expense: { accountCode, ht: amount, tvaDeductible: '0', tvaNonDeductible: '0' },
+        }),
+      );
+    await pay('631', '45000.0000');
+    await pay('421', '30000.0000');
+    await w.deliver();
+    expect(await wages()).toBeUndefined();
+    await other.publish('payroll.run.validated.v1', {
+      date: '2027-01-31',
+      number: null,
+      label: 'Paie de janvier',
+      year: 2027,
+      month: 1,
+      gross: '75000.0000',
+      irg: '0',
+      otherDeductions: '0',
+      net: '75000.0000',
+      contributions: [],
+      earningsByAccount: [{ accountCode: '631', amount: '75000.0000' }],
+      otherChargesByAccount: [],
+    });
+    await w.deliver();
+    expect(w.problems).toEqual([]);
+    expect(await wages()).toMatchObject({ status: 'WARNING', accounting: '45000.0000' });
+  });
+
+  it('posts import costs and the exchange difference of a foreign supplier', async () => {
+    const other = await w.company();
+    await open(other);
+    const supplier = await other.partner('Shenzhen Trading');
+    await other.publish(
+      'purchasing.document.validated.v1',
+      purchase(supplier, {
+        goodsHt: '0.0000',
+        tvaDeductible: '0.0000',
+        charges: [
+          { accountCode: '380', ht: '3000.0000' },
+          { accountCode: '444', ht: '400.0000' },
+        ],
+        ttc: '3400.0000',
+      }),
+    );
+    const settled = { date: '2027-01-20', number: 'IMP-1', label: 'INV-7', ...supplier };
+    await other.publish('import.exchange.settled.v1', { ...settled, amount: '1500.0000' });
+    await other.publish('import.exchange.settled.v1', { ...settled, amount: '-700.0000' });
+    await w.deliver();
+    expect(w.problems).toEqual([]);
+    expect(await closing(other)).toEqual({
+      '380': '3000.0000',
+      '401': '-4200.0000',
+      '444': '400.0000',
+      '666': '1500.0000',
+      '766': '-700.0000',
+    });
+  });
+
   it('numbers each journal by month, without a gap', async () => {
     const { items } = await c.ok(api.journalEntries.list, { query: { limit: '200' } });
     const numbers = items.map((e) => e.number!).sort();

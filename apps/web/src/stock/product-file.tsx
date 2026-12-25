@@ -23,6 +23,7 @@ import { algiersDate, formatQuantity, formatRate } from '@zaki/i18n';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
+import { compare } from '../decimal.js';
 import { ProductCrates } from '../deposits/crates.js';
 import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
@@ -77,6 +78,9 @@ export function ProductFile({ id }: { id: string }) {
 
 const LISTS = [api.products.list, api.products.search, api.stock.levels];
 
+/** These follow from the buyer or from the company, never from what is sold. */
+const NOT_OF_GOODS = new Set(['FRANCHISE', 'IFU_NONE']);
+
 function ProductForm({ product, units }: { product?: Api.Product; units: readonly Api.Unit[] }) {
   const t = useT();
   const name = useNames();
@@ -87,7 +91,7 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
   const lots = allows({ module: 'batch_fefo' }, access);
   const crates = allows({ module: 'packaging_deposits' }, access);
   const [initial] = useState(() => {
-    const blank = draftOf(product, units[0]);
+    const blank = draftOf(product, units.find(({ code }) => code === 'PCE') ?? units[0]);
     const given = new URLSearchParams(search).get('name');
     return product || !given ? blank : { ...blank, nameFr: given };
   });
@@ -214,10 +218,13 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
               value={draft.tvaCode}
               error={errors.tvaCode}
               options={
-                rates.data?.content.tvaRates.map((item) => ({
-                  value: item.code,
-                  label: item.isExempt ? t('product.exempt') : formatRate(item.rate),
-                })) ?? (draft.tvaCode ? [{ value: draft.tvaCode, label: draft.tvaCode }] : [])
+                rates.data?.content.tvaRates
+                  .filter(({ code }) => !NOT_OF_GOODS.has(code) || code === draft.tvaCode)
+                  .toSorted((a, b) => compare(b.rate, a.rate))
+                  .map((item) => ({
+                    value: item.code,
+                    label: item.isExempt ? t('product.exempt') : formatRate(item.rate),
+                  })) ?? (draft.tvaCode ? [{ value: draft.tvaCode, label: draft.tvaCode }] : [])
               }
               onChange={(tvaCode) => {
                 set({ tvaCode });

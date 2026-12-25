@@ -142,6 +142,7 @@ export const salesLine = z.object({
   sku: z.string().nullable(),
   packagingId: uuid.nullable(),
   packagingLabel: z.string().nullable(),
+  packagingLabelAr: z.string().nullable(),
   description: z.string(),
   descriptionAr: z.string().nullable(),
   quantity: decimalString,

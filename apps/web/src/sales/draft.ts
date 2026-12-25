@@ -1,4 +1,4 @@
-import { api, type ApiClient, type BodyOf } from '@zaki/contracts';
+import { api, ApiError, type ApiClient, type BodyOf } from '@zaki/contracts';
 import { add, isZero } from '../decimal.js';
 import { inputOf } from '../packaging/index.js';
 import { AutosaveStore, type Saved } from '../shared/autosave.js';
@@ -20,10 +20,13 @@ export interface DraftLine {
   readonly description?: string | undefined;
   readonly packagingId?: string | undefined;
   readonly packagingLabel: string | null;
+  readonly packagingLabelAr: string | null;
   readonly unitFactor: string;
   readonly quantity: string;
   /** Only when it was typed. Otherwise the server gives the client's price. */
   readonly unitPriceHt?: string | undefined;
+  /** No price list knows these goods: the line waits here until a price is typed. */
+  readonly needsPrice?: boolean | undefined;
   readonly discountRate?: string | undefined;
   readonly tvaCode?: string | undefined;
   readonly warehouseId?: string | undefined;
@@ -70,6 +73,7 @@ export function lineFrom(line: SalesLine, key = newKey()): DraftLine {
     description: line.productId === null ? line.description : undefined,
     packagingId: line.packagingId ?? undefined,
     packagingLabel: line.packagingLabel,
+    packagingLabelAr: line.packagingLabelAr,
     unitFactor: line.unitFactor,
     quantity: line.quantity,
     unitPriceHt: typedPrice ? line.unitPriceHt : undefined,
@@ -118,6 +122,15 @@ function headerFrom(document: SalesDocument): HeaderChange {
       : {}),
   };
 }
+
+export const lacksPrice = (line: DraftLine): boolean =>
+  line.needsPrice === true && line.unitPriceHt === undefined;
+
+/** The server refuses a line it has no price for, so such a line does not hold up the others. */
+const priced = (lines: readonly DraftLine[]): DraftLine[] => {
+  const waiting = new Set(lines.filter(lacksPrice).map(({ key }) => key));
+  return lines.filter(({ key, bonusOf }) => !waiting.has(key) && !waiting.has(bonusOf ?? ''));
+};
 
 const toInput = (line: DraftLine): SaveBody['lines'][number] => ({
   productId: line.productId,
@@ -188,7 +201,9 @@ export class DraftStore extends AutosaveStore<SalesDocument, DraftState> {
       client,
       header: kept,
       lines: lines.map((line) =>
-        line.productId === null || line.sourceLineId ? line : { ...line, unitPriceHt: undefined },
+        line.productId === null || line.sourceLineId
+          ? line
+          : { ...line, unitPriceHt: undefined, needsPrice: undefined },
       ),
     });
   }
@@ -219,11 +234,28 @@ export class DraftStore extends AutosaveStore<SalesDocument, DraftState> {
   protected saved(document: SalesDocument) {
     this.#onSaved(document);
   }
+  protected override mend(error: unknown, sent: DraftState): Partial<DraftState> | null {
+    if (!(error instanceof ApiError)) return null;
+    const asked = priced(sent.lines);
+    const fields = error.problem.fields ?? [];
+    const keys = new Set(
+      fields.flatMap(({ path, code }) => {
+        const at = code === 'no_price' ? /^lines\.(\d+)\./.exec(path)?.[1] : undefined;
+        return at === undefined ? [] : [asked[Number(at)]?.key];
+      }),
+    );
+    if (keys.size === 0 || keys.size < fields.length) return null;
+    return {
+      lines: this.snapshot().lines.map((line) =>
+        keys.has(line.key) ? { ...line, needsPrice: true } : line,
+      ),
+    };
+  }
   protected absorb(answer: SalesDocument, sent: DraftState, current: boolean) {
     return {
       // Kept while something newer was typed meanwhile: it goes with the next save.
       ...(current ? { header: {} } : {}),
-      figures: figuresOf(sent.lines, answer),
+      figures: figuresOf(priced(sent.lines), answer),
     };
   }
 
@@ -235,7 +267,7 @@ export class DraftStore extends AutosaveStore<SalesDocument, DraftState> {
       ...('globalDiscountRate' in header ? { globalDiscountAmount: undefined } : {}),
       ...('globalDiscountAmount' in header ? { globalDiscountRate: undefined } : {}),
       clientId: client?.id ?? '',
-      lines: lines.map(toInput),
+      lines: priced(lines).map(toInput),
     };
     if (document) {
       return this.#call(api.salesDocuments.save, {

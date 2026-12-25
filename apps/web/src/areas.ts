@@ -4,11 +4,11 @@ import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
 import { deposits } from './deposits/index.js';
 import { lots } from './lots/index.js';
+import { owner } from './owner/index.js';
 import { payroll } from './payroll/index.js';
 import { fiscal } from './fiscal/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
-import { owner } from './owner/index.js';
 import { commissions } from './commissions/index.js';
 import { company } from './company/index.js';
 import { imports } from './imports/index.js';
@@ -46,10 +46,10 @@ export const SCREENS: Partial<AreaScreens> = {
   ...stock,
   ...lots,
   ...deposits,
+  ...treasury,
   ...clients,
   ...owner,
   ...reports,
-  ...treasury,
   ...accounting,
   ...tours,
   ...fiscal,
