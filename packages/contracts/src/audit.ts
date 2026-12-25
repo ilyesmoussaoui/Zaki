@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { endpoint } from './endpoint.js';
-import { generatedFile } from './fiscal.js';
+import { fileAnswer } from './files.js';
 import { fiscalDate, idParams, instant, pageOf, pageQuery, uuid } from './primitives.js';
 
 /** Hash chains, seals, the verifier and the DGI pack. fiscal-dz.md, sections 4 and 11. */
@@ -70,7 +70,10 @@ export const verificationReport = z.object({
   /** The first 200, in chain order. */
   findings: z.array(finding),
   findingsCount: z.int(),
-  /** Record types whose rows were compared field by field with the hashed text. */
+  /**
+   * Record types whose rows were rebuilt and compared with the hashed text, field by field.
+   * For the others, only the stamp on the row was compared.
+   */
   comparedTypes: z.array(chainRecordType),
 });
 
@@ -151,7 +154,7 @@ export const auditPack = z.object({
   manifestSha256: sha256.nullable(),
   /** Keep the file until then: six full years, or ten for the accounts. */
   retainUntil: fiscalDate,
-  file: generatedFile.nullable(),
+  file: z.object({ name: z.string(), sizeBytes: z.int(), sha256 }).nullable(),
 });
 
 export const auditPacks = {
@@ -170,6 +173,16 @@ export const auditPacks = {
     access: pack,
     params: idParams,
     response: auditPack,
+  }),
+  /** The ZIP. Not found until the status is READY. */
+  file: endpoint({
+    id: 'auditPacks.file',
+    method: 'GET',
+    path: '/api/v1/audit-packs/:id/file',
+    access: pack,
+    params: idParams,
+    response: fileAnswer,
+    download: true,
   }),
   /** Built in the background. Allowed when a chain is broken: the report says so first. */
   request: endpoint({
