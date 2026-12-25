@@ -12,7 +12,10 @@ import {
   SAMPLES,
   sampleCancelledFacture,
   sampleDraft,
+  sampleExpense,
   sampleFacture,
+  sampleRefund,
+  sampleZClosing,
   sampleFullFacture,
 } from './samples/index.js';
 import { buildSlots } from './shell.js';
@@ -141,6 +144,15 @@ describe('refusals', () => {
     ['document discount', { globalDiscountAmount: '10' }],
   ])('does not print when the %s disagrees with its parts', (_, change) => {
     expect(() => render({ ...sampleFacture, ...change })).toThrow(/add up/);
+  });
+  it('checks what was paid, given back and moved', () => {
+    expect(() => render({ ...sampleRefund, stampCredit: '0' })).toThrow(/miss the total/);
+    expect(() => render({ ...sampleExpense, label: null })).toThrow(/neither/);
+    const { cash } = sampleZClosing;
+    expect(() => render({ ...sampleZClosing, cash: { ...cash, other: '-500' } })).toThrow(/add up/);
+    expect(() => render({ ...sampleZClosing, cash: { ...cash, supplierPayments: '0' } })).toThrow(
+      /add up/,
+    );
   });
   it('accepts only an embedded PNG or JPEG logo', () => {
     expect(() => render(sampleFacture, { logo: 'https://example.com/a.png' })).toThrow(TypeError);
