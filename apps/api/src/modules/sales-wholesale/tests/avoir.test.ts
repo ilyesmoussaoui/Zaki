@@ -27,7 +27,10 @@ const taxesOf = async (documentId: string) =>
 const credit = (invoice: Document, body: object) =>
   c.call(api.salesDocuments.creditNote, { params: { id: invoice.id }, body });
 
-async function invoiced(quantity = '10', more: { via?: 'BL'; header?: Record<string, unknown> } = {}) {
+async function invoiced(
+  quantity = '10',
+  more: { via?: 'BL'; header?: Record<string, unknown> } = {},
+) {
   const [client, water] = [await c.client(), await c.product()];
   const lines = [{ productId: water.id, quantity }];
   if (more.via) {
@@ -173,7 +176,9 @@ describe('a cancelled invoice', () => {
     for (const quantity of ['1', '2', '4']) {
       const lines = [{ lineId: invoice.lines[0]?.id, quantity }];
       ok(
-        await c.validate(ok(await credit(invoice, { reason: 'RETURN', returnsGoods: true, lines }))),
+        await c.validate(
+          ok(await credit(invoice, { reason: 'RETURN', returnsGoods: true, lines })),
+        ),
       );
     }
     expect(await read(invoice.id)).toMatchObject({

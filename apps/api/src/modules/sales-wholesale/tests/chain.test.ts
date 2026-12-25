@@ -1,5 +1,6 @@
 import { api } from '@zaki/contracts';
 import { canonicalize, sha256Hex } from '@zaki/fiscal-engine';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { salesDocumentSerializer } from '../index.js';
 import { createWorld, ok, type Company, type World } from '../testing/world.js';
@@ -152,9 +153,7 @@ describe('Devis, BC, BL, Facture', () => {
       costTotal: '1200.0000',
       marginTotal: '800.0000',
     });
-    expect(invoice.amountInWords?.fr).toBe(
-      'deux mille trois cent quatre-vingts dinars algériens',
-    );
+    expect(invoice.amountInWords?.fr).toBe('deux mille trois cent quatre-vingts dinars algériens');
     expect(invoice.chain.map((step) => step.type)).toEqual(['DEVIS', 'BC', 'BL', 'FACTURE']);
     expect(await stockOf(own, water.id)).toBe('70.0000');
     expect(await exposureOf(own, client.id)).toMatchObject({
@@ -262,7 +261,15 @@ describe('numbers', () => {
     for (let i = 0; i < 50; i += 1) {
       drafts.push(await own.draft('FACTURE', client.id, [{ productId: water.id, quantity: '1' }]));
     }
-    const answers = await Promise.all(drafts.map((draft) => own.validate(draft)));
+    const answers = await Promise.all(
+      drafts.map(async (draft) => {
+        const key = randomUUID();
+        let answer = await own.validate(draft, { key });
+        // On a busy machine the queue is longer than a request may wait. The screen asks again.
+        while (answer.status === 503) answer = await own.validate(draft, { key });
+        return answer;
+      }),
+    );
     const failures = answers.filter((answer) => answer.status >= 400);
     expect(failures.map((f) => f.problem.code)).toEqual(
       Array.from({ length: 5 }, () => 'inventory.insufficient_stock'),

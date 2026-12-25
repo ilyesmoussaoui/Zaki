@@ -60,7 +60,9 @@ export function costLines(
       const bonuses = lines.filter((other) => other.freeForLineId === line.id).map(costOf);
       const own = costOf(line);
       const cost =
-        own === null || bonuses.includes(null) ? null : sum([own, ...bonuses.flatMap((c) => c ?? [])]);
+        own === null || bonuses.includes(null)
+          ? null
+          : sum([own, ...bonuses.flatMap((c) => c ?? [])]);
       // Judged with the line it was given for.
       const lineHt = line.freeForLineId ? null : D(line.lineHt);
       return [line.id, { unitCost, minimum, margin: marginOf({ lineHt, cost, minimum }) }];
@@ -195,16 +197,6 @@ export function assessment({ catalog, inventory, partners }: SalesDeps) {
       return exposureDrop(tx, d, [...new Set(deliveryIds)], taken);
     },
 
-    async balance(tx: TenantTx, d: DossierContext, clientId: string) {
-      const view = await partners.ledger.balance(tx, d, { partnerId: clientId, side: 'CUSTOMER' });
-      const balance: Balance = {
-        balance: D(view.balance),
-        uninvoiced: D(view.uninvoicedDeliveries),
-        checks: D(view.checksInPortfolio),
-      };
-      return { balance, oldestDueDate: view.oldestDueDate };
-    },
-
     /** `paid` is what the client gives at once, checks left out: a check may still bounce. */
     async credit(
       tx: TenantTx,
@@ -212,8 +204,14 @@ export function assessment({ catalog, inventory, partners }: SalesDeps) {
       document: DocumentRow,
       client: ClientRow,
       paid: Money,
-    ): Promise<CreditDecision & { balance: Balance; hasOverdue: boolean }> {
-      const { balance, oldestDueDate } = await this.balance(tx, d, client.id);
+    ): Promise<CreditDecision & { balance: Balance; daysLate: number; hasOverdue: boolean }> {
+      const view = await partners.ledger.balance(tx, d, { partnerId: client.id, side: 'CUSTOMER' });
+      const balance: Balance = {
+        balance: D(view.balance),
+        uninvoiced: D(view.uninvoicedDeliveries),
+        checks: D(view.checksInPortfolio),
+      };
+      const { oldestDueDate } = view;
       const added = isNewSale(document)
         ? D(document.totalTtc)
             .minus(await this.released(tx, d, document))
@@ -223,7 +221,8 @@ export function assessment({ catalog, inventory, partners }: SalesDeps) {
       const late = oldestDueDate === null ? 0 : daysBetween(oldestDueDate, d.fiscalDate);
       return {
         balance,
-        hasOverdue: allowed === null ? late > 0 : late > allowed,
+        daysLate: late,
+        hasOverdue: late > (allowed ?? 0),
         ...decideCredit(
           balance,
           termsOf(client.account),

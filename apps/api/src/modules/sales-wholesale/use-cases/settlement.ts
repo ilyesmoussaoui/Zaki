@@ -58,7 +58,8 @@ export const createSalesSettlement = (fiscal: FiscalDz): SettlementListener => (
     const services = document.salesDocumentTaxes.filter((tax) => D(tax.serviceHt).gt(ZERO));
     if (services.length === 0) return;
     const { number, rulesetId } = document;
-    if (!number || !rulesetId) throw new Error(`Document ${document.id} was settled before it had a number`);
+    if (!number || !rulesetId)
+      throw new Error(`Document ${document.id} was settled before it had a number`);
     const { isConsumer, ...partner } = await taxPartnerOf(tx, document);
     const steps = { before: D(document.settledAmount), after: settled };
     await fiscal.recordTax(

@@ -22,10 +22,7 @@ export interface TaxPoint {
  * The parts add up to the TVA printed on the invoice. Services are left out: their TVA falls
  * due when the client pays.
  */
-export function goodsTaxPoints(
-  taxes: readonly TaxRow[],
-  lines: readonly GoodsLine[],
-): TaxPoint[] {
+export function goodsTaxPoints(taxes: readonly TaxRow[], lines: readonly GoodsLine[]): TaxPoint[] {
   return taxes.flatMap((tax) => {
     const goods = lines.filter(
       (line) => line.tvaCode === tax.tvaCode && !line.isService && line.ht.gt(ZERO),

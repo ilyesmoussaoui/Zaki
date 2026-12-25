@@ -17,7 +17,9 @@ const everything = {
     orderBy: { lineNo: 'asc' },
     include: {
       product: { select: { sku: true, kind: true } },
-      salesLineLots: { include: { lot: { select: { lotNumber: true, expiryDate: true, status: true } } } },
+      salesLineLots: {
+        include: { lot: { select: { lotNumber: true, expiryDate: true, status: true } } },
+      },
       salesLineLinksAsTargetLine: {
         include: {
           sourceLine: {

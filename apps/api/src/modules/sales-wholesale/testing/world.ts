@@ -11,7 +11,7 @@ import {
   type ModuleKey,
   type PermissionKey,
 } from '@zaki/contracts';
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../../../platform/cache/index.js';
 import type { TenantTx } from '../../../platform/database/index.js';
@@ -23,12 +23,19 @@ import {
 } from '../../../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from '../../../testing/index.js';
 import { dossierContext, giveHomeNode, publishLegalRulesets } from '../../../testing/legal.js';
-import { createAuditIsca } from '../../audit-isca/index.js';
+import { createAuditIsca, type ChainSerializer } from '../../audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from '../../catalog-colisage/index.js';
-import { fiscalDz } from '../../fiscal-dz/index.js';
+import { fiscalDz, rulesetDefects } from '../../fiscal-dz/index.js';
 import { createInventory, provisionInventory } from '../../inventory/index.js';
 import { createPartners } from '../../partners/index.js';
-import { clientTerms, createSales, createSalesSettlement, type SalesDeps } from '../index.js';
+import { createTreasury } from '../../treasury/index.js';
+import {
+  clientTerms,
+  createSales,
+  createSalesSettlement,
+  sales,
+  salesDocumentSerializer,
+} from '../index.js';
 
 type Rights = {
   readonly modules?: Partial<Record<ModuleKey, boolean>>;
@@ -58,15 +65,25 @@ export type Document = z.output<typeof api.salesDocument>;
 
 /**
  * The sales API as in production, on a real database with the real number series, hash chain,
- * tax entries, stock and prices. Only login and entitlements are stand-ins.
+ * tax entries, stock, prices and cash. Only login and entitlements are stand-ins.
  */
-export async function createWorld(more: Pick<SalesDeps, 'settlement'> = {}) {
+export async function createWorld() {
   const t = await createTestDatabase();
   await publishLegalRulesets(t);
   const { db } = t;
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
-  const audit = createAuditIsca({ db, own: { kind: 'CLOUD' } }).calls;
+  const serializers: ChainSerializer[] = [salesDocumentSerializer];
+  const proof = createAuditIsca({
+    db,
+    own: { kind: 'CLOUD' },
+    sealKey: generateKeyPairSync('ed25519').privateKey,
+    serializers,
+    rulesetDefects,
+    tenants: async () => [],
+    clock: () => clock.now,
+  });
+  const audit = proof.calls;
   const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
   const products = createCatalog({
@@ -75,6 +92,16 @@ export async function createWorld(more: Pick<SalesDeps, 'settlement'> = {}) {
     tva: tvaRatesFrom(fiscalDz),
     clients: clientTerms,
   });
+
+  const treasury = createTreasury({
+    db,
+    partners,
+    fiscalDz,
+    auditIsca: audit,
+    sales,
+    purchases: { avoirsOf: async () => [], references: async () => new Map() },
+  });
+  serializers.push(...stock.serializers, ...treasury.serializers);
 
   const people = new Map<string, TenantIdentity>();
   const rights = new Map<string, Rights>();
@@ -131,8 +158,10 @@ export async function createWorld(more: Pick<SalesDeps, 'settlement'> = {}) {
           },
           record: async () => undefined,
         },
-        ...more,
+        settlement: treasury.calls,
       }),
+      treasury.module,
+      proof.module,
     ],
     clock: () => clock.now,
   });
@@ -203,7 +232,8 @@ export async function createWorld(more: Pick<SalesDeps, 'settlement'> = {}) {
         defaultDossierId: dossierId,
         impersonation: null,
       });
-      const call = <E extends Endpoint>(endpoint: E, input?: CallInput) => send(id, endpoint, input);
+      const call = <E extends Endpoint>(endpoint: E, input?: CallInput) =>
+        send(id, endpoint, input);
       return { userId: id, call };
     }
     const all = Object.keys(PERMISSIONS) as PermissionKey[];
@@ -249,7 +279,9 @@ export async function createWorld(more: Pick<SalesDeps, 'settlement'> = {}) {
       read: <T>(work: (tx: TenantTx) => Promise<T>) => db.withTenant({ tenantId }, work),
 
       /** A product sold by the piece or by the carton of 24, with a price and some stock. */
-      async product(facts: { price?: string; cost?: string; stock?: string; [key: string]: unknown } = {}) {
+      async product(
+        facts: { price?: string; cost?: string; stock?: string; [key: string]: unknown } = {},
+      ) {
         const { price = '100.0000', cost = '60.0000', stock: quantity = '10000', ...body } = facts;
         const product = ok(
           await owner.call(api.products.create, {
@@ -308,7 +340,11 @@ export async function createWorld(more: Pick<SalesDeps, 'settlement'> = {}) {
         return ok(await owner.call(api.salesDocuments.create, { body }));
       },
 
-      validate: (document: Document, input: { body?: object; approvals?: string[]; key?: string } = {}, by = owner) =>
+      validate: (
+        document: Document,
+        input: { body?: object; approvals?: string[]; key?: string } = {},
+        by = owner,
+      ) =>
         by.call(api.salesDocuments.validate, {
           ...input,
           params: { id: document.id },

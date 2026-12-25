@@ -6,7 +6,15 @@ import {
 } from './modules/entitlements/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
 import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
-import { createCompany } from './modules/company/index.js';
+import { companyPrintSource, createCompany } from './modules/company/index.js';
+import { createCustomFields } from './modules/custom-fields/index.js';
+import { createPdfRenderer } from '@zaki/print/node';
+import {
+  createAuditIsca,
+  type AuditIsca,
+  type ChainSerializer,
+} from './modules/audit-isca/index.js';
+import { rulesetDefects } from './modules/fiscal-dz/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
   ApiModule,
@@ -22,6 +30,7 @@ export interface App {
   readonly snapshots: SnapshotProvider;
   readonly auth: Auth;
   readonly files: Files;
+  readonly auditIsca: AuditIsca;
 }
 
 /** The one place where modules meet. Nothing connects before `start`. */
@@ -68,6 +77,23 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       })),
   });
   const { files } = storage;
+  if (!config.cloudNode) throw new Error('The cloud needs its node key');
+  /** Each module that validates records adds the function that rebuilds them from its rows. */
+  const serializers: ChainSerializer[] = [];
+  const auditIsca = createAuditIsca({
+    db,
+    own: { kind: 'CLOUD' },
+    sealKey: config.cloudNode.privateKey,
+    serializers,
+    rulesetDefects,
+    tenants: () =>
+      db.withPlatform(async (tx) =>
+        (await tx.tenant.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map(
+          (row) => row.id,
+        ),
+      ),
+    clock: () => new Date(),
+  });
   return {
     modules: [
       entitlements.module,
@@ -75,10 +101,19 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       superAdmin,
       storage.module,
       createCompany({ db, files }),
+      createCustomFields({
+        db,
+        company: companyPrintSource(files),
+        // Each module that owns a document adds its source here.
+        sources: {},
+        renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
+      }),
+      auditIsca.module,
     ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,
     auth,
     files,
+    auditIsca: auditIsca.calls,
   };
 }

@@ -223,7 +223,9 @@ describe('who and what a document needs', () => {
       params: { missing: 'address,nif' },
     });
     // A quote binds nobody yet.
-    ok(await c.validate(await c.draft('DEVIS', client.id, [{ productId: water.id, quantity: '1' }])));
+    ok(
+      await c.validate(await c.draft('DEVIS', client.id, [{ productId: water.id, quantity: '1' }])),
+    );
   });
 
   it('wants the RC and the NIF checked when the company chose so', async () => {

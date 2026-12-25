@@ -51,7 +51,13 @@ export const discountsMore = (document: Discounted, sources: readonly Discounted
 export const priceFacts = (
   lines: readonly OfferedLine[],
   totalTtc: Money,
-): { lineNo: string; unitPriceHt: string; resolvedPriceHt: string; lines: string; totalTtc: string } => {
+): {
+  lineNo: string;
+  unitPriceHt: string;
+  resolvedPriceHt: string;
+  lines: string;
+  totalTtc: string;
+} => {
   const [first] = lines;
   return {
     lineNo: first ? `${first.lineNo}` : '-',
@@ -61,4 +67,3 @@ export const priceFacts = (
     totalTtc: text4(totalTtc),
   };
 };
-

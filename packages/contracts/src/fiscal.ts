@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { endpoint } from './endpoint.js';
+import { fileAnswer } from './files.js';
 import {
   decimalString,
   fiscalDate,
@@ -172,14 +173,6 @@ const figures = z.object({
   amount: decimalString,
   /** Different documents behind the figure. */
   documents: z.int(),
-});
-
-/** Downloaded with the files endpoint. */
-export const generatedFile = z.object({
-  fileId: uuid,
-  fileName: z.string(),
-  sha256,
-  sizeBytes: z.int(),
 });
 
 const filingInput = z.object({
@@ -391,12 +384,12 @@ export const g50 = {
   /** The worksheet in Excel, with every entry behind it. */
   export: endpoint({
     id: 'g50.export',
-    method: 'POST',
+    method: 'GET',
     path: '/api/v1/g50/:month/export',
     access: exportAccess,
     params: monthParams,
-    response: generatedFile,
-    status: 201,
+    response: fileAnswer,
+    download: true,
   }),
 };
 
@@ -505,15 +498,18 @@ export const etat104 = {
     query: rowsQuery,
     response: pageOf(statementRow),
   }),
-  /** Excel with the seven legal columns. Refused while a check is a BLOCKER. */
+  /**
+   * Excel with the seven legal columns. Refused while a check is a BLOCKER. Once filed, always
+   * the same file.
+   */
   export: endpoint({
     id: 'etat104.export',
-    method: 'POST',
+    method: 'GET',
     path: '/api/v1/etat-104/:year/export',
     access: exportAccess,
     params: yearParams,
-    response: generatedFile,
-    status: 201,
+    response: fileAnswer,
+    download: true,
   }),
   file: endpoint({
     id: 'etat104.file',
@@ -553,12 +549,12 @@ const monthly = <const Id extends string>(id: Id, path: string) => ({
   }),
   export: endpoint({
     id: `${id}.export`,
-    method: 'POST',
+    method: 'GET',
     path: `${path}/:month/export`,
     access: exportAccess,
     params: monthParams,
-    response: generatedFile,
-    status: 201,
+    response: fileAnswer,
+    download: true,
   }),
   file: endpoint({
     id: `${id}.file`,

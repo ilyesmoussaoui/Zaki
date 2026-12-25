@@ -116,10 +116,7 @@ async function linesFrom(tx: TenantTx, picks: readonly Pick[]): Promise<DraftLin
   });
 }
 
-export function conversionUseCases(
-  deps: SalesDeps,
-  drafting: ReturnType<typeof draftingUseCases>,
-) {
+export function conversionUseCases(deps: SalesDeps, drafting: ReturnType<typeof draftingUseCases>) {
   const { fiscal, inventory, audit } = deps;
 
   /** Every validated BL of a client in a month, with what is not invoiced yet. */

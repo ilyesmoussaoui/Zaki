@@ -4230,6 +4230,8 @@ model TreasuryTransaction {
   reversesId      String?                 @map("reverses_id") @db.Uuid
   reference       String?                 @db.VarChar(120)
   label           String                  @db.VarChar(240)
+  /// What it settled when it was recorded, as hashed. Later matches are not added
+  settles         Json                    @default("[]") @db.JsonB
   createdById     String?                 @map("created_by_id") @db.Uuid
   /// Set when the row is validated
   chainId         String?                 @map("chain_id") @db.Uuid
@@ -4257,6 +4259,7 @@ model TreasuryTransaction {
   @@unique([tenantId, dossierId, id])
   @@unique([tenantId, dossierId, chainId, sequenceNo])
   @@index([tenantId, dossierId, accountId, occurredAt])
+  @@index([tenantId, dossierId, accountId, sequenceNo])
   @@index([tenantId, dossierId, paymentId])
   @@index([tenantId, dossierId, instrumentId])
   @@index([tenantId, dossierId, sessionId])
@@ -4748,6 +4751,7 @@ model IscaChainEntry {
   @@unique([tenantId, chainId, sequenceNo])
   @@unique([tenantId, recordType, recordId])
   @@index([tenantId, dossierId, chainId])
+  @@index([tenantId, dossierId, occurredAt])
   @@map("isca_chain_entries")
 }
 
@@ -4832,6 +4836,10 @@ model ChainVerification {
   result                VerificationResult
   firstBrokenSequenceNo BigInt?            @map("first_broken_sequence_no")
   findings              Json               @default("[]") @db.JsonB
+  /// All of them; `findings` keeps the first 200
+  findingsCount         Int                @default(0) @map("findings_count")
+  /// Record types whose rows were compared field by field
+  comparedTypes         String[]           @default([]) @map("compared_types")
   runById               String?            @map("run_by_id") @db.Uuid
   createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 

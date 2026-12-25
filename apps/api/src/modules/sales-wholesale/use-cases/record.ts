@@ -36,7 +36,10 @@ function partyOf(row: DocumentRow, role: 'SELLER' | 'BUYER'): SalesPartyRecord {
  * The document as it is hashed, read from its rows. Validation and the verifier both call this,
  * so a row changed behind our back always gives another hash.
  */
-export function recordOf(row: DocumentRow, legal: LegalIdentity = legalOf(row)): SalesDocumentRecord {
+export function recordOf(
+  row: DocumentRow,
+  legal: LegalIdentity = legalOf(row),
+): SalesDocumentRecord {
   const { ruleset } = row;
   if (!ruleset?.contentSha256) throw new Error(`Document ${row.id} has no published ruleset`);
   if (row.corrects && !row.corrects.number) throw new Error('An avoir corrects a numbered invoice');

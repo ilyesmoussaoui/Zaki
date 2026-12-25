@@ -104,7 +104,10 @@ export function creditNoteUseCases() {
             const line = lines.find((l) => l.id === wanted.lineId);
             if (!line) throw invalidField(`lines.${index}.lineId`, 'unknown');
             if (correction !== 'amountHt' in wanted) {
-              throw invalidField(`lines.${index}`, correction ? 'amount_expected' : 'quantity_expected');
+              throw invalidField(
+                `lines.${index}`,
+                correction ? 'amount_expected' : 'quantity_expected',
+              );
             }
             if ('amountHt' in wanted) return { lineId: line.id, amountHt: D(wanted.amountHt) };
             const quantity = D(

@@ -10,12 +10,7 @@ import { canBecome, linkKindOf, type SalesType } from '../domain/flow.js';
 import { D, text4, ZERO } from '../domain/money.js';
 import { computeTotals } from '../domain/totals.js';
 import { requireClient, type ClientRow } from '../repository/clients.js';
-import {
-  findDocuments,
-  newIds,
-  type DocumentRow,
-  type LineRow,
-} from '../repository/documents.js';
+import { findDocuments, newIds, type DocumentRow, type LineRow } from '../repository/documents.js';
 import type { SalesDeps } from '../ports.js';
 
 export type DraftInput = Omit<z.output<typeof api.salesDocuments.save.body>, 'version'>;
@@ -244,12 +239,7 @@ export function draftingUseCases(deps: SalesDeps) {
         discountRate: isFreeGoods
           ? '100.0000'
           : text4(
-              D(
-                input.discountRate ??
-                  list?.discountRate ??
-                  source?.discountRate.toFixed(4) ??
-                  '0',
-              ),
+              D(input.discountRate ?? list?.discountRate ?? source?.discountRate.toFixed(4) ?? '0'),
             ),
         isFreeGoods,
         promotionId: isFreeGoods

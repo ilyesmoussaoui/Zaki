@@ -159,7 +159,9 @@ export function viewUseCases(deps: SalesDeps) {
       if (status === 'BELOW_MINIMUM') warnings.push('MARGIN_BELOW_MINIMUM');
       if (status === 'BELOW_COST') warnings.push('BELOW_COST');
       if (facts.isShort) warnings.push('STOCK_SHORT');
-      if (line.salesLineLots.some(({ lot }) => lot.expiryDate && lot.expiryDate < document.issueDate)) {
+      if (
+        line.salesLineLots.some(({ lot }) => lot.expiryDate && lot.expiryDate < document.issueDate)
+      ) {
         warnings.push('LOT_EXPIRED');
       }
       if (facts.isOverridden) warnings.push('PRICE_OVERRIDDEN');
@@ -247,7 +249,8 @@ export function viewUseCases(deps: SalesDeps) {
       const isDraft = row.status === 'DRAFT';
       const showsCost = ctx.can('inventory.cost.read');
       const client = await requireClient(tx, d.dossierId, row.partnerId);
-      const costs = isDraft || showsCost ? await assess.costs(tx, d, row) : new Map<string, LineCost>();
+      const costs =
+        isDraft || showsCost ? await assess.costs(tx, d, row) : new Map<string, LineCost>();
       const used =
         row.status === 'VALIDATED'
           ? await usedQuantities(
