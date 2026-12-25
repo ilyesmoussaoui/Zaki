@@ -34,7 +34,7 @@ describe('createEntitlements', () => {
       ...parts(),
       config: { role: 'local', licenseSigning: null },
       local: {
-        node: { tenantId: TENANT, publicKeyPem },
+        node: { tenantId: TENANT, publicKey: publicKeyPem },
         trustedClock: { lastRecordedAt: async () => NOW },
         trustedKeys: [testKey().publicKeyPem],
       },

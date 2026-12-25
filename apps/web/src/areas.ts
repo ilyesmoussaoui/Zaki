@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from 'react';
-import { clients } from './clients/index.js';
 import type { AreaScreens } from './area-screens.js';
+import { clients } from './clients/index.js';
 import { sales } from './sales/index.js';
 
 const settings: AreaScreens = {

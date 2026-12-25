@@ -18,6 +18,15 @@ import { transferMoney } from './use-cases/transfer.js';
 export type * from './contract.js';
 export type { PurchaseReader, TreasuryDeps } from './ports.js';
 
+export const transactionSerializer: ChainSerializer = {
+  type: 'TREASURY_TRANSACTION',
+  payloads: transactionPayloads,
+};
+export const closingSerializer: ChainSerializer = {
+  type: 'DAILY_CLOSING',
+  payloads: closingPayloads,
+};
+
 /** The portfolio cannot disappear while the bank or a client still has something to answer. */
 export const checkPortfolioPreflight: PreflightCheck = {
   module: 'wholesale_core',
@@ -41,8 +50,6 @@ export const openCashDaysProbe: DeclarationProbe = async (tx, { dossierId, from,
 export interface TreasuryModule {
   readonly module: ApiModule;
   readonly calls: Treasury;
-  /** Registered with the verifier of the hash chain. */
-  readonly serializers: readonly ChainSerializer[];
   /** Given to the printing module. */
   readonly prints: Pick<PrintSources, 'payment' | 'dailyClosing'>;
 }
@@ -67,12 +74,5 @@ export function createTreasury(deps: TreasuryDeps): TreasuryModule {
       importClosing: (tx, device, record, stamp) => importClosing(tx, device, record, stamp),
     },
     prints: printSources(deps.partners),
-    serializers: [
-      {
-        type: 'TREASURY_TRANSACTION',
-        payloads: transactionPayloads,
-      },
-      { type: 'DAILY_CLOSING', payloads: closingPayloads },
-    ],
   };
 }
