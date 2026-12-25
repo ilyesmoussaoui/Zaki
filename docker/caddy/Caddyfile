@@ -1,5 +1,7 @@
 {
 	admin 127.0.0.1:2019
+	# A browser that opens https://192.168.1.10 names no site in its first message.
+	default_sni {$SITE_ADDRESS}
 }
 
 {$SITE_ADDRESS} {

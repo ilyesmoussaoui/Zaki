@@ -1801,6 +1801,7 @@ model StoredFile {
   employmentContracts  EmploymentContract[]
   attendanceImports    AttendanceImport[]
   hrDeclarations       HrDeclaration[]
+  replicationFiles     ReplicationFile[]
 
   @@id([tenantId, id])
   @@unique([tenantId, storageKey])
@@ -7088,6 +7089,8 @@ model ReplicationTenant {
   lastContactAt DateTime?       @map("last_contact_at") @db.Timestamptz(3)
   /// Health of the server: version, last backup, disk space
   report        Json?           @db.JsonB
+  /// Copying starts when every transaction that began before this one has ended
+  startedXid    Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()")) @map("started_xid")
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -7107,16 +7110,17 @@ model ReplicationLog {
   rowData   Json                @map("row_data") @db.JsonB
 
   @@id([tenantId, seq])
+  @@index([tenantId, xid])
   @@map("replication_log")
 }
 
-/// Signed, hash-linked batches of changes. Kept for a while on both sides, for recovery
+/// Signed, hash-linked batches of changes. The hashes stay, on both sides
 model ReplicationBatch {
   tenantId       String    @map("tenant_id") @db.Uuid
   nodeId         String    @map("node_id") @db.Uuid
   nodeSeq        BigInt    @map("node_seq")
-  /// The exact text that was hashed
-  payload        String    @db.Text
+  /// The exact text that was hashed. Removed once the cloud has it
+  payload        String?   @db.Text
   payloadHash    String    @map("payload_hash") @db.Char(64)
   prevHash       String    @map("prev_hash") @db.Char(64)
   batchHash      String    @map("batch_hash") @db.Char(64)
@@ -7130,6 +7134,18 @@ model ReplicationBatch {
 
   @@id([tenantId, nodeId, nodeSeq])
   @@map("replication_batches")
+}
+
+/// Files whose row has arrived and whose content has not
+model ReplicationFile {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  fileId    String   @map("file_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  file StoredFile @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, fileId])
+  @@map("replication_files")
 }
 
 /// One-time code that links a server to a customer
@@ -7146,6 +7162,9 @@ model NodeEnrollment {
   graceDays      Int       @map("grace_days")
   /// The lost server whose records the new one takes over
   replacesNodeId String?   @map("replaces_node_id") @db.Uuid
+  /// Where the lost server's batches ended in the cloud
+  replacedSeq    BigInt?   @map("replaced_seq")
+  replacedHash   String?   @map("replaced_hash") @db.Char(64)
   createdById    String    @map("created_by_id") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 

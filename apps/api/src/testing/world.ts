@@ -31,7 +31,7 @@ import {
   publishLegalRulesets,
   testAuditIsca,
 } from './index.js';
-import { type AuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
+import type { AuditIsca } from '../modules/audit-isca/index.js';
 import {
   createCatalog,
   provisionCatalog,
@@ -83,14 +83,12 @@ export async function createWorld(
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
   await publishLegalRulesets(t);
-  const serializers: ChainSerializer[] = [];
-  const auditIsca = testAuditIsca(db, { serializers, clock: () => clock.now });
+  const auditIsca = testAuditIsca(db, { clock: () => clock.now });
   const audit = auditIsca.calls;
   const tiers = new Map<string, string | null>();
 
   const deps: InventoryDeps = { db, audit, fiscal: fiscalDz };
   const stock = createInventory(deps);
-  serializers.push(...stock.serializers);
   const products = createCatalog({
     db,
     stock: stock.stock,
