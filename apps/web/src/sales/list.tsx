@@ -24,6 +24,7 @@ import { isPositive } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { useNames } from '../shared/names.js';
+import { monthBefore, periodOf, PeriodSelect, type Period } from '../shared/period.js';
 import { hrefOf, KINDS, type DocumentType } from './documents.js';
 import { useT } from './messages.js';
 import { DocumentStatus } from './status.js';
@@ -62,30 +63,6 @@ const FILTERS: Record<DocumentType, readonly Filter[]> = {
   FACTURE: ['all', 'draft', 'unpaid', 'partial', 'late', 'paid'],
   AVOIR: ['all', 'draft', 'validated'],
 };
-
-/** `YYYY-MM` of the month `back` months before the one of `today`. */
-export function monthBefore(today: string, back: number): string {
-  const date = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() - back);
-  return date.toISOString().slice(0, 7);
-}
-const endOf = (month: string): string => {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() + 1);
-  date.setUTCDate(0);
-  return date.toISOString().slice(0, 10);
-};
-
-type Period = 'any' | 'today' | 'month' | 'last';
-function periodOf(period: Period, today: string): { from?: string; to?: string } {
-  if (period === 'today') return { from: today, to: today };
-  if (period === 'month') return { from: `${today.slice(0, 7)}-01` };
-  if (period === 'last') {
-    const month = monthBefore(today, 1);
-    return { from: `${month}-01`, to: endOf(month) };
-  }
-  return {};
-}
 
 export function DocumentList({ type }: { type: DocumentType }) {
   const t = useT();
@@ -191,20 +168,7 @@ export function DocumentList({ type }: { type: DocumentType }) {
           options={FILTERS[type].map((value) => ({ value, label: t(`filter.${value}`) }))}
           onChange={setFilter}
         />
-        <select
-          aria-label={t('period.label')}
-          className="h-(--control) rounded-paper border border-ink3 bg-sheet px-2.5"
-          value={period}
-          onChange={(event) => {
-            setPeriod(event.target.value as Period);
-          }}
-        >
-          {(['any', 'today', 'month', 'last'] as const).map((value) => (
-            <option key={value} value={value}>
-              {t(`period.${value}`)}
-            </option>
-          ))}
-        </select>
+        <PeriodSelect value={period} onChange={setPeriod} />
       </div>
       {list.error ? (
         <ErrorNotice error={list.error} onRetry={() => void list.refetch()} />
