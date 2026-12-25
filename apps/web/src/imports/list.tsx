@@ -133,6 +133,7 @@ export function ImportList() {
       </LedgerPage>
       {mayCreate && (
         <PrimaryAction
+          combo="F3"
           onRun={() => {
             navigate(`${FILES}/new`);
           }}

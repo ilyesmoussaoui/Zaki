@@ -1,0 +1,3 @@
+# Lists that every new area adds one line to: keep both sides instead of a conflict.
+apps/web/src/areas.ts merge=union
+apps/web/mock/install.ts merge=union

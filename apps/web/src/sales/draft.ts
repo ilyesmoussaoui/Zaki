@@ -1,5 +1,6 @@
 import { api, ApiError, type ApiClient, type BodyOf } from '@zaki/contracts';
 import { add, isZero } from '../decimal.js';
+import { inputOf } from '../packaging/index.js';
 import { AutosaveStore, type Saved } from '../shared/autosave.js';
 import type { DocumentType, SalesDocument, SalesLine } from './documents.js';
 
@@ -128,6 +129,9 @@ function headerFrom(document: SalesDocument): HeaderChange {
     driverIdNumber: document.driverIdNumber,
     notes: document.notes,
     internalNotes: document.internalNotes,
+    ...(document.packagingDepositsTyped
+      ? { packagingDeposits: inputOf(document.packagingDeposits) }
+      : {}),
   };
 }
 

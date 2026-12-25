@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction } from '../api.js';
 import { compare, isPositive, isZero } from '../decimal.js';
+import { ReturnedPackaging, returnedOf } from '../packaging/index.js';
 import { useNames } from '../shared/names.js';
 import { hrefOf, type SalesDocument, type SalesLine } from './documents.js';
 import { useT } from './messages.js';
@@ -51,6 +52,9 @@ export function CreditNoteDialog({
   const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
   const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
   const [empty, setEmpty] = useState(false);
+  const [countsCrates, setCountsCrates] = useState(false);
+  const [typedCrates, setTypedCrates] = useState<Readonly<Record<string, string>>>({});
+  const [tried, setTried] = useState(false);
   const make = useAction(api.salesDocuments.creditNote, {
     refresh: [api.salesDocuments.list, api.salesDocuments.get],
     onDone: (avoir) => {
@@ -58,6 +62,8 @@ export function CreditNoteDialog({
     },
   });
   const money = givesMoney(reason);
+  const billed = document.packagingDeposits ?? [];
+  const crates = billed.length > 0 && returnsGoods && !money;
   const byLine = money || partial;
   const lines = document.lines.filter((line) => money || isPositive(line.remainingQuantity));
 
@@ -73,15 +79,18 @@ export function CreditNoteDialog({
         chosen.push(money ? { lineId, amountHt: value } : { lineId, quantity: value });
       }
     }
+    const returned = crates && countsCrates ? returnedOf(billed, typedCrates) : undefined;
+    setTried(true);
     setWrong(refused);
     setEmpty(byLine && chosen.length === 0 && refused.size === 0);
-    if (refused.size > 0 || (byLine && chosen.length === 0)) return;
+    if (returned === null || refused.size > 0 || (byLine && chosen.length === 0)) return;
     make.mutate({
       params: { id: document.id },
       body: {
         reason,
         returnsGoods: returnsGoods && !money,
         ...(byLine ? { lines: chosen } : {}),
+        ...(returned ? { packagingDeposits: returned } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       },
     });
@@ -197,6 +206,24 @@ export function CreditNoteDialog({
         <p role="alert" className="text-label text-stamp">
           {t(money ? 'credit.noAmount' : 'credit.noQuantity')}
         </p>
+      )}
+      {crates && (
+        <CheckField
+          label={t('credit.crates')}
+          hint={t('credit.cratesHint')}
+          checked={countsCrates}
+          onChange={setCountsCrates}
+        />
+      )}
+      {crates && countsCrates && (
+        <ReturnedPackaging
+          billed={billed}
+          typed={typedCrates}
+          tried={tried}
+          onType={(id, count) => {
+            setTypedCrates({ ...typedCrates, [id]: count });
+          }}
+        />
       )}
       <TextAreaField
         label={t('details.notes')}

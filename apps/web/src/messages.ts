@@ -55,11 +55,6 @@ const fr = {
   'banner.licenceMissing': 'Aucune licence sur ce serveur. Lecture seule jusqu’à son installation.',
   'banner.clock': 'L’horloge du serveur est en retard. Corrigez-la avant de valider un document.',
 
-  'planned.text': 'Cet écran n’est pas encore construit.',
-  'planned.2': 'Il arrive en phase 2, avec les articles, le stock et la vente.',
-  'planned.3': 'Il arrive en phase 3, avec la caisse et la fiscalité.',
-  'planned.4': 'Il arrive en phase 4, avec les lots, les camions et les alertes.',
-  'planned.5': 'Il arrive en phase 5, avec l’import, la paie et la comptabilité.',
   'notFound.title': 'Page introuvable',
   'notFound.text': 'Cette adresse ne mène à rien. Repartez du menu.',
 
@@ -195,11 +190,6 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'banner.licenceMissing': 'لا توجد رخصة على هذا الخادم. قراءة فقط إلى حين تنصيبها.',
   'banner.clock': 'ساعة الخادم متأخرة. صححها قبل المصادقة على أي وثيقة.',
 
-  'planned.text': 'لم تُبنَ هذه الشاشة بعد.',
-  'planned.2': 'تأتي في المرحلة 2 مع المنتجات والمخزون والبيع.',
-  'planned.3': 'تأتي في المرحلة 3 مع الصندوق والجباية.',
-  'planned.4': 'تأتي في المرحلة 4 مع الحصص والشاحنات والتنبيهات.',
-  'planned.5': 'تأتي في المرحلة 5 مع الاستيراد والأجور والمحاسبة.',
   'notFound.title': 'الصفحة غير موجودة',
   'notFound.text': 'هذا العنوان لا يؤدي إلى أي صفحة. عد إلى القائمة.',
 
