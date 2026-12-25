@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { factorString } from './catalog.js';
 import { endpoint } from './endpoint.js';
+import { gated } from './gating.js';
+import { lotNumber, lotRef } from './lots.js';
 import {
   decimalString,
   fiscalDate,
@@ -21,6 +23,7 @@ import {
 const readStock = { audience: 'tenant', permission: 'inventory.stock.read' } as const;
 const manageWarehouses = { audience: 'tenant', permission: 'inventory.warehouse.manage' } as const;
 const multi = { module: 'multi_warehouse' } as const;
+const byLot = { module: 'batch_fefo' } as const;
 
 // Warehouses ---------------------------------------------------------------------------
 
@@ -183,6 +186,8 @@ export const stockMovement = z.object({
   /** Of the operation, or of the document that caused it. */
   reference: z.string().nullable(),
   warehouseId: uuid,
+  /** Null for goods without a lot. */
+  lot: gated(lotRef.nullable(), byLot),
   packagingId: uuid.nullable(),
   packagingQuantity: z.string().nullable(),
   /** Positive in, negative out. */
@@ -259,6 +264,13 @@ export const stock = {
 
 // Stock operations entered by hand -----------------------------------------------------
 
+/** Goods that follow lots need one with a date. The shelf life of the product can supply it. */
+const newLot = z.object({
+  lotNumber,
+  productionDate: fiscalDate.nullable().optional(),
+  expiryDate: fiscalDate.nullable().optional(),
+});
+
 export const stockOperation = z.object({
   id: uuid,
   type: stockOperationType,
@@ -313,6 +325,10 @@ export const stockOperations = {
              * adjustment, the current average cost when left out.
              */
             unitCost: positiveDecimalString.optional(),
+            /** An existing lot. Goods going out without one leave first expired, first out. */
+            lotId: gated(uuid, byLot),
+            /** The lot of goods coming in, created when it is new. */
+            newLot: gated(newLot, byLot),
           }),
         )
         .min(1)
@@ -360,6 +376,8 @@ export const inventoryCountSummary = z.object({
 export const inventoryCountLine = z.object({
   id: uuid,
   ...productRef,
+  /** One line per lot. Null: goods without a lot. */
+  lot: gated(lotRef.nullable(), byLot),
   /** What the ledger said when the line was counted. Null without the right to validate. */
   expectedQuantity: decimalString.nullable(),
   countedQuantity: decimalString.nullable(),
@@ -414,7 +432,7 @@ export const inventoryCounts = {
     status: 201,
     idempotent: true,
   }),
-  /** Several people may type at once: each call touches only the products it names. */
+  /** Several people may type at once: each call touches only the lines it names. */
   saveLines: endpoint({
     id: 'inventoryCounts.saveLines',
     method: 'PUT',
@@ -426,6 +444,10 @@ export const inventoryCounts = {
         .array(
           z.object({
             productId: uuid,
+            /** The lot counted. Left out: goods without a lot. */
+            lotId: gated(uuid, byLot),
+            /** A lot nobody expected here. */
+            newLot: gated(newLot, byLot),
             /** Per packaging typed, added up by the server: 3 cartons and 5 pieces. Null clears. */
             counted: z
               .array(z.object({ packagingId: uuid, quantity: positiveDecimalString }))
@@ -500,6 +522,8 @@ export const stockTransfer = z.object({
       quantity: z.string(),
       receivedQuantity: z.string(),
       discrepancyReason: z.string().nullable(),
+      /** Chosen at shipping when nobody did. One line per lot from then on. */
+      lot: gated(lotRef.nullable(), byLot),
     }),
   ),
   version,
@@ -510,7 +534,14 @@ const transferInput = z.object({
   toWarehouseId: uuid,
   notes: z.string().trim().max(2000).nullable().optional(),
   lines: z
-    .array(z.object({ productId: uuid, packagingId: uuid, quantity: positiveDecimalString }))
+    .array(
+      z.object({
+        productId: uuid,
+        packagingId: uuid,
+        quantity: positiveDecimalString,
+        lotId: gated(uuid, byLot),
+      }),
+    )
     .min(1)
     .max(500),
 });

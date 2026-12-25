@@ -1,3 +1,4 @@
+import type { DocumentDeposit } from '@zaki/contracts';
 import type { StockOperationRecord } from '@zaki/fiscal-engine';
 import type { $Enums, TenantTx } from '../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
@@ -10,11 +11,16 @@ import type { ChainStamp } from '../audit-isca/index.js';
  */
 export interface Inventory {
   /**
-   * Takes goods out at the current PMP. Lots follow the caller's choice, else FEFO when the
-   * tenant has it. Throws `inventory.insufficient_stock` unless negative stock is allowed.
+   * Takes goods out at the current PMP. Lots follow the caller's choice, else first expired, first
+   * out. Without `batch_fefo` goods have no lot. Throws `inventory.insufficient_stock` unless
+   * negative stock is allowed, and `inventory.lots_not_sellable` when only expired or blocked
+   * lots are left.
    */
   issueSale(tx: TenantTx, v: ValidationScope, sale: SaleMovement): Promise<StockResult>;
-  /** Goods physically back on an avoir. They return at the cost they left with. */
+  /**
+   * Goods physically back on an avoir. They return at the cost they left with, and to the lots they
+   * left from unless the caller names others.
+   */
   returnSale(tx: TenantTx, v: ValidationScope, avoir: SaleReturn): Promise<StockResult>;
   /** Goods in at `unitCost`, which moves the PMP. */
   receivePurchase(tx: TenantTx, v: ValidationScope, receipt: PurchaseReceipt): Promise<StockResult>;
@@ -48,7 +54,16 @@ export interface Inventory {
     ctx: DossierContext,
     productIds: readonly string[],
   ): Promise<Map<string, string | null>>;
-  /** On hand and not reserved. */
+  /**
+   * What sales lines cost per base unit when their goods left, van sales included. A line whose
+   * cost is not known yet is left out.
+   */
+  saleCosts(
+    tx: TenantTx,
+    ctx: DossierContext,
+    salesLineIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>>;
+  /** On hand, not reserved, and neither expired nor blocked. */
   available(
     tx: TenantTx,
     ctx: DossierContext,
@@ -114,7 +129,11 @@ export interface PurchaseReceipt {
 export interface PurchaseReturn {
   readonly purchaseDocumentId: string;
   readonly date: string;
-  readonly lines: readonly (PurchaseLine & { readonly lots?: readonly LotQuantity[] })[];
+  readonly lines: readonly (PurchaseLine & {
+    /** The lot that goes back. Left out: first expired first, expired goods included. */
+    readonly lotNumber?: string | null;
+    readonly lots?: readonly LotQuantity[];
+  })[];
 }
 
 export interface StockResult {
@@ -221,4 +240,53 @@ export interface StockAnomaly {
   readonly lotId: string | null;
   /** What the ledger now says. */
   readonly quantity: string;
+}
+
+/**
+ * Returnable packaging that goes with the goods of a document. Without `packaging_deposits` every
+ * call answers as if no packaging existed, so callers need no condition.
+ */
+export interface PackagingDeposits {
+  /**
+   * Replaces the deposits of a draft with those its lines call for, or with what the user typed.
+   * Call it at each save and again at validation. `total` belongs in `packagingDepositTotal` and
+   * in what is owed, and never in the HT or the base of the TVA.
+   */
+  prepare(
+    tx: TenantTx,
+    ctx: DossierContext,
+    request: DepositRequest,
+  ): Promise<{ readonly total: string; readonly items: readonly DocumentDeposit[] }>;
+  /**
+   * At validation, before the document is frozen. Changes the partner's balance by what the
+   * documents it comes from have not moved yet: an invoice of delivered goods moves nothing.
+   */
+  move(tx: TenantTx, v: ValidationScope, document: DepositDocument): Promise<void>;
+  /** By document. One without deposits is left out. */
+  read(
+    tx: TenantTx,
+    documentIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly DocumentDeposit[]>>;
+}
+export interface DepositDocument {
+  readonly kind: 'SALE' | 'PURCHASE';
+  readonly documentId: string;
+  readonly partnerId: string;
+  /** `CHARGE`: packaging goes with the goods. `CREDIT`: an avoir takes it back. */
+  readonly direction: 'CHARGE' | 'CREDIT';
+  /** The BLs or receipts that are invoiced, or the invoice that is credited. */
+  readonly sourceDocumentIds?: readonly string[];
+}
+export interface DepositRequest extends DepositDocument {
+  readonly lines: readonly {
+    readonly packagingId: string | null;
+    readonly packagingQuantity: string;
+  }[];
+  readonly chosen?:
+    | readonly {
+        readonly returnableId: string;
+        readonly quantity: string;
+        readonly unitDeposit?: string | undefined;
+      }[]
+    | undefined;
 }
