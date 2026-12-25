@@ -2,7 +2,7 @@ import type { Catalogs } from './translate.js';
 
 /** Codes of the desktop application, apps/desktop/src-tauri/src/error.rs. */
 const fr = {
-  'desktop.address_invalid': 'Cette adresse n’est pas valable. Exemple : 192.168.1.10',
+  'desktop.address_invalid': 'Cette adresse n’est pas valable. Exemple : 192.168.1.10',
   'desktop.server_unreachable':
     'Aucun serveur ne répond à cette adresse. Vérifiez l’adresse et le câble réseau.',
   'desktop.not_zaki': 'Un autre programme répond à cette adresse. Ce n’est pas un serveur Zaki.',

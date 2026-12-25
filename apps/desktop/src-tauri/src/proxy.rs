@@ -44,6 +44,9 @@ const SENT: [&str; 7] = [
     "x-approval",
     "x-dossier-id",
 ];
+/// What the page needs before it can show anything. Login already carries the person, so the page
+/// does not ask, and without this a window opened during a cut would have nothing to show.
+const FIRST_CALLS: [&str; 2] = ["/api/v1/installation", "/api/v1/me"];
 const SIGNALS: &str = "/api/v1/signals";
 /// The page's stream is answered in slices, because a window cannot be given an endless answer.
 const SIGNALS_SLICE: Duration = Duration::from_secs(25);
@@ -125,7 +128,14 @@ impl Proxy {
             return self.signals().await;
         }
         if path.starts_with("/api/") {
-            return self.call(&path, request).await;
+            let session = self.session();
+            let changes = request.method() != Method::GET;
+            let done = self.call(&path, request).await;
+            let now = self.session();
+            if changes && !now.is_empty() && now != session {
+                self.keep_first_calls().await;
+            }
+            return done;
         }
         if request.method() != Method::GET
             || path.starts_with("/platform")
@@ -134,6 +144,14 @@ impl Proxy {
             return answer(StatusCode::NOT_FOUND, "text/plain", Vec::new());
         }
         self.file(&path).await
+    }
+
+    async fn keep_first_calls(&self) {
+        for path in FIRST_CALLS {
+            let mut request = Request::new(Vec::new());
+            *request.uri_mut() = tauri::http::Uri::from_static(path);
+            self.call(path, request).await;
+        }
     }
 
     fn session(&self) -> String {
@@ -194,7 +212,13 @@ impl Proxy {
         let (head, body) = request.into_parts();
         let wanted = head.uri.path_and_query().map_or(path, |both| both.as_str()).to_owned();
         let reads = head.method == Method::GET && is_readable_offline(path);
-        let dossier = head.headers.get("x-dossier-id").and_then(|v| v.to_str().ok()).unwrap_or("");
+        // The person is the same in each of their companies.
+        let dossier = head
+            .headers
+            .get("x-dossier-id")
+            .filter(|_| !FIRST_CALLS.contains(&path))
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
         let key = format!("{dossier} {wanted}");
         if reads
             && self.is_resting()

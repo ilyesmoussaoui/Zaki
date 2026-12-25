@@ -141,6 +141,20 @@ async fn shows_the_last_lists_when_the_server_is_away_and_nothing_else() {
 }
 
 #[tokio::test]
+async fn opens_during_a_cut_after_a_login_and_nothing_else() {
+    let (office, folder) = (office().await, tempfile::tempdir().unwrap());
+    ask(&proxy(&office, &folder), Method::POST, "/api/v1/auth/login").await;
+    office.running.abort();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    let next_morning = proxy(&office, &folder);
+    for path in FIRST_CALLS {
+        let copy = ask(&next_morning, Method::GET, path).await;
+        assert!(copy.headers().contains_key(COPY_OF), "{path}");
+    }
+}
+
+#[tokio::test]
 async fn forgets_the_copy_with_the_person() {
     let (office, folder) = (office().await, tempfile::tempdir().unwrap());
     let proxy = proxy(&office, &folder);
