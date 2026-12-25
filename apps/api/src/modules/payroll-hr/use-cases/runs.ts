@@ -10,7 +10,12 @@ import {
 } from '@zaki/fiscal-engine';
 import type { FileAnswer } from '@zaki/contracts';
 import { recordAudit, type Prisma } from '../../../platform/database/index.js';
-import { AppError, inDossier, type TenantContext } from '../../../platform/kernel/index.js';
+import {
+  AppError,
+  inDossier,
+  type DossierContext,
+  type TenantContext,
+} from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
 import { amount, exact, found, fullName, toDb } from '../convert.js';
 import {
@@ -26,7 +31,7 @@ import {
 import { fundOf } from '../domain/das.js';
 import { difference, FIGURES, NOTHING, totalsOf, type SlipFigures } from '../domain/figures.js';
 import { csv, money, type TextFile } from '../domain/files.js';
-import type { Deps, Scope, TenantTx } from '../ports.js';
+import type { CommissionDue, Deps, Scope, TenantTx } from '../ports.js';
 import { payloadToValidate } from '../serializer.js';
 import { timeRules } from './settings.js';
 import {
@@ -146,6 +151,46 @@ async function withoutContract(tx: TenantTx, scope: Scope, month: Period): Promi
     }));
 }
 
+const commissionsDue = async (
+  { commissions }: Deps,
+  tx: TenantTx,
+  scope: DossierContext,
+  month: Period,
+): Promise<readonly CommissionDue[]> => commissions?.due(tx, scope, { month }) ?? [];
+
+function totalByEmployee(due: readonly CommissionDue[]): Map<string, Decimal> {
+  const totals = new Map<string, Decimal>();
+  for (const { employeeId, amount: value } of due) {
+    totals.set(employeeId, (totals.get(employeeId) ?? ZERO).plus(D(value)));
+  }
+  return totals;
+}
+
+/** A rep who has left has no payslip to carry the commissions still due. */
+async function withoutSlip(
+  deps: Deps,
+  tx: TenantTx,
+  scope: DossierContext,
+  month: Period,
+  paid: ReadonlySet<string>,
+): Promise<Issue[]> {
+  const owed = totalByEmployee(await commissionsDue(deps, tx, scope, month));
+  const missed = [...owed].filter(([id, total]) => !paid.has(id) && !total.isZero());
+  if (missed.length === 0) return [];
+  const { tenantId, dossierId } = scope;
+  const people = await tx.employee.findMany({
+    where: { tenantId, dossierId, id: { in: missed.map(([id]) => id) } },
+  });
+  const names = new Map(people.map((row) => [row.id, fullName(row)]));
+  return missed.map(([employeeId, total]) => ({
+    severity: 'WARNING',
+    code: 'commissions_unpaid',
+    employeeId,
+    employeeName: names.get(employeeId) ?? null,
+    params: { amount: toAmount(total) },
+  }));
+}
+
 const issuesOf = (slips: readonly StoredSlip[]): Issue[] =>
   slips.flatMap((slip) =>
     computationFrom(slip).issues.map((issue) => ({
@@ -157,7 +202,7 @@ const issuesOf = (slips: readonly StoredSlip[]): Issue[] =>
 
 const bySeverity = (a: Issue, b: Issue) => a.severity.localeCompare(b.severity);
 
-async function readRun(tx: TenantTx, scope: Scope, id: string): Promise<Run> {
+async function readRun(deps: Deps, tx: TenantTx, scope: DossierContext, id: string): Promise<Run> {
   const { tenantId, dossierId } = scope;
   const row = found(
     await tx.payrollRun.findFirst({
@@ -194,32 +239,38 @@ async function readRun(tx: TenantTx, scope: Scope, id: string): Promise<Run> {
     issues: [
       ...issuesOf(row.payslips),
       ...(open ? await withoutContract(tx, scope, month) : []),
+      ...(open
+        ? await withoutSlip(deps, tx, scope, month, new Set(row.payslips.map((s) => s.employeeId)))
+        : []),
     ].sort(bySeverity),
     ruleset: { code: row.ruleset.code, version: row.ruleset.version },
   };
 }
 const optional = (value: Decimal | undefined) => (value ? toAmount(value) : null);
 
-export const getRun = ({ db }: Deps, ctx: TenantContext, id: string): Promise<Run> =>
-  db.withTenant(ctx, (tx) => readRun(tx, inDossier(ctx), id));
+export const getRun = (deps: Deps, ctx: TenantContext, id: string): Promise<Run> =>
+  deps.db.withTenant(ctx, (tx) => readRun(deps, tx, inDossier(ctx), id));
 
 // Computing ----------------------------------------------------------------------------
 
 /** What the run must hold: the whole month, or what differs from the validated one. */
 async function slipsFor(
   tx: TenantTx,
-  scope: Scope,
+  scope: DossierContext,
   month: Period,
   ruleset: LegalRuleset,
   isCorrection: boolean,
+  due: readonly CommissionDue[],
 ): Promise<ComputedSlip[]> {
   const rules = await timeRules(tx, scope);
   if (!isCorrection) {
-    return (await computeMonth(tx, scope, month, ruleset, rules, null)).slips;
+    const owed = totalByEmployee(due);
+    return (await computeMonth(tx, scope, month, ruleset, rules, null, owed)).slips;
   }
   const standing = await standingMonth(tx, scope, month);
   const figures = new Map([...standing].map(([id, s]) => [id, s.figures]));
-  const { slips } = await computeMonth(tx, scope, month, ruleset, rules, figures);
+  const paid = new Map([...standing].map(([id, s]) => [id, s.commissions]));
+  const { slips } = await computeMonth(tx, scope, month, ruleset, rules, figures, paid);
   const now = new Set(slips.map((s) => s.employeeId));
   const gone = [...standing]
     .filter(([id]) => !now.has(id))
@@ -229,6 +280,7 @@ async function slipsFor(
       identity: identityFrom(last),
       figures: NOTHING,
       variables: {},
+      paysCommissions: true,
       issues: [],
     }));
   return [...slips, ...gone].flatMap((slip) => {
@@ -310,11 +362,12 @@ const lockPayroll = (tx: TenantTx, { dossierId }: Scope) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`payroll:${dossierId}`}, 0))`;
 
 export async function prepareRun(
-  { fiscal }: Deps,
+  deps: Deps,
   tx: TenantTx,
   ctx: TenantContext,
   month: Period,
 ): Promise<Run> {
+  const { fiscal } = deps;
   const scope = inDossier(ctx);
   const { tenantId, dossierId } = scope;
   if (firstDay(month) > ctx.fiscalDate) throw new AppError('payroll.month_not_started');
@@ -330,7 +383,8 @@ export async function prepareRun(
   const ruleset = ordinary
     ? await fiscal.rulesetById(tx, ordinary.rulesetId)
     : await fiscal.rulesetOn(tx, lastDay(month));
-  const slips = await slipsFor(tx, scope, month, ruleset, ordinary !== undefined);
+  const due = ordinary ? [] : await commissionsDue(deps, tx, scope, month);
+  const slips = await slipsFor(tx, scope, month, ruleset, ordinary !== undefined, due);
   if (slips.length === 0) {
     throw new AppError(ordinary ? 'payroll.nothing_to_correct' : 'payroll.no_employee');
   }
@@ -349,7 +403,7 @@ export async function prepareRun(
   });
   await writeSlips(tx, scope, id, slips);
   await journal(tx, ctx, 'prepared', id, month, slips.length);
-  return readRun(tx, scope, id);
+  return readRun(deps, tx, scope, id);
 }
 
 /** No amount in the journal: more people may read it than the payroll. */
@@ -400,7 +454,8 @@ export const recalculateRun = (
     const row = await openRun(tx, scope, id, version);
     const month = periodOfRun(row);
     const ruleset = await rulesetFor(deps, tx, row);
-    const slips = await slipsFor(tx, scope, month, ruleset, row.correctsId !== null);
+    const due = row.correctsId ? [] : await commissionsDue(deps, tx, scope, month);
+    const slips = await slipsFor(tx, scope, month, ruleset, row.correctsId !== null, due);
     if (slips.length === 0) {
       throw new AppError(row.correctsId ? 'payroll.nothing_to_correct' : 'payroll.no_employee');
     }
@@ -415,7 +470,7 @@ export const recalculateRun = (
       },
     });
     await journal(tx, ctx, 'recalculated', id, month, slips.length);
-    return readRun(tx, scope, id);
+    return readRun(deps, tx, scope, id);
   });
 };
 
@@ -554,7 +609,9 @@ export async function validateRun(
     include: withLines,
   });
   const ruleset = await rulesetFor(deps, tx, row);
-  const computed = await slipsFor(tx, scope, month, ruleset, row.correctsId !== null);
+  // Read once: a statement closed meanwhile must not be marked paid without being paid.
+  const due = row.correctsId ? [] : await commissionsDue(deps, tx, scope, month);
+  const computed = await slipsFor(tx, scope, month, ruleset, row.correctsId !== null, due);
   if (
     ruleset.id !== row.rulesetId ||
     !exact(row.totalNet).eq(D(net)) ||
@@ -612,9 +669,18 @@ export async function validateRun(
       },
     ]);
   }
+  if (deps.commissions && due.length > 0) {
+    const paying = new Set(computed.filter((s) => s.paysCommissions).map((s) => s.employeeId));
+    const statementIds = due
+      .filter(({ employeeId }) => paying.has(employeeId))
+      .map(({ statementId }) => statementId);
+    if (statementIds.length > 0) {
+      await deps.commissions.markPaid(tx, v, { runId: id, statementIds });
+    }
+  }
   await announce(tx, scope, { id, month, runNo: row.runNo, correctsId: row.correctsId }, slips);
   await journal(tx, ctx, 'validated', id, month, stored.length);
-  return readRun(tx, scope, id);
+  return readRun(deps, tx, scope, id);
 }
 
 // Transfers ----------------------------------------------------------------------------

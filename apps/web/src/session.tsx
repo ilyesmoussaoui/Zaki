@@ -1,5 +1,6 @@
 import {
   ApiError,
+  isOpen,
   type Endpoint,
   type EntitlementSnapshot,
   type PermissionKey,
@@ -93,17 +94,19 @@ const LIFECYCLES = ['ACTIVE', 'READ_ONLY', 'ARCHIVED'] as const;
 
 export function permits(
   endpoint: Endpoint,
-  { lifecycle }: Pick<EntitlementSnapshot, 'lifecycle'>,
+  rights: EntitlementSnapshot,
   permissions: ReadonlySet<PermissionKey>,
   impersonated: boolean,
 ): boolean {
   const { access } = endpoint;
   if (access.audience !== 'tenant') return false;
+  // A role keeps the rights of a module the company no longer has.
+  if (access.gate && !isOpen(access.gate, rights)) return false;
   if (access.permission && !permissions.has(access.permission)) return false;
   const reads = endpoint.method === 'GET';
   if (impersonated) return reads;
   const until = access.allowedUntil ?? (reads ? 'READ_ONLY' : 'ACTIVE');
-  return LIFECYCLES.indexOf(lifecycle) <= LIFECYCLES.indexOf(until);
+  return LIFECYCLES.indexOf(rights.lifecycle) <= LIFECYCLES.indexOf(until);
 }
 
 export function SessionProvider({

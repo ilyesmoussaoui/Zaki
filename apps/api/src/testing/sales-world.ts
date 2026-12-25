@@ -38,7 +38,7 @@ import {
 } from '../modules/inventory/index.js';
 import type { NewLot } from '../modules/inventory/contract.js';
 import { createPartners } from '../modules/partners/index.js';
-import { createTreasury, type Treasury } from '../modules/treasury/index.js';
+import { createTreasury, type TreasuryModule } from '../modules/treasury/index.js';
 import {
   clientTerms,
   createSales,
@@ -77,15 +77,17 @@ export type Document = z.output<typeof api.salesDocument>;
 export interface WorldParts extends SalesDeps {
   readonly cache: Cache;
   readonly snapshots: SnapshotProvider;
-  readonly treasury: Treasury;
+  readonly treasury: TreasuryModule;
   readonly vanStock: InventoryModule['vanStock'];
 }
 
 /**
  * The sales API as in production, on a real database with the real number series, hash chain,
  * tax entries, stock, prices and cash. Only login and entitlements are stand-ins.
+ *
+ * `more` adds the modules that read sales, such as commissions.
  */
-export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () => []) {
+export async function createWorld(more: (parts: WorldParts) => readonly ApiModule[] = () => []) {
   const t = await createTestDatabase();
   await publishLegalRulesets(t);
   const { db } = t;
@@ -175,7 +177,7 @@ export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () 
       createSales(deps),
       treasury.module,
       proof.module,
-      ...more({ ...deps, cache, snapshots, treasury: treasury.calls, vanStock: stock.vanStock }),
+      ...more({ ...deps, cache, snapshots, treasury, vanStock: stock.vanStock }),
     ],
     clock: () => clock.now,
   });
@@ -476,6 +478,8 @@ export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () 
     invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,
+    /** Switches modules or options of a company while it works. */
+    setRights: (tenantId: string, own: Rights) => void rights.set(tenantId, own),
     async close() {
       await server.close();
       await t.close();

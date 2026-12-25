@@ -32,7 +32,7 @@ import { LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell } from '../stock/goods.js';
-import { useWarehouses } from '../stock/levels.js';
+import { useWarehouses } from '../stock/use-warehouses.js';
 import { AnomalyBox } from './anomalies.js';
 import { useT } from './messages.js';
 import { CHECKS, MOVED, TourChip, useFollow, VanName } from './parts.js';

@@ -42,7 +42,7 @@ import {
   useGoodsColumns,
   type GoodsLine,
 } from '../stock/goods.js';
-import { useWarehouses } from '../stock/levels.js';
+import { useWarehouses } from '../stock/use-warehouses.js';
 import { useT } from './messages.js';
 import { LOADINGS, MOVED, TODAY_PAGE, TourChip, VanName } from './parts.js';
 import { useOfficeCashboxes } from './tour.js';

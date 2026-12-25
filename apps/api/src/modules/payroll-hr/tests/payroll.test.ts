@@ -224,6 +224,56 @@ describe('a month of payroll', () => {
   });
 });
 
+describe('commissions', () => {
+  it('are paid once with the salary, and never again by a correction', async () => {
+    const { call } = await office();
+    const amel = await hire(call);
+    const gone = await hire(call, {
+      lastName: 'Partie',
+      biometricId: '102',
+      socialSecurityNo: '900517160124',
+    });
+    await call(api.employees.leave, {
+      params: { id: gone.id },
+      body: { version: gone.version, leftOn: '2026-12-31', reason: 'Démission' },
+    });
+    w.commissions.due = [
+      { statementId: 'nov', employeeId: amel.id, month: '2026-11', amount: '2000.0000' },
+      { statementId: 'jan', employeeId: amel.id, month: '2027-01', amount: '3000.0000' },
+      { statementId: 'late', employeeId: amel.id, month: '2027-02', amount: '9000.0000' },
+      { statementId: 'gone', employeeId: gone.id, month: '2026-12', amount: '700.0000' },
+    ];
+    w.commissions.paid = [];
+    const run = await prepare(call);
+    expect(run.totals.gross).toBe('65000.0000');
+    expect(run.issues).toMatchObject([
+      { code: 'commissions_unpaid', employeeId: gone.id, params: { amount: '700.0000' } },
+    ]);
+    expect(w.commissions.paid).toEqual([]);
+    await validate(call, run);
+    expect(w.commissions.paid).toEqual(['nov', 'jan']);
+    // The month is computed again with what it paid, so there is no difference.
+    expect((await call(api.payrollRuns.prepare, january)).code).toBe('payroll.nothing_to_correct');
+    w.commissions.due = [];
+  });
+
+  it('must still be the same when the payroll is validated', async () => {
+    const { call } = await office();
+    const amel = await hire(call);
+    const run = await prepare(call);
+    w.commissions.due = [
+      { statementId: 'new', employeeId: amel.id, month: '2027-01', amount: '500.0000' },
+    ];
+    const answer = await call(api.payrollRuns.validate, {
+      params: { id: run.id },
+      body: { version: run.version, net: run.totals.net },
+    });
+    expect(answer.code).toBe('payroll.total_changed');
+    expect(w.commissions.paid).not.toContain('new');
+    w.commissions.due = [];
+  });
+});
+
 describe('a correction', () => {
   it('records the differences of a validated month and feeds the G50 with them', async () => {
     const { tenant, call } = await office();

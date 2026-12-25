@@ -29,6 +29,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { isZero } from '../decimal.js';
+import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { CreditMeter } from '../shared/credit-meter.js';
@@ -67,6 +68,7 @@ export function ClientFile({ id }: { id: string }) {
 
 const KINDS = ['COMPANY', 'INDIVIDUAL', 'PUBLIC_BODY', 'FOREIGN'] as const;
 const FORMS = api.legalForm.options;
+const NO_REP = 'none';
 const POLICIES = ['INHERIT', 'WARN', 'BLOCK', 'UNLIMITED'] as const;
 
 function ClientForm({ client }: { client?: Api.Client }) {
@@ -87,6 +89,11 @@ function ClientForm({ client }: { client?: Api.Client }) {
   const mayEdit = can(client ? api.clients.update : api.clients.create);
   // Ceiling and block share one right.
   const mayCredit = can(api.clients.block);
+  const reps = useApi(
+    api.salesReps.list,
+    { query: { limit: 200, archived: 'true' } },
+    { enabled: can(api.salesReps.list) },
+  );
   const tiers = useApi(api.priceTiers.list, {}, { enabled: can(api.priceTiers.list) });
 
   const before = bodyOf(initial);
@@ -95,7 +102,8 @@ function ClientForm({ client }: { client?: Api.Client }) {
     ? { ...identity, creditLimit, creditPolicy, maxOverdueDays }
     : (identity as typeof before);
   const changes = changesOf(before, body);
-  const dirty = Object.keys(changes).length > 0;
+  const custom = useCustomFields('PARTNER', client);
+  const dirty = Object.keys(changes).length > 0 || custom.isDirty;
   const form = useFormCheck(api.clients.create.body, body);
 
   const create = useAction(api.clients.create, {
@@ -117,10 +125,13 @@ function ClientForm({ client }: { client?: Api.Client }) {
   const busy = create.isPending || update.isPending;
   const save = () => {
     const checked = form.check();
-    if (!checked) return;
-    if (!client) create.mutate({ body: checked });
+    if (!custom.check() || !checked) return;
+    if (!client) create.mutate({ body: { ...checked, ...custom.body } });
     else if (dirty)
-      update.mutate({ params: { id: client.id }, body: { ...changes, version: client.version } });
+      update.mutate({
+        params: { id: client.id },
+        body: { ...changes, ...custom.body, version: client.version },
+      });
   };
   const leave = () => {
     if (dirty && open !== 'leave') setOpen('leave');
@@ -290,6 +301,24 @@ function ClientForm({ client }: { client?: Api.Client }) {
                 }}
               />
             )}
+            {reps.data && (
+              <SelectField
+                className={THIRD}
+                label={t('field.salesRep')}
+                disabled={!mayEdit}
+                value={draft.salesRepId || NO_REP}
+                options={[
+                  { value: NO_REP, label: t('field.noSalesRep') },
+                  // Someone archived stays on the clients they had, and is not given new ones.
+                  ...reps.data.items
+                    .filter((rep) => !rep.archived || rep.id === initial.salesRepId)
+                    .map((rep) => ({ value: rep.id, label: rep.fullName })),
+                ]}
+                onChange={(value) => {
+                  set({ salesRepId: value === NO_REP ? '' : value });
+                }}
+              />
+            )}
             <TextField
               className={THIRD}
               code
@@ -361,6 +390,8 @@ function ClientForm({ client }: { client?: Api.Client }) {
               />
             </div>
           </Part>
+
+          <CustomFieldsPart form={custom} error={failure} readOnly={!mayEdit} />
 
           <Part title={t('part.notes')}>
             <TextAreaField

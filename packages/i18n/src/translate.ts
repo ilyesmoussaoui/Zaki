@@ -54,13 +54,14 @@ const RTL = /[\u0590-\u08ff\ufb1d-\ufefc]/;
 const isolate = (value: string, locale: Locale) =>
   locale === 'ar' || RTL.test(value) ? `\u2068${value}\u2069` : value;
 
-/** Amounts, dates and instants travel in one fixed shape each, so the shape says how to show them. */
+/** Amounts, dates, months and instants travel in one fixed shape each, so the shape says how to show them. */
 function readable(value: ParamValue | null): ParamValue {
   if (value === null) return '…';
   if (typeof value === 'number') return value;
   if (/^-?\d+\.\d{4}$/.test(value)) return formatQuantity(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
   if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)) return formatInstant(value);
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return `${value.slice(5)}/${value.slice(0, 4)}`;
   return value;
 }
 
