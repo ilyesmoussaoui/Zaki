@@ -1,7 +1,7 @@
 import { countedAmount, sum, toAmount, type LegalRuleset } from '@zaki/fiscal-engine';
 import type { Prisma, TenantTx } from '../../platform/database/index.js';
 import type { ValidationScope } from '../../platform/kernel/index.js';
-import type { FiscalDz, NewTaxEntry } from './contract.js';
+import type { FiscalDz, NewTaxEntry, RecordedTax } from './contract.js';
 import { fromDbDate, monthOf, toDbDate, yearOf, type MonthStart } from './domain/dates.js';
 import { declaredPeriod, deductionRefusal, type NonDeductibleReason } from './domain/tax-point.js';
 import { rulesetById, rulesetOn } from './rulesets.js';
@@ -39,8 +39,8 @@ async function recordTax(
   tx: TenantTx,
   v: ValidationScope,
   entries: readonly NewTaxEntry[],
-): Promise<void> {
-  if (entries.length === 0) return;
+): Promise<readonly RecordedTax[]> {
+  if (entries.length === 0) return [];
   const isFiled = await filedMonths(tx, v.dossierId, earliest(entries.map((e) => e.taxPointDate)));
   const purchases = entries.filter((e) => e.kind === 'TVA_DEDUCTIBLE');
   const proratas = await yearlyProrata(
@@ -53,7 +53,7 @@ async function recordTax(
     if (!rulesets.has(rulesetId)) rulesets.set(rulesetId, await rulesetById(tx, rulesetId));
   }
 
-  const rows = entries.map((e): Prisma.TaxEntryCreateManyInput => {
+  const rows = entries.map((e) => {
     const { original, declared, isLate } = declaredPeriod(e.taxPointDate, isFiled);
     const { partner, document, deductible } = e;
     let refusal: NonDeductibleReason | null = null;
@@ -111,9 +111,28 @@ async function recordTax(
       partnerAddress: partner?.address ?? null,
       partnerDgiRegistrationNo: partner?.dgiRegistrationNo ?? null,
       createdAt: v.now,
-    };
+    } satisfies Prisma.TaxEntryCreateManyInput;
   });
   await tx.taxEntry.createMany({ data: rows });
+  return rows.map((row) => ({
+    sourceLineKey: row.sourceLineKey,
+    isDeductible: row.isDeductible,
+    nonDeductibleReason: row.nonDeductibleReason,
+    deductibleAmount: toAmount(
+      row.isDeductible
+        ? countedAmount({
+            kind: row.kind,
+            rate: null,
+            base: row.baseHt,
+            amount: row.taxAmount,
+            isLate: row.isLate,
+            isDeductible: true,
+            isCapitalGood: row.isCapitalGood,
+            prorata: row.prorataRate,
+          })
+        : '0',
+    ),
+  }));
 }
 
 type Stored = Prisma.TaxEntryGetPayload<object>;
