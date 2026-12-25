@@ -46,7 +46,7 @@ export function Header({
             aria-current={current(section.key) ? 'page' : undefined}
             className={cx(
               'py-3',
-              many ? 'px-1.5 min-[1500px]:px-2.5' : 'px-2.5',
+              many ? 'px-1 min-[1500px]:px-2.5' : 'px-2.5',
               current(section.key)
                 ? 'font-semibold shadow-[inset_0_-3px_var(--bl)]'
                 : 'text-carbon-wash hover:text-sheet',

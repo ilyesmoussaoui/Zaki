@@ -212,4 +212,18 @@ describe('scanner', () => {
     expect(onScan).toHaveBeenCalledWith(ean);
     expect(field.value).toBe('12');
   });
+
+  it('leaves a PIN typed at full speed alone', () => {
+    const onScan = vi.fn();
+    function Pin() {
+      useScanner(onScan);
+      return <input aria-label="pin" type="password" />;
+    }
+    render(<Pin />);
+    const field = screen.getByLabelText<HTMLInputElement>('pin');
+    field.focus();
+    for (const digit of '482913') press(digit, { code: `Digit${digit}` }, field);
+    expect(press('Enter', {}, field)).toBe(true);
+    expect(onScan).not.toHaveBeenCalled();
+  });
 });
