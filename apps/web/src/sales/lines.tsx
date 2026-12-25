@@ -91,7 +91,7 @@ export function useLineColumns({
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.85,
+      share: 0.75,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
@@ -116,7 +116,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 1.7,
+            share: 2.05,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -139,7 +139,7 @@ export function useLineColumns({
           {
             key: 'warehouse',
             header: t('column.warehouse'),
-            share: 1.05,
+            share: 0.95,
             cell: (row: LineRow) => (
               <bdi>{warehouses.get(row.warehouseId ?? row.figures?.warehouseId ?? '')}</bdi>
             ),
@@ -158,7 +158,7 @@ export function useLineColumns({
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.65,
+      share: 1.5,
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">
