@@ -1,10 +1,10 @@
 import type { TenantTx } from '../../../platform/database/index.js';
-import type { ValidationScope } from '../../../platform/kernel/index.js';
+import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
 import { D, invalidField, text4, ZERO, type Exact } from '../../catalog-colisage/index.js';
 import type { Inventory, LotQuantity, StockResult } from '../contract.js';
 import type { InventoryDeps } from '../ports.js';
 import * as repo from '../repository.js';
-import { requireAccess, type Access } from './access.js';
+import { accessOf, requireAccess, type Access } from './access.js';
 import { post, refuseShortage, type Move, type Operation } from './ledger.js';
 
 /** One line of a document, before it is split over lots. */
@@ -197,6 +197,19 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
         free.set(row.productId, sum.plus(row.onHand).minus(row.reserved));
       }
       return new Map([...free].map(([id, quantity]) => [id, text4(quantity)]));
+    },
+
+    async defaultWarehouse(tx, ctx) {
+      const access = await accessOf(tx, ctx.userId);
+      const open = await tx.warehouse.findMany({
+        where: { dossierId: ctx.dossierId, archivedAt: null, kind: { in: ['DEPOT', 'STORE'] } },
+        orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],
+        select: { id: true },
+      });
+      // Someone limited to one shop works there, not in the main depot.
+      const first = open.find(({ id }) => access === null || access.has(id));
+      if (!first) throw new AppError('resource.not_found');
+      return first.id;
     },
 
     async reserve(tx, v, lines) {

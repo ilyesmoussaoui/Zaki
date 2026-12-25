@@ -11,6 +11,8 @@ import { vanStock } from './use-cases/van-stock.js';
 
 export type * from './contract.js';
 export type * from './ports.js';
+export { multiWarehousePreflight } from './use-cases/preflight.js';
+export { stockTransferPrint } from './use-cases/print.js';
 export { provisionInventory } from './use-cases/provision.js';
 
 export interface InventoryModule {
