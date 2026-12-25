@@ -36,7 +36,7 @@ import { useNames } from '../shared/names.js';
 import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell, keyed, lineOf, packFields, useGoodsColumns, type GoodsLine } from './goods.js';
-import { useWarehouses } from './levels.js';
+import { useWarehouses } from './use-warehouses.js';
 import { useT } from './messages.js';
 
 const TRANSFERS = '/stock/transfers';

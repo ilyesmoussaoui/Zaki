@@ -17,6 +17,8 @@ export interface ApprovalSubject {
   readonly error: unknown;
   readonly type: string;
   readonly id: string;
+  /** What the supervisor agrees to, when the refusal does not carry it. */
+  readonly facts?: Readonly<Record<string, string>>;
   /** The figures, for the supervisor to read before typing the code. */
   readonly figures?: ReactNode;
 }
@@ -46,7 +48,7 @@ export function ApprovalDialog({
   });
   const permission = approvableBy(subject.error);
   const facts = Object.fromEntries(
-    Object.entries(problemOf(subject.error).params ?? {}).map(([key, value]) => [
+    Object.entries(subject.facts ?? problemOf(subject.error).params ?? {}).map(([key, value]) => [
       key,
       String(value),
     ]),

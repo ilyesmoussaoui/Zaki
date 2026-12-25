@@ -38,7 +38,8 @@ import {
   type PackDraft,
   type ProductDraft,
 } from './product-draft.js';
-import { PRODUCTS, ProductStatus } from './products.js';
+import { PRODUCTS } from './paths.js';
+import { ProductStatus } from './product-status.js';
 import { NameDialog } from './name-dialog.js';
 
 export function ProductFile({ id }: { id: string }) {
