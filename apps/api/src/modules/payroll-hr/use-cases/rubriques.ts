@@ -180,6 +180,16 @@ export async function installDefaults(tx: TenantTx, ctx: TenantContext) {
   return { created: count };
 }
 
+/**
+ * Without a single rubrique, not even the base salary is paid: every payslip would say zero.
+ * A company that never opened that page gets the usual ones.
+ */
+export async function ensureRubriques(tx: TenantTx, ctx: TenantContext): Promise<void> {
+  const { tenantId, dossierId } = inDossier(ctx);
+  const some = await tx.payItem.findFirst({ where: { tenantId, dossierId }, select: { id: true } });
+  if (!some) await installDefaults(tx, ctx);
+}
+
 export function tryFormula(formula: string): z.input<typeof api.rubriques.tryFormula.response> {
   try {
     const result = evaluate(parseFormula(formula, VARIABLE_NAMES), EXAMPLE);

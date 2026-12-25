@@ -30,6 +30,7 @@ import { compare, isPositive, isZero, subtract, sum, typing } from '../decimal.j
 import { ClientPicker, SupplierPicker } from '../pickers/index.js';
 import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
+import { typeAmount } from '../shared/type-amount.js';
 import { usePlaces } from '../shared/places.js';
 import { Fact, SheetHead } from '../shared/sheet.js';
 import { useSureAction } from '../shared/sure.js';
@@ -362,7 +363,7 @@ export function PaymentForm() {
         aside={
           <>
             <Box title={t(incoming ? 'pay.howReceived' : 'pay.howPaid')}>
-              <div ref={money} className="grid gap-3">
+              <div ref={money} className="grid gap-3" onKeyDown={typeAmount}>
                 {parts.map((part) => (
                   <PartFields
                     key={part.key}

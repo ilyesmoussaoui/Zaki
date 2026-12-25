@@ -43,6 +43,7 @@ export function useLineColumns({
   movesStock,
   actions,
   shortages,
+  showsRemaining = false,
 }: {
   warehouses: ReadonlyMap<string, string>;
   /** A quote and an order take no goods out, so they have no lots to show. */
@@ -50,6 +51,8 @@ export function useLineColumns({
   actions?: LineActions;
   /** Products that the server refused for lack of stock. */
   shortages?: ReadonlySet<string>;
+  /** What is still to be delivered of an order. */
+  showsRemaining?: boolean;
 }): EntryColumn<LineRow>[] {
   const t = useT();
   const name = useNames();
@@ -212,6 +215,25 @@ export function useLineColumns({
           <Quantity value={row.figures.baseQuantity} className={`text-ink2 ${stale(row)}`} />
         ),
     },
+    ...(showsRemaining
+      ? [
+          {
+            key: 'remaining',
+            header: t('line.remaining'),
+            share: 1,
+            figure: true,
+            cell: (row: LineRow) => {
+              const left = row.figures?.remainingQuantity;
+              return (
+                row.productId !== null &&
+                left !== undefined && (
+                  <Quantity value={left} className={isPositive(left) ? 'text-ink' : 'text-ink3'} />
+                )
+              );
+            },
+          },
+        ]
+      : []),
     {
       key: 'price',
       header: t('column.price'),

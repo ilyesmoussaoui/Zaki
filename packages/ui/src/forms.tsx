@@ -32,7 +32,9 @@ export function ErrorNotice({
 }) {
   const t = useCommonT();
   const text = useProblemText();
-  const { requestId } = problemOf(error);
+  const { requestId, status } = problemOf(error);
+  // The number helps support find a failure. A refusal explains itself.
+  const reference = status >= 500 && requestId;
   return (
     <Notice
       tone="bad"
@@ -40,7 +42,7 @@ export function ErrorNotice({
       title={t('errors.title')}
       action={onRetry && <Button onClick={onRetry}>{t('action.retry')}</Button>}
     >
-      {text(error)} {requestId && <span className="figure text-label">{requestId}</span>}
+      {text(error)} {reference && <span className="figure text-label">{reference}</span>}
     </Notice>
   );
 }

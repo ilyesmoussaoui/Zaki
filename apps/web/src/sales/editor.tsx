@@ -118,6 +118,11 @@ export function DraftEditor({
 
   const { container, focusCell } = useCellFocus();
   const entry = useRef<HTMLInputElement>(null);
+  // An order just turned into a delivery, or a draft opened again: the hands stay on the keys.
+  const reopened = start !== undefined;
+  useEffect(() => {
+    if (reopened) entry.current?.focus();
+  }, [reopened]);
   const modes = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [choosingClient, setChoosingClient] = useState(start === undefined);

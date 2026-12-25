@@ -33,6 +33,7 @@ import { difference, FIGURES, NOTHING, totalsOf, type SlipFigures } from '../dom
 import { csv, money, type TextFile } from '../domain/files.js';
 import type { CommissionDue, Deps, Scope, TenantTx } from '../ports.js';
 import { payloadToValidate } from '../serializer.js';
+import { ensureRubriques } from './rubriques.js';
 import { timeRules } from './settings.js';
 import {
   computationFrom,
@@ -384,6 +385,7 @@ export async function prepareRun(
     ? await fiscal.rulesetById(tx, ordinary.rulesetId)
     : await fiscal.rulesetOn(tx, lastDay(month));
   const due = ordinary ? [] : await commissionsDue(deps, tx, scope, month);
+  await ensureRubriques(tx, ctx);
   const slips = await slipsFor(tx, scope, month, ruleset, ordinary !== undefined, due);
   if (slips.length === 0) {
     throw new AppError(ordinary ? 'payroll.nothing_to_correct' : 'payroll.no_employee');
@@ -455,6 +457,7 @@ export const recalculateRun = (
     const month = periodOfRun(row);
     const ruleset = await rulesetFor(deps, tx, row);
     const due = row.correctsId ? [] : await commissionsDue(deps, tx, scope, month);
+    await ensureRubriques(tx, ctx);
     const slips = await slipsFor(tx, scope, month, ruleset, row.correctsId !== null, due);
     if (slips.length === 0) {
       throw new AppError(row.correctsId ? 'payroll.nothing_to_correct' : 'payroll.no_employee');
