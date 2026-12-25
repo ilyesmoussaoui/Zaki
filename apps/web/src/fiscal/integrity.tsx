@@ -11,6 +11,7 @@ import {
   Line,
   LoadingLine,
   Notice,
+  saveFile,
   Section,
   TextField,
   useToast,
@@ -18,7 +19,7 @@ import {
   type Column,
 } from '@zaki/ui';
 import { api, ApiError } from '@zaki/contracts';
-import { formatAmount, formatCount } from '@zaki/i18n';
+import { formatAmount, formatCount, formatDate } from '@zaki/i18n';
 import { useState } from 'react';
 import { useAction, useApi } from '../api.js';
 import { useSession } from '../session.js';
@@ -78,6 +79,7 @@ export function Integrity() {
                   : t('integrity.notCountersigned')}
               </p>
             </Box>
+            <Commitments />
             <Lookup />
           </>
         )
@@ -302,6 +304,47 @@ function Findings({ id, name, several }: { id: string; name: string; several: bo
         </p>
       )}
     </Section>
+  );
+}
+
+/** What the software publisher signed for this company. Its text is theirs, never ours. */
+function Commitments() {
+  const t = useT();
+  const list = useApi(api.integrity.commitments, {});
+  const download = useAction(api.integrity.commitmentDocument, { onDone: saveFile });
+  const { error } = download;
+  const isAbsent = error instanceof ApiError && error.problem.status === 404;
+  return (
+    <Box title={t('commitment.title')}>
+      {list.error && <ErrorNotice error={list.error} />}
+      {list.data?.items.length === 0 && <p className="text-ink2">{t('commitment.none')}</p>}
+      {list.data?.items.map((item) => (
+        <div key={item.id} className="flex items-baseline justify-between gap-3 py-1">
+          <span>
+            {t('commitment.version', { version: item.appVersion })}
+            <span className="block text-label text-ink2">
+              {t('commitment.signedOn', { date: formatDate(item.issuedOn) })}
+            </span>
+          </span>
+          <Button
+            variant="quiet"
+            aria-label={t('commitment.downloadOf', { version: item.appVersion })}
+            onClick={() => {
+              download.mutate({ params: { id: item.id } });
+            }}
+          >
+            {t('commitment.download')}
+          </Button>
+        </div>
+      ))}
+      {isAbsent ? (
+        <p role="alert" className="mt-2 text-warn">
+          {t('commitment.absent')}
+        </p>
+      ) : (
+        error && <ErrorNotice className="mt-2" error={error} />
+      )}
+    </Box>
   );
 }
 

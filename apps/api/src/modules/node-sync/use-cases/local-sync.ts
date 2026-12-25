@@ -118,6 +118,8 @@ export function createSync(deps: ActiveDeps, link: CloudLink) {
   let nextContact = 0;
   let failures = 0;
   let problem: Problem | null = null;
+  /** Commitments that are here, or that the cloud no longer has. */
+  const settled = new Set<string>();
 
   const note = (data: { problem: Problem | null; contactAt?: Date }) =>
     db.withTenant({ tenantId }, async (tx) => {
@@ -207,6 +209,29 @@ export function createSync(deps: ActiveDeps, link: CloudLink) {
     }
   }
 
+  /** The publisher's signed commitments. Their rows arrive in the bundle, without the document. */
+  async function fetchCommitments(): Promise<void> {
+    const rows = await db.withTenant({ tenantId }, (tx) =>
+      tx.publisherCommitment.findMany({ where: { tenantId } }),
+    );
+    for (const row of rows) {
+      if (settled.has(row.id)) continue;
+      if (!(await deps.store.get(row.documentStorageKey))) {
+        const answer = await link
+          .call(nodes.serverLink.readFile, { id: row.id }, new Date())
+          .catch((error: unknown) => {
+            // Lost in the cloud. Asked again when this server restarts.
+            if (error instanceof AppError && error.code === 'resource.not_found') return null;
+            throw error;
+          });
+        if (answer) {
+          await deps.store.put(row.documentStorageKey, Buffer.from(answer.content, 'base64'));
+        }
+      }
+      settled.add(row.id);
+    }
+  }
+
   /**
    * Another server has taken this one's place. From here on the audit module refuses every
    * validation, because two machines must never continue the same books.
@@ -242,6 +267,7 @@ export function createSync(deps: ActiveDeps, link: CloudLink) {
         await sendBatches(BigInt(answer.received.seq), startedAt);
         await sendFiles(answer.wantedFiles, startedAt);
         await fetchFiles(startedAt);
+        await fetchCommitments();
         failures = 0;
         if (problem) await note({ problem: null });
         problem = null;

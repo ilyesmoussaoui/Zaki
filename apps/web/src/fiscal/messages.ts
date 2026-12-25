@@ -223,6 +223,15 @@ const fr = {
   'integrity.countersigned':
     'Contresigné par Zaki jusqu’au sceau {number}. Une base réécrite en entier se verrait aussi.',
   'integrity.notCountersigned': 'Aucun sceau n’est encore contresigné par Zaki.',
+  'commitment.title': 'Engagement de l’éditeur',
+  'commitment.none':
+    'Aucun engagement n’a encore été déposé. Il est exigé à partir du 1er janvier 2027 : demandez-le à votre fournisseur Zaki.',
+  'commitment.version': 'Version {version}',
+  'commitment.signedOn': 'Signé le {date}',
+  'commitment.download': 'Télécharger',
+  'commitment.downloadOf': 'Télécharger l’engagement de la version {version}',
+  'commitment.absent':
+    'Le document n’est pas encore arrivé sur ce serveur. Il suit à la prochaine connexion à Internet.',
   'chain.ACTIVE': 'Active',
   'chain.CLOSED': 'fermée',
   'chain.QUARANTINED': 'isolée',
@@ -632,6 +641,14 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'integrity.countersigned':
     'وقّعه زكي إلى غاية الختم {number}. حتى إعادة كتابة القاعدة كاملة تنكشف.',
   'integrity.notCountersigned': 'لم يوقّع زكي أي ختم بعد.',
+  'commitment.title': 'التزام ناشر البرنامج',
+  'commitment.none':
+    'لم يودع أي التزام بعد. وهو مطلوب ابتداء من 1 جانفي 2027، فاطلبه من مزودك بزكي.',
+  'commitment.version': 'النسخة {version}',
+  'commitment.signedOn': 'وُقّع في {date}',
+  'commitment.download': 'تنزيل',
+  'commitment.downloadOf': 'تنزيل التزام النسخة {version}',
+  'commitment.absent': 'لم تصل الوثيقة بعد إلى هذا الخادم. تصل عند الاتصال القادم بالإنترنت.',
   'chain.ACTIVE': 'نشطة',
   'chain.CLOSED': 'مغلقة',
   'chain.QUARANTINED': 'معزولة',

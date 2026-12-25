@@ -163,6 +163,33 @@ describe('language', () => {
   });
 });
 
+describe('the publisher’s commitment', () => {
+  const issue = { name: messages.fr['commitment.issue'] };
+
+  it('is issued from a signed PDF, once per version', async () => {
+    const user = open(`/tenants/${customer().id}/commitment`);
+    expect(await screen.findByText(messages.fr['commitment.empty'])).toBeTruthy();
+    await user.click(screen.getByRole('button', issue));
+    const dialog = within(await screen.findByRole('dialog'));
+    const input = dialog.getByLabelText<HTMLInputElement>(messages.fr['commitment.chooseFile'], {
+      selector: 'input',
+    });
+    await user.click(dialog.getByRole('button', issue));
+    expect(dialog.getByText(messages.fr['commitment.fileMissing'])).toBeTruthy();
+    await user.upload(input, new File(['a letter'], 'lettre.pdf'));
+    expect(await dialog.findByText(messages.fr['commitment.fileNotPdf'])).toBeTruthy();
+    await user.upload(input, new File(['%PDF-1.7 signed'], 'signé.pdf'));
+    expect(await dialog.findByText('signé.pdf')).toBeTruthy();
+    await user.click(dialog.getByRole('button', issue));
+
+    expect(await screen.findByRole('cell', { name: '1.0.0' })).toBeTruthy();
+    await user.click(screen.getByRole('button', issue));
+    const again = within(await screen.findByRole('dialog'));
+    await user.type(again.getByLabelText(messages.fr['commitment.version']), '1.0.0');
+    expect(again.getByText(messages.fr['commitment.taken'])).toBeTruthy();
+  });
+});
+
 describe('a customer’s own server', () => {
   const find = (mode: string) => {
     const found = records.find(

@@ -15,7 +15,8 @@ import {
   listImpersonations,
   startImpersonation,
 } from './use-cases/impersonation.js';
-import { issueCommitment, listJournal } from './use-cases/journal.js';
+import { issueCommitment, listCommitments, readCommitment } from './use-cases/commitments.js';
+import { listJournal } from './use-cases/journal.js';
 import { issueLicense, listLicenses, revokeLicense } from './use-cases/licenses.js';
 import { createTenant, openTenant } from './use-cases/open-account.js';
 import { addPlanPrice, createPlan, updatePlan } from './use-cases/plans.js';
@@ -47,8 +48,15 @@ import {
 } from './use-cases/tenants.js';
 
 export function superAdminRoutes(deps: Deps): Route[] {
-  const { tenants, entitlements, licenses, subscriptions, legalRulesets, impersonations } =
-    platform;
+  const {
+    tenants,
+    entitlements,
+    licenses,
+    subscriptions,
+    legalRulesets,
+    impersonations,
+    publisherCommitments,
+  } = platform;
   // Read at the time of the request: building the routes touches nothing.
   const withPlatform: Deps['db']['withPlatform'] = (work) => deps.db.withPlatform(work);
   return [
@@ -161,8 +169,12 @@ export function superAdminRoutes(deps: Deps): Route[] {
     route(impersonations.end, ({ params }, ctx) => endImpersonation(deps, ctx, params.id)),
 
     route(platform.platformAudit.list, ({ query }) => listJournal(deps, query)),
-    route(platform.publisherCommitments.issue, ({ params, body }, ctx) =>
-      issueCommitment(deps, ctx, params.id, body),
+    route(publisherCommitments.list, ({ params }) => listCommitments(deps, params.id)),
+    route(publisherCommitments.issue, ({ params, query, body }, ctx) =>
+      issueCommitment(deps, ctx, params.id, query, body),
+    ),
+    route(publisherCommitments.document, ({ params }) =>
+      readCommitment(deps, params.id, params.commitmentId),
     ),
   ];
 }

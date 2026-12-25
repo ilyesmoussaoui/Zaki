@@ -210,6 +210,25 @@ describe('a customer who moves from the cloud to their own server', () => {
     expect(await w.cloudStore.get(staged.key)).toEqual(bytes);
   });
 
+  it('receives the publisher’s signed commitment, row and document', async () => {
+    const pdf = Buffer.from('%PDF-1.7 engagement signé');
+    const issued = await w.vendorCall(
+      'POST',
+      `/tenants/${who.tenantId}/publisher-commitments?appVersion=1.0.0&issuedOn=2026-01-05`,
+      pdf,
+    );
+    expect(issued.status).toBe(201);
+    await running.sync();
+    const [row] = await server.t.sql<{ key: string }>(
+      'SELECT document_storage_key AS key FROM publisher_commitments',
+    );
+    expect(await server.store.get(row!.key)).toEqual(pdf);
+    // A document that is here is not asked for again.
+    w.internet.requests.length = 0;
+    await running.sync();
+    expect(w.internet.requests.filter(({ path }) => path.includes('/files/'))).toEqual([]);
+  });
+
   it('survives the loss of an answer: the same batch is accepted twice', async () => {
     await addPartner(server.t, who, 'C008');
     await running.sync();

@@ -182,10 +182,14 @@ export async function sendFileContent(
   fileId: string,
 ): Promise<{ content: string }> {
   const { tenantId } = ctx;
-  const file = await deps.db.withTenant({ tenantId }, (tx) =>
-    tx.storedFile.findFirst({ where: { tenantId, id: fileId } }),
-  );
-  const bytes = file && (await deps.store.get(file.storageKey));
+  const key = await deps.db.withTenant({ tenantId }, async (tx) => {
+    const file = await tx.storedFile.findFirst({ where: { tenantId, id: fileId } });
+    if (file) return file.storageKey;
+    // The publisher's commitments travel the same way: their rows are in the bundle.
+    const commitment = await tx.publisherCommitment.findFirst({ where: { tenantId, id: fileId } });
+    return commitment?.documentStorageKey;
+  });
+  const bytes = key && (await deps.store.get(key));
   if (!bytes) throw new AppError('resource.not_found');
   return { content: bytes.toString('base64') };
 }
