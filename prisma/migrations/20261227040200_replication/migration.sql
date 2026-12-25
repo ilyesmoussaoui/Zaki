@@ -118,9 +118,17 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
       WHEN 'sync_nodes' THEN ARRAY['app_version', 'last_node_seq', 'last_seen_at', 'last_sync_at']
       -- The legal identity belongs to the control plane; the other settings to the company.
       WHEN 'dossiers' THEN ARRAY['code', 'legal_name', 'legal_name_ar', 'legal_form', 'tax_regime', 'rc', 'nif', 'nis', 'ai',
-        'activity_label', 'share_capital', 'address', 'address_ar', 'commune_id', 'wilaya_id', 'phone', 'email', 'tax_office',
+        'activity_label', 'share_capital', 'address', 'address_ar', 'commune_id', 'wilaya_id',
         'home_node_id', 'is_default', 'archived_at', 'version']
       ELSE '{}'::text[] END || ARRAY['updated_at', 'version']
+$$;
+
+-- The columns of a table's primary key, in order.
+CREATE FUNCTION zaki_key_columns(p_table text) RETURNS text[] LANGUAGE sql STABLE STRICT AS $$
+  SELECT array_agg(a.attname::text ORDER BY k.i)
+    FROM pg_constraint c CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY k (no, i)
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.no
+   WHERE c.conrelid = to_regclass(format('public.%I', p_table)) AND c.contype = 'p'
 $$;
 
 -- 2. The trigger -------------------------------------------------------------------------
@@ -150,7 +158,7 @@ BEGIN
     CASE TG_OP
       WHEN 'INSERT' THEN r
       WHEN 'UPDATE' THEN r - (own[1 : cardinality(own) - 2])
-      ELSE jsonb_build_object('tenant_id', r -> 'tenant_id', 'id', r -> 'id') END);
+      ELSE (SELECT jsonb_object_agg(k, r -> k) FROM unnest(TG_ARGV[2]::text[]) k) END);
   RETURN NULL;
 END $$;
 
@@ -159,21 +167,21 @@ CREATE FUNCTION zaki_install_replication() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE t record; rule record;
 BEGIN
   FOR t IN
-    SELECT c.oid, c.relname, pg_get_constraintdef(k.oid) AS key
-      FROM pg_class c LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'p'
+    SELECT c.oid, c.relname, zaki_key_columns(c.relname) AS key
+      FROM pg_class c
      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
        AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
      ORDER BY c.relname
   LOOP
     rule := zaki_replication_rule(t.relname);
     CONTINUE WHEN NOT rule.travels OR EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = t.oid AND g.tgname = 'trg_00_replicate');
-    IF t.key IS DISTINCT FROM 'PRIMARY KEY (tenant_id, id)' THEN
-      RAISE EXCEPTION 'Table % needs PRIMARY KEY (tenant_id, id) to be replicated', t.relname;
+    IF t.key[1] IS DISTINCT FROM 'tenant_id' THEN
+      RAISE EXCEPTION 'The primary key of table % must start with tenant_id to be replicated', t.relname;
     END IF;
     -- The control plane owns the rows of servers. Only the vans belong to the customer's own server.
-    EXECUTE format('CREATE TRIGGER trg_00_replicate AFTER INSERT OR UPDATE %s FOR EACH ROW %s EXECUTE FUNCTION zaki_replicate(%L, %L)',
+    EXECUTE format('CREATE TRIGGER trg_00_replicate AFTER INSERT OR UPDATE %s FOR EACH ROW %s EXECUTE FUNCTION zaki_replicate(%L, %L, %L)',
       CASE t.relname WHEN 'sync_nodes' THEN 'ON sync_nodes' ELSE format('OR DELETE ON %I', t.relname) END,
-      CASE t.relname WHEN 'sync_nodes' THEN 'WHEN (NEW.kind = ''VAN_DEVICE'')' ELSE '' END, CASE WHEN rule.rows_allowed THEN 'rows_allowed' ELSE 'closed' END, rule.own_columns::text);
+      CASE t.relname WHEN 'sync_nodes' THEN 'WHEN (NEW.kind = ''VAN_DEVICE'')' ELSE '' END, CASE WHEN rule.rows_allowed THEN 'rows_allowed' ELSE 'closed' END, rule.own_columns::text, t.key::text);
   END LOOP;
 END $$;
 SELECT zaki_install_replication();
@@ -184,7 +192,7 @@ SELECT zaki_install_replication();
 -- Only columns that this release knows and the row contains are written, so an older server can
 -- send to a newer cloud. A column unknown here is an error: update the cloud first.
 CREATE FUNCTION zaki_apply_changes(p_tenant uuid, p_changes jsonb, p_skip bigint[] DEFAULT '{}') RETURNS int LANGUAGE plpgsql AS $$
-DECLARE c jsonb; r jsonb; t text; rule record; cols text; unknown text; n int := 0; hit int;
+DECLARE c jsonb; r jsonb; t text; rule record; cols text; keys text; unknown text; n int := 0; hit int;
 BEGIN
   PERFORM set_config('app.replicating', 'on', true);
   FOR c IN SELECT value FROM jsonb_array_elements(p_changes) LOOP
@@ -205,17 +213,18 @@ BEGIN
     IF unknown IS NOT NULL THEN
       RAISE EXCEPTION 'Unknown columns in %: %', t, unknown USING ERRCODE = 'ZK041';
     END IF;
+    keys := (SELECT string_agg(quote_ident(k), ', ') FROM unnest(zaki_key_columns(t)) k);
     IF c ->> 'o' = 'I' THEN
       EXECUTE format('INSERT INTO %1$I (%2$s) SELECT %2$s FROM jsonb_populate_record(NULL::%1$I, $1)', t, cols) USING r;
     ELSIF c ->> 'o' = 'U' THEN
-      EXECUTE format('UPDATE %1$I SET (%2$s) = (SELECT %2$s FROM jsonb_populate_record(NULL::%1$I, $1)) WHERE tenant_id = $2 AND id = $3', t, cols)
-        USING r, p_tenant, (r ->> 'id')::uuid;
+      EXECUTE format('UPDATE %1$I SET (%2$s) = (SELECT %2$s FROM jsonb_populate_record(NULL::%1$I, $1)) WHERE (%3$s) = (SELECT %3$s FROM jsonb_populate_record(NULL::%1$I, $1))', t, cols, keys)
+        USING r;
       GET DIAGNOSTICS hit = ROW_COUNT;
-      IF hit <> 1 THEN RAISE EXCEPTION 'Row % of % is missing', r ->> 'id', t USING ERRCODE = 'ZK043'; END IF;
+      IF hit <> 1 THEN RAISE EXCEPTION 'Change % needs a row of % that is missing', c ->> 's', t USING ERRCODE = 'ZK043'; END IF;
     ELSE
-      EXECUTE format('DELETE FROM %I WHERE tenant_id = $1 AND id = $2', t) USING p_tenant, (r ->> 'id')::uuid;
+      EXECUTE format('DELETE FROM %1$I WHERE (%2$s) = (SELECT %2$s FROM jsonb_populate_record(NULL::%1$I, $1))', t, keys) USING r;
       GET DIAGNOSTICS hit = ROW_COUNT;
-      IF hit <> 1 THEN RAISE EXCEPTION 'Row % of % is missing', r ->> 'id', t USING ERRCODE = 'ZK043'; END IF;
+      IF hit <> 1 THEN RAISE EXCEPTION 'Change % needs a row of % that is missing', c ->> 's', t USING ERRCODE = 'ZK043'; END IF;
     END IF;
     n := n + 1;
   END LOOP;
@@ -290,7 +299,7 @@ END $$;
 -- no other customer and does not replicate yet, and the caller verifies every chain afterwards.
 CREATE FUNCTION zaki_load_rows(p_tenant uuid, p_table text, p_rows jsonb) RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n int; cols text; unknown text;
+DECLARE n int; cols text; unknown text; changes text := 'DO NOTHING';
 BEGIN
   IF EXISTS (SELECT 1 FROM replication_tenants) OR EXISTS (SELECT 1 FROM tenants WHERE id <> p_tenant) THEN
     RAISE EXCEPTION 'This installation is already in use' USING ERRCODE = 'ZK044';
@@ -307,8 +316,13 @@ BEGIN
     FROM jsonb_object_keys(p_rows -> 0) k (key)
     LEFT JOIN pg_attribute a ON a.attrelid = format('public.%I', p_table)::regclass AND a.attname = k.key AND a.attnum > 0 AND NOT a.attisdropped;
   IF unknown IS NOT NULL THEN RAISE EXCEPTION 'Unknown columns in %: %', p_table, unknown USING ERRCODE = 'ZK041'; END IF;
+  -- The bundle created these rows with the vendor's columns only. The company's own come now.
+  IF p_table IN ('dossiers', 'establishments') THEN
+    SELECT 'DO UPDATE SET ' || string_agg(format('%1$I = excluded.%1$I', k.key), ', ') INTO changes FROM jsonb_object_keys(p_rows -> 0) k (key);
+  END IF;
   PERFORM set_config('session_replication_role', 'replica', true);
-  EXECUTE format('INSERT INTO %1$I (%2$s) SELECT %2$s FROM jsonb_populate_recordset(NULL::%1$I, $1) ON CONFLICT (tenant_id, id) DO NOTHING', p_table, cols) USING p_rows;
+  EXECUTE format('INSERT INTO %1$I (%2$s) SELECT %2$s FROM jsonb_populate_recordset(NULL::%1$I, $1) ON CONFLICT (%3$s) %4$s', p_table, cols,
+    (SELECT string_agg(quote_ident(k), ', ') FROM unnest(zaki_key_columns(p_table)) k), changes) USING p_rows;
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('session_replication_role', 'origin', true);
   RETURN n;
@@ -338,8 +352,8 @@ BEGIN
   END LOOP;
 END $$;
 
-REVOKE EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_replicate(), zaki_install_replication(), zaki_apply_changes(uuid, jsonb, bigint[]),
+REVOKE EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_key_columns(text), zaki_replicate(), zaki_install_replication(), zaki_apply_changes(uuid, jsonb, bigint[]),
   zaki_apply_vendor_rows(uuid, jsonb), zaki_apply_ruleset(jsonb), zaki_load_rows(uuid, text, jsonb), zaki_broken_links(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_replicate(), zaki_broken_links(uuid) TO zaki_app, zaki_platform, zaki_readonly;
+GRANT EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_key_columns(text), zaki_replicate(), zaki_broken_links(uuid) TO zaki_app, zaki_platform, zaki_readonly;
 GRANT EXECUTE ON FUNCTION zaki_apply_changes(uuid, jsonb, bigint[]) TO zaki_app;
 GRANT EXECUTE ON FUNCTION zaki_apply_vendor_rows(uuid, jsonb), zaki_apply_ruleset(jsonb), zaki_load_rows(uuid, text, jsonb) TO zaki_platform;
