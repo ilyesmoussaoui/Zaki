@@ -45,6 +45,11 @@ export const VARIABLES = {
     ar: 'الأجر الوطني الأدنى المضمون',
     example: '24000',
   },
+  COMMISSIONS: {
+    fr: 'Commissions arrêtées et pas encore payées',
+    ar: 'العمولات المقفلة غير المدفوعة',
+    example: '8500',
+  },
   BRUT: {
     fr: 'Total des gains des rubriques précédentes',
     ar: 'مجموع المكاسب في العناصر السابقة',

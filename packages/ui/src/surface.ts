@@ -106,11 +106,14 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'vans' },
   ]),
   section('import', { module: 'import_d10' }, 5, [{ key: 'files' }, { key: 'landed-costs' }]),
-  section('payroll', { module: 'payroll_hr' }, 5, [
-    { key: 'employees' },
-    { key: 'attendance' },
-    { key: 'payslips' },
-    { key: 'declarations' },
+  section('payroll', { module: 'payroll_hr' }, null, [
+    { key: 'payslips', permission: ['payroll.salary.read'] },
+    { key: 'employees', permission: ['payroll.employee.read'] },
+    { key: 'attendance', permission: ['payroll.attendance.read'] },
+    { key: 'leave', permission: ['payroll.attendance.read'] },
+    { key: 'rubriques', permission: ['payroll.rubrique.read'] },
+    { key: 'declarations', permission: ['payroll.declaration.read'] },
+    { key: 'rules', permission: ['payroll.attendance.read'] },
   ]),
   section('accounting', { module: 'scf_accounting' }, 5, [
     { key: 'journals' },

@@ -6,6 +6,7 @@ import { company } from './company/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
 import { purchases } from './purchases/index.js';
+import { payroll } from './payroll/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
@@ -34,6 +35,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...purchases,
   ...stock,
   ...treasury,
+  ...payroll,
   ...clients,
   ...company,
   ...salesReps,
