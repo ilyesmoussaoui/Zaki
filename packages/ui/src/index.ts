@@ -18,3 +18,4 @@ export * from './omit.js';
 export * from './workspace.js';
 export * from './lookup.js';
 export * from './entry-grid.js';
+export * from './liasse.js';

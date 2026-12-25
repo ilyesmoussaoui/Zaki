@@ -38,7 +38,6 @@ import {
 } from './modules/purchasing/index.js';
 import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
 import {
-  openCashDaysProbe,
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
@@ -181,7 +180,13 @@ export function createErp(parts: {
     }),
     treasury.module,
     commissions.module,
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    createPayrollHr({
+      db,
+      files,
+      audit,
+      fiscal: fiscalDz,
+      commissions: commissions.source,
+    }),
     createReportsExports({
       db,
       files,

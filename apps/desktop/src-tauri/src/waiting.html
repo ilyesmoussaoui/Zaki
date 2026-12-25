@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="5" />
+    <title>Zaki</title>
+    <!-- Shown by the application itself, before it has any file of the server. Colours of docs/design/tokens.css. -->
+    <style>
+      :root {
+        --ink: #14162b;
+        --ink2: #4a4d63;
+        --desk: #e4e4e8;
+        --sheet: #fff;
+        --carbon: #2b2f9b;
+        --rule: #d3d4db;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--desk);
+        color: var(--ink);
+        font:
+          16px/1.5 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(560px, 90vw);
+        background: var(--sheet);
+        border: 1px solid var(--rule);
+        border-block-start: 4px solid var(--carbon);
+      }
+      section {
+        padding: 28px 32px;
+      }
+      section + section {
+        border-block-start: 1px solid var(--rule);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 20px;
+      }
+      p {
+        margin: 0;
+        color: var(--ink2);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>Le serveur ne répond pas</h1>
+        <p>
+          Vérifiez qu’il est allumé et que ce poste est relié au réseau. Zaki s’ouvre dès qu’il
+          répond.
+        </p>
+      </section>
+      <section lang="ar" dir="rtl">
+        <h1>الخادم لا يستجيب</h1>
+        <p>تأكّد من أنّه مشغَّل وأنّ هذا الجهاز متّصل بالشبكة. سيُفتح زكي تلقائيًا فور استجابته.</p>
+      </section>
+    </main>
+  </body>
+</html>

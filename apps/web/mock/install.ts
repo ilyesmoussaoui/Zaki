@@ -14,6 +14,7 @@ import { payroll } from './payroll.js';
 import { fiscal } from './fiscal.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
+import { server } from './server.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -75,6 +76,7 @@ const AREAS: readonly MockArea[] = [
   fiscal,
   payroll,
   accounting,
+  server,
 ];
 
 export function createState(): MockState {

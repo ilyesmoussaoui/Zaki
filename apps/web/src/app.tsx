@@ -13,6 +13,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'wouter';
 import { storedLocale, storeLocale } from './language.js';
+import { ActivationScreen } from './server/activation.js';
+import { useInstallation } from './server/installation.js';
 import { LoginScreen } from './screens/login.js';
 import { NewPasswordScreen } from './screens/new-password.js';
 import { ME_KEY, SessionProvider, useMeQuery, useRightsQuery } from './session.js';
@@ -49,6 +51,7 @@ export function App() {
 
 /** Nobody, then a first password, then the ERP with this company's rights. */
 function Gatekeeper({ onLocale }: { onLocale: (locale: Locale) => void }) {
+  const { data: installation } = useInstallation();
   const query = useMeQuery();
   const me = query.data;
   const ready = Boolean(me) && !me?.user.mustChangePassword;
@@ -61,7 +64,10 @@ function Gatekeeper({ onLocale }: { onLocale: (locale: Locale) => void }) {
   }, [personal, onLocale]);
 
   const error = query.error ?? (ready ? rights.error : null);
-  if (me === null) return <LoginScreen />;
+  if (installation && installation.state !== 'READY') {
+    return <ActivationScreen installation={installation} />;
+  }
+  if (me === null) return <LoginScreen company={installation?.company ?? null} />;
   if (me?.user.mustChangePassword) return <NewPasswordScreen me={me} />;
   if (me && rights.data) {
     return (
