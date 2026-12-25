@@ -4,6 +4,12 @@ import * as packs from './packs.js';
 import type { Deps } from './ports.js';
 
 export type { Deps } from './ports.js';
+export {
+  createOwnerBoard,
+  ownerAlertsPreflight,
+  type Messaging,
+  type OwnerDeps,
+} from './owner/index.js';
 
 /** The DGI export pack. */
 export function createReportsExports(deps: Deps): ApiModule {

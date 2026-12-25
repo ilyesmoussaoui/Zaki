@@ -41,6 +41,10 @@ x-app: &app
     STORAGE_PATH: /var/lib/zaki/files
     NODE_STATE_PATH: /var/lib/zaki/node
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Owner alerts. An empty file means that this way of sending is not offered.
+    TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
+    WHATSAPP_TOKEN_FILE: /run/secrets/whatsapp_token
+    WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
   volumes:
     - files:/var/lib/zaki/files
     - node-state:/var/lib/zaki/node
@@ -50,6 +54,8 @@ x-app: &app
     - db_readonly_password
     - redis_password
     - session_secret
+    - telegram_bot_token
+    - whatsapp_token
 
 services:
   web:
@@ -245,3 +251,5 @@ secrets:
   db_readonly_password: { file: ./docker/secrets/db_readonly_password }
   redis_password: { file: ./docker/secrets/redis_password }
   session_secret: { file: ./docker/secrets/session_secret }
+  telegram_bot_token: { file: ./docker/secrets/telegram_bot_token }
+  whatsapp_token: { file: ./docker/secrets/whatsapp_token }

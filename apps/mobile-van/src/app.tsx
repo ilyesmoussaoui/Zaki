@@ -1,10 +1,11 @@
 import { type Locale } from '@zaki/i18n';
 import { LocaleProvider, ToastProvider } from '@zaki/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Redirect, Route, Router, Switch } from 'wouter';
 import { DayProvider, useLive, useVan } from './day.js';
 import type { IdentityRow, VanDatabase } from './engine/index.js';
 import { storedLocale, storeLocale } from './language.js';
+import { isOwnerPhone, OWNER_PATH } from './owner/place.js';
 import { ClientScreen } from './screens/client.js';
 import { ClosingScreen, DayClosingScreen, ReturnedScreen } from './screens/closing.js';
 import { CollectScreen } from './screens/collect.js';
@@ -21,6 +22,9 @@ import { TakeBackScreen } from './screens/take-back.js';
 import { UnlockScreen } from './screens/unlock.js';
 import { createVan } from './van.js';
 
+/** The owner's board. A driver's phone never loads it. */
+const OwnerApp = lazy(async () => ({ default: (await import('./owner/app.js')).OwnerApp }));
+
 /** A phone left on a counter locks itself. */
 const LOCK_AFTER_MS = 10 * 60_000;
 
@@ -36,7 +40,16 @@ export function App({ db }: { db: VanDatabase }) {
     >
       <ToastProvider className="inset-x-4! top-auto! bottom-24! justify-items-stretch!">
         <Router base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <Device db={db} />
+          <Switch>
+            <Route path={`${OWNER_PATH}/*?`}>
+              <Suspense>
+                <OwnerApp />
+              </Suspense>
+            </Route>
+            <Route>
+              <Device db={db} />
+            </Route>
+          </Switch>
         </Router>
       </ToastProvider>
     </LocaleProvider>
@@ -46,6 +59,8 @@ export function App({ db }: { db: VanDatabase }) {
 function Device({ db }: { db: VanDatabase }) {
   const identity = useLive(async () => (await db.identity.get('identity')) ?? null, 'identity');
   if (identity === undefined) return null;
+  // Opened from the home screen, which always starts at the same address.
+  if (!identity && isOwnerPhone()) return <Redirect to={OWNER_PATH} replace />;
   // Its clock and last contact change all day. Only another enrolment makes another device.
   return identity ? (
     <Unlocked key={identity.nodeId} db={db} identity={identity} />
