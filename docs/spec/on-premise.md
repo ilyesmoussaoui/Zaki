@@ -44,11 +44,23 @@ Special cases:
 - **The server is newer than the cloud** (`node.cloud_outdated`). Its batches wait. Update the cloud first; an older server always works with a newer cloud.
 - **The old machine comes back.** The cloud answers `device.revoked`. The machine marks itself as retired and validates nothing more.
 
-A new table joins by itself. Its primary key must start with `tenant_id`. A table that must stay out is listed in `zaki_replication_rule`. A job that writes for customers must leave out the ones with a row in `replication_tenants` whose mode is `REPLICA`.
+A new table joins by itself. Its primary key must start with `tenant_id`. A table that must stay out is named in the function `zaki_replication_rule`. A job that writes for customers must leave out the ones with a row in `replication_tenants` whose mode is `REPLICA`.
+
+### Drivers' phones
+
+A van sends its day to the server itself, on the network of the depot. There is no relay through the internet: a van that is on the road keeps everything and sends it when it is back.
+
+A browser installs the driver app, and lets it work without a network, only from an address whose certificate it trusts. With the server's own certificate, each phone needs it once:
+
+1. On the depot's Wi-Fi, open `http://<address of the server>/zaki-certificate.crt` and keep the file.
+2. On Android: Settings, Security, Install a certificate, CA certificate. Compare its SHA-256 with the code that `zaki.sh certificate` shows, which is its first 20 characters.
+3. Open `https://<address of the server>/van/` and add it to the home screen.
+
+A customer with a domain name avoids this: with `CADDY_TLS` set to an e-mail address and the server reachable from the internet, the certificate is a public one.
 
 ## 4. Backup and restore
 
-`zaki.sh backup`, and every night: the database, the files and their SHA-256. The key and position of the server are deliberately not part of it. At start, the server compares them with its database. If they disagree, because a backup was put back or the disk was replaced, it asks for a new activation code.
+`zaki.sh backup`, and every night: the database, the files and their SHA-256. The key of the server, its position and the identity of the database it was activated with are deliberately not part of it. At start, the server compares them with its database. Every restore makes another database, so even a backup made a minute ago asks for a new activation code: a document printed since then would otherwise lend its number to a second one.
 
 At that activation the cloud says up to which batch it knows the old machine:
 
@@ -62,7 +74,7 @@ Work that was neither sent nor backed up is lost with the machine. With internet
 
 ## 5. Updates
 
-`zaki.sh update <folder>` loads the new images, stops the application, makes a backup, migrates and starts. If the new version is not healthy within five minutes, it puts back the old version and the backup. Nobody worked in between, so nothing is lost and the server keeps its identity.
+`zaki.sh update <folder>` loads the new images, stops the application, makes a backup, migrates and starts. If the new version is not healthy within five minutes, it puts back the old version and the backup. Nobody worked in between, so nothing is lost and the server keeps its identity. This is the only restore that does.
 
 ## 6. Vendor keys
 

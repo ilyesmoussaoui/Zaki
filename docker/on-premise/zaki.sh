@@ -164,7 +164,7 @@ cmd_update() {
   cp -r previous/docker previous/docker-compose.yml .
   echo "$old" > version
   set_setting ZAKI_VERSION "$old"
-  backup_job restore "$saved"
+  backup_job undo "$saved"
   start
   fail "Version $old is running again, with all data. Send update-$new-failed.log to your vendor."
 }
