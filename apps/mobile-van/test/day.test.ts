@@ -31,7 +31,7 @@ function notes(amount: string): { counts: Counts; left: string } {
   const counts: Record<string, number> = {};
   for (const value of ['2000', '1000', '500', '200', '100', '50', '20', '10', '5', '2', '1']) {
     const n = left.divToInt(value);
-    counts[value] = n.toNumber();
+    counts[value] = Number(n.toFixed(0));
     left = left.minus(n.times(value));
   }
   return { counts, left: toAmount(left) };

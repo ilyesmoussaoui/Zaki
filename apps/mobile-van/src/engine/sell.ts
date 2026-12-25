@@ -117,7 +117,7 @@ export async function receive(
       refundOfId: null,
       amount: split.credited,
       stampBase: split.stamp.base,
-      stampTranches: split.stamp.tranches.toNumber(),
+      stampTranches: Number(split.stamp.tranches.toFixed(0)),
       stampRate: split.stamp.rate,
       stampDutyBeforeCap: split.stamp.beforeCap,
       stampDuty: split.stamp.duty,
