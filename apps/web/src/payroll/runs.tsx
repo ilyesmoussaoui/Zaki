@@ -35,7 +35,15 @@ import { fold } from '../messages.js';
 import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { MonthStrip, PayrollDesk, useChecks, useDownload, useFirst, YearStepper } from './frame.js';
+import {
+  MonthStrip,
+  PayrollDesk,
+  useChecks,
+  useDownload,
+  useFirst,
+  YearStepper,
+  useArrows,
+} from './frame.js';
 import { useT } from './messages.js';
 import { PayslipDesk, PrintAll } from './payslip.js';
 import { PERIOD, shiftMonth, thisMonth, useCalendar, yearOf } from './period.js';
@@ -71,18 +79,19 @@ function MonthDesk({ asked }: { asked: string | undefined }) {
     setPicked(null);
     navigate(`${HOME}/${to}`, { replace: true });
   };
+  const arrows = useArrows();
   useShortcuts(
     period
       ? [
           {
-            combo: 'Alt+ArrowLeft',
+            combo: arrows.before,
             label: t('month.before'),
             run: () => {
               go(shiftMonth(period, -1));
             },
           },
           {
-            combo: 'Alt+ArrowRight',
+            combo: arrows.after,
             label: t('month.after'),
             run: () => {
               go(shiftMonth(period, 1));
@@ -293,16 +302,16 @@ function RunSheet({ id, head }: { id: string; head: React.ReactNode }) {
     {
       key: 'name',
       header: t('column.employee'),
-      share: 3.1,
+      share: 2.9,
       cell: (slip) => (
-        <>
-          <bdi>{name(slip.name, slip.nameAr)}</bdi>
+        <span className="flex gap-2">
+          <bdi className="shrink-0">{name(slip.name, slip.nameAr)}</bdi>
           {slip.jobTitle && (
-            <span className="ms-2 font-normal text-ink2">
-              <bdi>{slip.jobTitle}</bdi>
+            <span dir="auto" className="min-w-0 truncate font-normal text-ink2">
+              {slip.jobTitle}
             </span>
           )}
-        </>
+        </span>
       ),
     },
     {
@@ -348,7 +357,7 @@ function RunSheet({ id, head }: { id: string; head: React.ReactNode }) {
     {
       key: 'other',
       header: t('column.other'),
-      share: 1,
+      share: 1.2,
       figure: true,
       cell: (slip) => !isZero(slip.otherDeductions) && <Amount value={slip.otherDeductions} />,
     },

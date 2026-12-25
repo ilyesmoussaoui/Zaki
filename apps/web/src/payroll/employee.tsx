@@ -151,7 +151,7 @@ export function EmployeeFile({ id }: { id: string }) {
                       setOpen('leave');
                     }}
                   >
-                    {t('leave.request')}
+                    {t('leave.requestShort')}
                   </button>
                 )
               }
@@ -313,7 +313,9 @@ export function EmployeeFile({ id }: { id: string }) {
               key: item.id,
               title: (
                 <>
-                  <Figure className="me-2 text-ink3">{item.code}</Figure>
+                  <span className="me-2 text-ink3">
+                    <Figure>{item.code}</Figure>
+                  </span>
                   <bdi>{name(item.labelFr, item.labelAr)}</bdi>
                 </>
               ),

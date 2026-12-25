@@ -157,7 +157,7 @@ function Monthly() {
       aside={
         <>
           {taxes && taxes.taxes.some((tax) => !isZero(tax.amount)) && (
-            <Box title={t(half === 1 ? 'declare.half1' : 'declare.half2', { year })}>
+            <Box title={t(half === 1 ? 'declare.half1' : 'declare.half2', { year: String(year) })}>
               {taxes.taxes.map((tax) => (
                 <Line
                   key={tax.scheme}
@@ -224,7 +224,7 @@ function Monthly() {
             <div className="relative overflow-x-auto" tabIndex={-1}>
               <table
                 aria-label={t('declare.monthly')}
-                className="w-full min-w-[700px] table-fixed border-separate border-spacing-0"
+                className="w-full min-w-[640px] table-fixed border-separate border-spacing-0"
               >
                 <colgroup>
                   {[34, 18, 16, 16, 16].map((width, index) => (
@@ -387,7 +387,7 @@ function Das() {
   const quarter = (index: number): Column<Api.Das['rows'][number]> => ({
     key: `q${index}`,
     header: t('das.quarter', { count: index + 1 }),
-    share: 1.35,
+    share: 1.15,
     figure: true,
     cell: (row) => {
       const part = row.quarters[index];
@@ -395,8 +395,8 @@ function Das() {
       return (
         <>
           <Amount value={part.amount} />
-          <span className="ms-2 inline-block w-8 text-label text-ink2">
-            <Quantity value={part.days} />
+          <span className="block text-label text-ink2">
+            <Quantity value={part.days} /> {t('das.day')}
           </span>
         </>
       );
@@ -407,15 +407,11 @@ function Das() {
       key: 'name',
       header: t('column.employee'),
       share: 2.1,
-      cell: (row) => (
-        <>
-          <bdi>{row.name}</bdi>
-        </>
-      ),
+      cell: (row) => <bdi>{row.name}</bdi>,
     },
     {
       key: 'number',
-      header: t('field.socialSecurityNo'),
+      header: t('das.number'),
       share: 1.2,
       cell: (row) =>
         row.socialSecurityNo ? (
@@ -474,7 +470,7 @@ function Das() {
                   {t('run.people', { count: das.headcount })}
                   {das.dueOn && (
                     <>
-                      {', '}
+                      {t('list.comma')}
                       {t('das.due')} <DateText value={das.dueOn} />
                     </>
                   )}
@@ -528,7 +524,7 @@ function Das() {
         )}
         {!query.error && (
           <DataTable
-            minWidth={980}
+            minWidth={880}
             label={t('declare.das')}
             columns={columns}
             rows={list.shown}
@@ -617,6 +613,7 @@ function Ats() {
                 ) : (
                   <div className="border-b-2 border-carbon">
                     <Lookup
+                      fit
                       autoFocus
                       label={t('employee.search')}
                       placeholder={t('employee.search')}

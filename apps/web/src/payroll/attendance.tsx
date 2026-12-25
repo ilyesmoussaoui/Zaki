@@ -29,7 +29,7 @@ import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ImportAttendance } from './attendance-import.js';
-import { PayrollDesk, Stepper, useFirst } from './frame.js';
+import { PayrollDesk, Stepper, useFirst, useArrows } from './frame.js';
 import { useT } from './messages.js';
 import { PERIOD, shiftMonth, thisMonth, today, useCalendar } from './period.js';
 
@@ -98,16 +98,17 @@ function MonthGrid({ month }: { month: string }) {
   const go = (step: 1 | -1) => {
     navigate(`${HOME}/${shiftMonth(month, step)}`, { replace: true });
   };
+  const arrows = useArrows();
   useShortcuts([
     {
-      combo: 'Alt+ArrowLeft',
+      combo: arrows.before,
       label: t('month.before'),
       run: () => {
         go(-1);
       },
     },
     {
-      combo: 'Alt+ArrowRight',
+      combo: arrows.after,
       label: t('month.after'),
       run: () => {
         go(1);

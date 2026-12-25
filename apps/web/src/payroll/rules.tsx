@@ -111,7 +111,7 @@ function RulesForm({ settings }: { settings: Api.PayrollSettings }) {
     >
       <PageHead title={t('page.payroll.rules')} />
       {save.error && <ErrorNotice className="mt-4" error={save.error} />}
-      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-x-14">
+      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-x-14 gap-y-8">
         <fieldset disabled={!editable}>
           <Section title={t('rules.time')}>
             <p className="pt-4 pb-1.5 text-label text-ink2">{t('rules.restDays')}</p>

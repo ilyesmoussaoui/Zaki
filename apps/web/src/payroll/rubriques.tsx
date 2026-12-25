@@ -144,7 +144,7 @@ function Catalogue({ items, loading }: { items: readonly Api.Rubrique[]; loading
               <tr>
                 {(
                   [
-                    'field.code',
+                    'rubrique.code',
                     'column.rubrique',
                     'rubrique.calculation',
                     'rubrique.contributory',
@@ -466,7 +466,7 @@ function Editor({
         <fieldset disabled={!editable} className="mt-6 grid max-w-[820px] gap-6">
           <div className="grid items-start gap-4 sm:grid-cols-[120px_1fr_1fr]">
             <TextField
-              label={t('field.code')}
+              label={t('rubrique.code')}
               code
               value={draft.code}
               error={errors.code}

@@ -24,10 +24,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'wouter';
 import { call, useApi } from '../api.js';
-import { isZero, subtract } from '../decimal.js';
+import { isZero, round, subtract } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { Stepper } from './frame.js';
+import { Stepper, useArrows } from './frame.js';
 import { useT } from './messages.js';
 import { useCalendar } from './period.js';
 import { slipHref } from './runs.js';
@@ -52,11 +52,12 @@ export function PayslipDesk({ id }: { id: string }) {
     const other = siblings[place + by];
     if (other) navigate(slipHref(other.id), { replace: true });
   };
+  const arrows = useArrows();
   useShortcuts([
     ...(place > 0
       ? [
           {
-            combo: 'Alt+ArrowLeft',
+            combo: arrows.before,
             label: t('slip.before'),
             run: () => {
               step(-1);
@@ -67,7 +68,7 @@ export function PayslipDesk({ id }: { id: string }) {
     ...(place >= 0 && place < siblings.length - 1
       ? [
           {
-            combo: 'Alt+ArrowRight',
+            combo: arrows.after,
             label: t('slip.after'),
             run: () => {
               step(1);
@@ -250,7 +251,7 @@ function TaxStory({ slip }: { slip: Api.Payslip }) {
         <Amount value={tax.monthlyBase} />
       </Line>
       <Line label={t('tax.slices')}>
-        <Amount value={tax.slices} />
+        <Amount value={round(tax.slices, 2)} />
       </Line>
       <Line label={t('tax.abatement')}>
         <Figure>
@@ -323,14 +324,17 @@ export function PayslipPaper({ slip }: { slip: Api.Payslip }) {
       <span key="v">
         {employee.maritalStatus ? t(`marital.${employee.maritalStatus}`) : '—'}
         {employee.dependentChildren > 0 && (
-          <>, {t('slip.children', { count: employee.dependentChildren })}</>
+          <>
+            {t('list.comma')}
+            {t('slip.children', { count: employee.dependentChildren })}
+          </>
         )}
       </span>,
     ],
     [
       t('slip.account'),
       <span key="v">
-        {employee.bankName && <bdi>{employee.bankName} </bdi>}
+        {employee.bankName && <bdi>{employee.bankName}</bdi>}{' '}
         <Figure>{employee.account ?? t('slip.byHand')}</Figure>
       </span>,
     ],
@@ -372,13 +376,15 @@ export function PayslipPaper({ slip }: { slip: Api.Payslip }) {
         <p className="mt-3 bg-warn-wash px-2.5 py-1.5 font-medium text-warn">{t('slip.draft')}</p>
       )}
 
-      <section className="grid grid-cols-[1fr_1.7fr] gap-8 py-3.5">
-        <div>
-          <p className="text-label text-ink2">{t('column.employee')}</p>
-          <p className="text-[19px] leading-tight font-semibold">
-            <bdi>{name(employee.name, employee.nameAr)}</bdi>
-          </p>
-          <dl className="mt-3 flex gap-6">
+      <section className="py-3.5">
+        <div className="flex items-end justify-between gap-8">
+          <div className="min-w-0">
+            <p className="text-label text-ink2">{t('column.employee')}</p>
+            <p className="text-[19px] leading-tight font-semibold">
+              <bdi>{name(employee.name, employee.nameAr)}</bdi>
+            </p>
+          </div>
+          <dl className="flex shrink-0 gap-6 text-end">
             {(
               [
                 ['slip.days', slip.workedDays],
@@ -395,7 +401,7 @@ export function PayslipPaper({ slip }: { slip: Api.Payslip }) {
             ))}
           </dl>
         </div>
-        <dl className="grid grid-cols-2 content-start gap-x-6">
+        <dl className="mt-3 grid grid-cols-2 gap-x-8 border-t border-rule2">
           {facts.map(([label, value]) => (
             <div
               key={label}
@@ -427,9 +433,9 @@ export function PayslipPaper({ slip }: { slip: Api.Payslip }) {
           {printed.map((line, index) => (
             <tr key={`${line.code}-${index}`}>
               <td className={TD}>
-                <Figure className="me-2 inline-block w-[74px] truncate align-bottom text-ink3">
-                  {/^\d/.test(line.code) ? line.code : ''}
-                </Figure>
+                <span className="me-2 inline-block w-[74px] truncate align-bottom text-ink3">
+                  <Figure>{/^\d/.test(line.code) ? line.code : ''}</Figure>
+                </span>
                 <bdi>{name(line.label, line.labelAr)}</bdi>
               </td>
               <td className={cx(TD, 'figure-cell')}>

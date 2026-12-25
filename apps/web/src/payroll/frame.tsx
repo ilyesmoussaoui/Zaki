@@ -268,3 +268,11 @@ export function useFirst<Item>(items: readonly Item[] | undefined, step = 60) {
     },
   };
 }
+
+/** Back and forward keys. They point the way the page reads. */
+export function useArrows(): { before: string; after: string } {
+  const { locale } = useLocale();
+  const [before, after] =
+    locale === 'ar' ? ['Alt+ArrowRight', 'Alt+ArrowLeft'] : ['Alt+ArrowLeft', 'Alt+ArrowRight'];
+  return { before, after };
+}

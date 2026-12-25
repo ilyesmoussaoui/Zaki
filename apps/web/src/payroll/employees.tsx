@@ -80,7 +80,7 @@ export function ContractChip({
       {t(`contract.${person.contractType}`)}
       {person.contractEndsOn && (
         <>
-          {', '}
+          {t('list.comma')}
           <DateText value={person.contractEndsOn} />
         </>
       )}

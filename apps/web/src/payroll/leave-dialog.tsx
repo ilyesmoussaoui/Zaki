@@ -97,6 +97,8 @@ export function RequestLeave({
           ) : (
             <div className="rounded-paper border border-ink3">
               <Lookup
+                fit
+                inputClass="px-3"
                 autoFocus
                 label={t('employee.search')}
                 placeholder={t('employee.search')}
