@@ -228,3 +228,27 @@ export async function applicablePromotions(
 
 export const findPackagings = (tx: TenantTx, ids: readonly string[]) =>
   tx.productPackaging.findMany({ where: { id: { in: [...new Set(ids)] } } });
+
+/** Clients with a price list or a promotion of their own on that day. */
+export async function clientsWithOwnTerms(
+  tx: TenantTx,
+  date: string,
+  clientIds: readonly string[],
+): Promise<Set<string>> {
+  const day = dateColumn(date);
+  const partnerId = { in: [...clientIds] };
+  const lists = await tx.priceList.findMany({
+    where: { ...validOn(date), kind: 'CLIENT', isActive: true, partnerId },
+    select: { partnerId: true },
+  });
+  const promotions = await tx.promotion.findMany({
+    where: {
+      isActive: true,
+      partnerId,
+      startsOn: { lte: day },
+      OR: [{ endsOn: null }, { endsOn: { gte: day } }],
+    },
+    select: { partnerId: true },
+  });
+  return new Set([...lists, ...promotions].flatMap((row) => row.partnerId ?? []));
+}

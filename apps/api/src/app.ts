@@ -6,14 +6,16 @@ import {
 } from './modules/entitlements/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
 import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
-import { provisionCatalog } from './modules/catalog-colisage/index.js';
-import { provisionInventory } from './modules/inventory/index.js';
+import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
+import { createInventory, provisionInventory } from './modules/inventory/index.js';
+import { createPartners } from './modules/partners/index.js';
+import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
 import {
   createAuditIsca,
   type AuditIsca,
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
-import { rulesetDefects } from './modules/fiscal-dz/index.js';
+import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
 import { createCompany } from './modules/company/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
@@ -98,6 +100,16 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       ),
     clock: () => new Date(),
   });
+  const audit = auditIsca.calls;
+  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const products = createCatalog({
+    db,
+    stock: stock.stock,
+    clients: clientTerms,
+    tva: tvaRatesFrom(fiscalDz),
+  });
+  const sales = createSales({ db, audit, partners: createPartners({}) });
+  serializers.push(...stock.serializers);
   return {
     modules: [
       entitlements.module,
@@ -106,6 +118,9 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       storage.module,
       createCompany({ db, files }),
       auditIsca.module,
+      products.module,
+      stock.module,
+      sales.module,
     ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,

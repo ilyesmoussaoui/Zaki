@@ -1,8 +1,8 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stockOperationSerializer } from './use-cases/chain-serializer.js';
-import { createWorld, ok, type World } from './testing/world.js';
-import { goods, purchaseDocument, salesDocument, warehouse } from './testing/fixtures.js';
+import { createWorld, ok, type World } from '../../testing/world.js';
+import { goods, purchaseDocument, salesDocument, warehouse } from '../../testing/goods.js';
 
 let w: World;
 beforeAll(async () => {
@@ -96,6 +96,13 @@ describe('the stock ledger', () => {
       [operationId],
     );
     expect(event?.payload).toMatchObject({ operationType: 'SALE_ISSUE', value: '-50.0000' });
+  });
+
+  it('has its rows compared by the check that customers can start', async () => {
+    const s = await stocked();
+    const { reports } = ok(await s.c.call(api.integrity.verify));
+    expect(reports).toMatchObject([{ comparedTypes: expect.arrayContaining(['STOCK_OPERATION']) }]);
+    expect(reports[0]).toMatchObject({ result: 'VALID' });
   });
 
   it('refuses to sell what is not there, and changes nothing', async () => {
