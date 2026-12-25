@@ -139,6 +139,7 @@ describe('endpoints', () => {
     for (const e of all) {
       if (e.access.audience === 'tenant') expect(e.path).toMatch(/^\/api\/v1\//);
       if (e.access.audience === 'platform') expect(e.path).toMatch(/^\/platform\/v1\//);
+      if (e.access.audience === 'device') expect(e.path).toMatch(/^\/sync\/v1\//);
     }
   });
   it('can all be restricted, and declare every path parameter', () => {
