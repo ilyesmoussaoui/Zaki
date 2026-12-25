@@ -28,7 +28,15 @@ export interface Inventory {
       readonly purchaseDocumentId: string;
       readonly date: string;
       readonly reason: string;
-      readonly lines: readonly { readonly productId: string; readonly amount: string }[];
+      readonly lines: readonly {
+        readonly productId: string;
+        /** Where the goods were received. Only for the stock card: the PMP is company-wide. */
+        readonly warehouseId: string;
+        /** Base units that the amount belongs to, to know which part of them is still here. */
+        readonly quantity: string;
+        /** Signed, for all these units together. */
+        readonly amount: string;
+      }[];
     },
   ): Promise<{ readonly onSoldGoods: string }>;
 
