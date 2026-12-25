@@ -7,6 +7,7 @@ export * from './permissions.js';
 export * from './endpoint.js';
 export * from './events.js';
 export * from './client.js';
+export * from './sync.js';
 /** Client ERP endpoints and shapes, as `api.users.list`. */
 export * as api from './api.js';
 export { DENOMINATIONS } from './treasury.js';
