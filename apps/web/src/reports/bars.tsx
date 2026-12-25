@@ -105,7 +105,7 @@ export function Bars({
               }
             >
               {/* The room above is for the figure of the tallest bar. */}
-              <div className="flex flex-1 flex-col pt-6">
+              <div className="flex flex-1 flex-col pt-8">
                 <div
                   className="relative border-b border-ink"
                   style={{ blockSize: `${isZero(span) ? 100 : share(top, span)}%` }}
@@ -113,7 +113,11 @@ export function Bars({
                   {!minus && <Column amount={amount} whole={top} isActive={isActive} />}
                   {named && (
                     <span
-                      className="pointer-events-none absolute inset-x-1/2 flex w-0 justify-center font-figure text-label font-semibold whitespace-nowrap"
+                      className={cx(
+                        'pointer-events-none absolute flex justify-center text-center font-figure text-label leading-[1.2] font-semibold',
+                        // The Arabic unit is a whole word: it goes under the figure.
+                        roomy ? 'inset-x-0' : 'inset-x-1/2 w-0 whitespace-nowrap',
+                      )}
                       style={{ insetBlockEnd: `calc(${minus ? 0 : share(amount, top)}% + 2px)` }}
                     >
                       {short(bar.value)}

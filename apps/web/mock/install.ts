@@ -83,7 +83,6 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
-  payroll,
   reports,
   company,
   sales,
@@ -97,6 +96,8 @@ const AREAS: readonly MockArea[] = [
   accounting,
   server,
   commissions,
+  // After `company`, whose answers come first.
+  payroll,
 ];
 
 export function createState(): MockState {
