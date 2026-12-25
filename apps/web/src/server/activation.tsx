@@ -1,7 +1,15 @@
 import { ApiError, nodes, type ResponseOf } from '@zaki/contracts';
-import { saveFile } from '../desk/save-file.js';
-import { Button, cx, ErrorNotice, Notice, TextField, useProblemText } from '@zaki/ui';
-import { useRef, useState, type ReactNode } from 'react';
+import {
+  Button,
+  cx,
+  ErrorNotice,
+  FileButton,
+  Notice,
+  saveFile,
+  TextField,
+  useProblemText,
+} from '@zaki/ui';
+import { useState, type ReactNode } from 'react';
 import { useAction } from '../api.js';
 import { useT } from './messages.js';
 import { Liasse } from '../screens/liasse.js';
@@ -84,6 +92,7 @@ export function ActivationScreen({ installation }: { installation: Installation 
             <Step number={2} text={t('activation.file2')} />
             <Step number={3} text={t('activation.file3')}>
               <FileButton
+                accept=".zaki"
                 busy={fromFile.isPending}
                 label={t('activation.openFile')}
                 onFile={(body) => {
@@ -128,38 +137,6 @@ function Step({ number, text, children }: { number: number; text: string; childr
         {children}
       </div>
     </li>
-  );
-}
-
-export function FileButton({
-  label,
-  busy,
-  onFile,
-}: {
-  label: string;
-  busy: boolean;
-  onFile: (bytes: Uint8Array<ArrayBuffer>) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <input
-        ref={input}
-        hidden
-        type="file"
-        accept=".zaki"
-        aria-label={label}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // The same file can be chosen again after a failure.
-          event.target.value = '';
-          if (file) void file.arrayBuffer().then((content) => onFile(new Uint8Array(content)));
-        }}
-      />
-      <Button busy={busy} onClick={() => input.current?.click()}>
-        {label}
-      </Button>
-    </>
   );
 }
 

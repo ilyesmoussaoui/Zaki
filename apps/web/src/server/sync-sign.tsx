@@ -1,11 +1,20 @@
 import { ApiError, nodes, type ResponseOf } from '@zaki/contracts';
 import { formatInstant } from '@zaki/i18n';
-import { Button, cx, Dialog, ErrorNotice, Facts, Notice, useProblemText, useToast } from '@zaki/ui';
+import {
+  Button,
+  cx,
+  Dialog,
+  ErrorNotice,
+  Facts,
+  FileButton,
+  Notice,
+  useProblemText,
+  useToast,
+} from '@zaki/ui';
 import { useEffect, useState } from 'react';
 import { useAction, useApi } from '../api.js';
 import { useT } from './messages.js';
 import { useSession } from '../session.js';
-import { FileButton } from './activation.js';
 
 type ServerSync = ResponseOf<typeof nodes.serverSync.read>;
 const LOOK_AGAIN_MS = 60_000;
@@ -116,6 +125,7 @@ function SyncDialog({ sync, onClose }: { sync: ServerSync; onClose: () => void }
           <p className="text-ink2">{t('sync.usbHint')}</p>
           {update.error && <ErrorNotice error={update.error} />}
           <FileButton
+            accept=".zaki"
             busy={update.isPending}
             label={t('sync.usb')}
             onFile={(body) => {
