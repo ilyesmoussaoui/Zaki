@@ -154,47 +154,60 @@ export function lookUp(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** At least one seal a day when something was recorded, also without a cash closing. */
-export async function sealDaily(deps: Deps, now: Date): Promise<void> {
+/** One customer whose data is damaged must not leave the others without their daily check. */
+async function forEachTenant(deps: Deps, work: (tenantId: string) => Promise<void>): Promise<void> {
+  const failures: unknown[] = [];
   for (const tenantId of await deps.tenants()) {
-    await deps.db.withTenant({ tenantId }, async (tx) => {
+    try {
+      await work(tenantId);
+    } catch (cause) {
+      failures.push(new Error(`Customer ${tenantId}`, { cause }));
+    }
+  }
+  if (failures.length > 0) throw new AggregateError(failures, 'Some customers were not checked');
+}
+
+/** At least one seal a day when something was recorded, also without a cash closing. */
+export const sealDaily = (deps: Deps, now: Date): Promise<void> =>
+  forEachTenant(deps, (tenantId) =>
+    deps.db.withTenant({ tenantId }, async (tx) => {
       const last = await tx.iscaTenantSeal.findFirst({
         orderBy: { sealNo: 'desc' },
         select: { sealedAt: true },
       });
       if (last && fiscalDateOf(last.sealedAt) >= fiscalDateOf(now)) return;
       await seal(tx, deps, tenantId, now);
-    });
-  }
-}
+    }),
+  );
 
 /** Checks each company once a day, if it recorded something since the last check. */
-export async function verifyDaily(deps: Deps, now: Date): Promise<void> {
-  for (const tenantId of await deps.tenants()) {
+export const verifyDaily = (deps: Deps, now: Date): Promise<void> =>
+  forEachTenant(deps, async (tenantId) => {
     const due = await deps.db.withTenant({ tenantId }, async (tx) => {
       const chains = await tx.iscaChain.findMany({
-        where: { headSequenceNo: { gt: 0 } },
         select: {
           dossierId: true,
           headSequenceNo: true,
           chainVerifications: { orderBy: { id: 'desc' }, take: 1 },
         },
       });
-      const dossiers = chains
-        .filter(({ headSequenceNo, chainVerifications: [last] }) => {
-          if (!last) return true;
-          const age = now.getTime() - last.createdAt.getTime();
-          return age >= DAY_MS && last.toSequenceNo !== headSequenceNo;
-        })
-        .map((c) => c.dossierId);
-      return [...new Set(dossiers)];
+      const isDue = ({ headSequenceNo, chainVerifications: [last] }: (typeof chains)[number]) => {
+        if (headSequenceNo === 0n) return false;
+        if (!last) return true;
+        const age = now.getTime() - last.createdAt.getTime();
+        return age >= DAY_MS && last.toSequenceNo !== headSequenceNo;
+      };
+      const companies = await tx.dossier.findMany({ select: { id: true } });
+      return companies
+        .map(({ id }) => ({ id, own: chains.filter((c) => c.dossierId === id) }))
+        .filter(({ own }) => own.length === 0 || own.some(isDue))
+        .map(({ id }) => id);
     });
     for (const dossierId of due) {
       const target = { tenantId, dossierId };
       await announce(deps, target, await verifyCompany(deps, target, { now, userId: null }));
     }
-  }
-}
+  });
 
 const DAY = 86_400_000;
 
@@ -210,7 +223,15 @@ export async function declarationCheck(
     where: { dossierId, headSequenceNo: { gt: 0 } },
     select: { chainVerifications: { orderBy: { id: 'desc' }, take: 1 } },
   });
-  if (chains.length === 0) return [];
+  if (chains.length === 0) {
+    const orphans = await tx.iscaChainEntry.findFirst({
+      where: { dossierId },
+      select: { id: true },
+    });
+    if (!orphans) return [];
+    // Records without a chain: somebody removed it.
+    return [{ code: 'CHAIN_BROKEN', severity: 'BLOCKER', count: 1, params: {} }];
+  }
   const last = chains.map((c) => c.chainVerifications[0]);
   const broken = last.filter((v) => v?.result === 'BROKEN').length;
   if (broken > 0) return [{ code: 'CHAIN_BROKEN', severity: 'BLOCKER', count: broken, params: {} }];

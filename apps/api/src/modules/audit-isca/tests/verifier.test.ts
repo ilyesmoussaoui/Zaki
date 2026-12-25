@@ -10,7 +10,7 @@ import {
   type TestTenant,
 } from '../../../testing/index.js';
 import { createAuditIsca } from '../index.js';
-import { sealDaily, verifyDaily } from '../integrity.js';
+import { declarationCheck, sealDaily, verifyDaily } from '../integrity.js';
 import { seal } from '../seals.js';
 import { chainEvents } from '../events.js';
 import { nodePem, testDeps } from '../testing/deps.js';
@@ -136,6 +136,63 @@ describe('somebody with full access to the database', () => {
        VALUES ('${tenant.tenantId}', '${tenant.dossierId}', uuidv7(), 'RESTORE', '{}', 'x', now())`,
     );
     expect((await findings()).sort()).toEqual(['ROW_MISSING@4', 'ROW_UNCHAINED@-']);
+  });
+
+  it('removes parts of a record: it is reported, and the others are still checked', async () => {
+    await tamper(
+      `UPDATE isca_chain_events SET details = '{"amount": "1.0000"}' WHERE id = '${ids[3]}'`,
+    );
+    const lost = {
+      ...chainEvents,
+      payloads: (tx: Parameters<typeof chainEvents.payloads>[0], wanted: readonly string[]) =>
+        wanted.includes(ids[1] ?? '')
+          ? Promise.reject(new Error('The seller is gone'))
+          : chainEvents.payloads(tx, wanted),
+    };
+    const [report] = await verifyCompany(testDeps(t, { serializers: [lost] }), tenant, {
+      now: after(60),
+      userId: null,
+    });
+    expect(report?.result).toBe('BROKEN');
+    expect(report?.findings).toMatchObject([
+      { code: 'ROW_MISMATCH', sequenceNo: '2', detail: { found: 'The seller is gone' } },
+      { code: 'ROW_MISMATCH', sequenceNo: '4', detail: { field: 'details.amount' } },
+    ]);
+  });
+
+  it('removes a whole chain with all it held: the seal still names it', async () => {
+    await t.db.withTenant(tenant, (tx) => seal(tx, deps(), tenant.tenantId, after(10)));
+    await tamper(
+      `UPDATE isca_chains SET id = uuidv7(), head_sequence_no = 0, head_hash = genesis_hash WHERE id = '${chainId}';
+       DELETE FROM isca_chain_entries WHERE chain_id = '${chainId}';
+       DELETE FROM isca_chain_events WHERE tenant_id = '${tenant.tenantId}'`,
+    );
+    expect(await findings()).toEqual(['SEAL_MISMATCH@-']);
+  });
+
+  it('removes only the chain: no check can pass, and no return can be filed', async () => {
+    await tamper(`DELETE FROM isca_chains WHERE id = '${chainId}'`);
+    await expect(verify()).rejects.toMatchObject({ code: 'audit.chain_missing' });
+    const checks = await t.db.withTenant(tenant, (tx) =>
+      declarationCheck(tx, { dossierId: tenant.dossierId, now: after(60) }),
+    );
+    expect(checks).toMatchObject([{ code: 'CHAIN_BROKEN', severity: 'BLOCKER' }]);
+  });
+
+  it('cannot keep other customers from being checked', async () => {
+    const other = await createTenant(t);
+    await giveHomeNode(t, other, { publicKeyPem: nodePem });
+    await record(other, 1);
+    await tamper(`DELETE FROM isca_chains WHERE id = '${chainId}'`);
+    const jobs = {
+      ...deps(),
+      tenants: () => Promise.resolve([tenant.tenantId, other.tenantId]),
+    };
+    await expect(verifyDaily(jobs, after(3600))).rejects.toThrow('Some customers');
+    const done = await t.sql('SELECT 1 FROM chain_verifications WHERE tenant_id = $1', [
+      other.tenantId,
+    ]);
+    expect(done).toHaveLength(1);
   });
 
   it('swaps two entries', async () => {
