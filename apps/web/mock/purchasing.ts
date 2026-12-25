@@ -219,6 +219,7 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   totalTva: '0',
   totalTtc: '0',
   settledAmount: '0',
+  netPayable: '0',
   settlementStatus: 'UNPAID',
   fulfilmentStatus: type === 'BON_COMMANDE' || type === 'BON_RECEPTION' ? 'OPEN' : 'NOT_APPLICABLE',
   cancellationStatus: 'NONE',

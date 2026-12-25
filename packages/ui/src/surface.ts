@@ -94,7 +94,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'expenses' },
     { key: 'closings' },
   ]),
-  section('tours', { module: 'cash_van_dsd' }, 4, [
+  section('tours', { module: 'cash_van_dsd' }, null, [
     { key: 'today' },
     { key: 'loadings' },
     { key: 'reconciliations' },

@@ -381,11 +381,14 @@ export const tourDetail = tourSummary.extend({
           sku: z.string(),
           nameFr: z.string(),
           nameAr: z.string().nullable(),
+          packagingId: uuid,
           packaging: z.string(),
+          packagingAr: z.string().nullable(),
           packagingQuantity: decimalString,
           quantity: decimalString,
           /** Confirmed by the driver. Null until the tour starts. */
           received: decimalString.nullable(),
+          lotId: uuid.nullable(),
           lotNumber: z.string().nullable(),
         }),
       ),
@@ -557,6 +560,7 @@ export const vanAnomaly = z.object({
   status: z.enum(['OPEN', 'ACCEPTED', 'CORRECTED']),
   tour: z.object({ id: uuid, number: z.string() }).nullable(),
   entity: z.object({ type: z.string(), id: uuid, label: z.string().nullable() }),
+  /** Figures and ids of the cause. `sku` and `client` name what the ids point at. */
   details: z.record(z.string(), z.string().nullable()),
   createdAt: instant,
   resolution: z.string().nullable(),
