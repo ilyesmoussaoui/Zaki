@@ -13,6 +13,8 @@ interface EmptyDraft extends Pick<DraftHeader, 'partnerId' | 'issueDate' | 'invo
   readonly periodEnd?: string | null;
   readonly avoir?: {
     readonly correctsId: string;
+    /** The commission goes back to whoever earned it. */
+    readonly salesRepId: string | null;
     readonly avoirKind: 'FULL' | 'PARTIAL';
     readonly avoirReason: NonNullable<z.output<typeof api.avoirReason>>;
   };

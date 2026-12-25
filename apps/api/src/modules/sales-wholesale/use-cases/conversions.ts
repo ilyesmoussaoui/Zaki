@@ -274,6 +274,10 @@ export function conversionUseCases(deps: SalesDeps, drafting: ReturnType<typeof 
         deliveryDate: null,
         periodStart: from,
         periodEnd: to,
+        // BLs of several people go to the one who follows the client.
+        salesRepId: sources.every((source) => source.salesRepId === first.salesRepId)
+          ? first.salesRepId
+          : client.account.salesRepId,
         paymentMode: 'ON_CREDIT',
         discount: discountOf(picks),
         customerOrderRef: null,

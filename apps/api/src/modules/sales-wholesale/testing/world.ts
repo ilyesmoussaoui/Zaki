@@ -35,6 +35,7 @@ import {
   createSalesSettlement,
   sales,
   salesDocumentSerializer,
+  type SalesDeps,
 } from '../index.js';
 
 type Rights = {
@@ -124,6 +125,27 @@ export async function createWorld() {
     resolvedAt: '2026-01-01T00:00:00Z',
   });
 
+  const deps: SalesDeps = {
+    db,
+    partners,
+    catalog: products.catalog,
+    inventory: stock.inventory,
+    fiscal: fiscalDz,
+    audit,
+    quota: {
+      async take(_tx, ctx) {
+        const limit = rights.get(ctx.tenantId)?.monthlyInvoices;
+        const used = (invoices.get(ctx.tenantId) ?? 0) + 1;
+        if (limit !== undefined && used > limit) throw new AppError('quota.exceeded');
+        invoices.set(ctx.tenantId, used);
+      },
+      async record(_tx, ctx) {
+        invoices.set(ctx.tenantId, (invoices.get(ctx.tenantId) ?? 0) + 1);
+      },
+    },
+    settlement: treasury.calls,
+  };
+
   const server = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',
@@ -139,30 +161,7 @@ export async function createWorld() {
       readPlatform: async () => null,
     },
     snapshots: { current: async (tenantId) => snapshotOf(tenantId) },
-    modules: [
-      products.module,
-      stock.module,
-      createSales({
-        db,
-        partners,
-        catalog: products.catalog,
-        inventory: stock.inventory,
-        fiscal: fiscalDz,
-        audit,
-        quota: {
-          async take(_tx, ctx) {
-            const limit = rights.get(ctx.tenantId)?.monthlyInvoices;
-            const used = (invoices.get(ctx.tenantId) ?? 0) + 1;
-            if (limit !== undefined && used > limit) throw new AppError('quota.exceeded');
-            invoices.set(ctx.tenantId, used);
-          },
-          record: async () => undefined,
-        },
-        settlement: treasury.calls,
-      }),
-      treasury.module,
-      proof.module,
-    ],
+    modules: [products.module, stock.module, createSales(deps), treasury.module, proof.module],
     clock: () => clock.now,
   });
 
@@ -434,6 +433,9 @@ export async function createWorld() {
     db,
     clock,
     partners,
+    audit,
+    deps,
+    invoicesOf: (tenantId: string) => invoices.get(tenantId) ?? 0,
     inventory: stock.inventory,
     company,
     async close() {

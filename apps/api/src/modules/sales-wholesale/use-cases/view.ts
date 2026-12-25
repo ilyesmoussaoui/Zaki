@@ -276,6 +276,7 @@ export function viewUseCases(deps: SalesDeps) {
         warehouseId: row.warehouseId,
         paymentTerms: row.paymentMode,
         globalDiscountRate: row.globalDiscountRate.toFixed(4),
+        salesRepId: row.salesRepId,
         customerOrderRef: row.customerOrderRef,
         deliveryAddress: row.deliveryAddress,
         vehiclePlate: row.vehiclePlate,

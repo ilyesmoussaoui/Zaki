@@ -7,6 +7,7 @@ import {
 import { Prisma, type TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
+import type { ChainStamp } from '../../audit-isca/index.js';
 import type { LegalNumber } from '../../fiscal-dz/index.js';
 import type { StockResult } from '../../inventory/index.js';
 import { fromDbDate } from '../domain/calendar.js';
@@ -25,6 +26,7 @@ import {
 } from '../repository/documents.js';
 import type { SalesDeps } from '../ports.js';
 import { exposureDrop, leavesStock, sourceOf } from './assess.js';
+import { buyerOf, sellerOf } from './parties.js';
 import type { PlannedPayment } from './payment.js';
 import { recordOf } from './record.js';
 import type { Approvals } from './rules.js';
@@ -54,31 +56,10 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         {
           ...owner,
           role: 'SELLER',
-          legalName: company.legalName,
-          legalNameAr: company.legalNameAr,
-          legalForm: company.legalForm,
-          activity: company.activityLabel,
-          address: company.address,
-          addressAr: company.addressAr,
-          rc: company.rc,
-          nif: company.nif,
-          nis: company.nis,
-          ai: company.ai,
-          shareCapital: company.shareCapital,
-          phone: company.phone,
+          ...sellerOf(company),
         },
         {
-          legalName: client.legalName,
-          legalNameAr: client.legalNameAr,
-          legalForm: client.legalForm,
-          activity: client.activityLabel,
-          address: client.address ?? '',
-          addressAr: client.addressAr,
-          rc: client.rc,
-          nif: client.nif,
-          nis: client.nis,
-          ai: client.ai,
-          phone: client.phone,
+          ...buyerOf(client),
           // An avoir names the client as the invoice did.
           ...sameBuyer,
           ...owner,
@@ -297,7 +278,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
     costs: { readonly cost: Money; readonly margin: Money } | null,
   ): Promise<DocumentRow> {
     const document = await requireDocument(tx, v.dossierId, id);
-    const { occurredAt, ...stamp } = await audit.append(tx, v, {
+    const stamp = await audit.append(tx, v, {
       type: 'SALES_DOCUMENT',
       id,
       documentNumber: legal.number,
@@ -305,19 +286,35 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         recordOf(document, { ...legal, validatedById: v.userId, validatedAt: v.now }),
       ),
     });
+    return close(tx, v, document, legal, stamp, costs, v.userId);
+  }
+
+  /** From here on PostgreSQL refuses any change to what was hashed. */
+  async function close(
+    tx: TenantTx,
+    v: ValidationScope,
+    document: DocumentRow,
+    legal: LegalNumber,
+    { occurredAt, ...stamp }: ChainStamp,
+    costs: { readonly cost: Money; readonly margin: Money } | null,
+    validatedById: string | null,
+  ): Promise<DocumentRow> {
     const isBill = document.type === 'FACTURE' || document.type === 'AVOIR';
     const closed = {
       ...legal,
       ...stamp,
       status: 'VALIDATED',
       validatedAt: occurredAt,
-      validatedById: v.userId,
+      validatedById,
       costTotal: costs && new Prisma.Decimal(text4(costs.cost)),
       marginTotal: costs && new Prisma.Decimal(text4(costs.margin)),
       fulfilmentStatus: isBill ? 'NOT_APPLICABLE' : 'OPEN',
       settlementStatus: D(document.totalTtc).eq(ZERO) ? 'PAID' : 'UNPAID',
     } as const;
-    await tx.salesDocument.updateMany({ where: { id, dossierId: v.dossierId }, data: closed });
+    await tx.salesDocument.updateMany({
+      where: { id: document.id, dossierId: v.dossierId },
+      data: closed,
+    });
     return { ...document, ...closed };
   }
 
@@ -409,6 +406,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
     moveStock,
     postAccounts,
     seal,
+    close,
     followSources,
     settleInvoice,
     announce,
@@ -487,6 +485,10 @@ export async function freezeCosts(
         FROM (VALUES ${Prisma.join(values)}) AS c (id, cost)
        WHERE l.tenant_id = ${document.tenantId}::uuid AND l.id = c.id`;
   }
+  // Goods sold from a van are costed later. A margin without them would look too good.
+  const isKnown = (line: LineRow) =>
+    line.product?.kind !== 'GOODS' || costs.some((found) => found.line.id === line.id);
+  if (document.type !== 'AVOIR' && !document.salesDocumentLines.every(isKnown)) return null;
   const cost = sum(
     costs.map(({ line, cost: unit }) => unit.times(D(line.quantity)).toDecimalPlaces(4)),
   );

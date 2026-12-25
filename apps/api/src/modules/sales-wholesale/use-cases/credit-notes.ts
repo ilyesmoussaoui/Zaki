@@ -125,6 +125,7 @@ export function creditNoteUseCases() {
         invoiceKind: null,
         avoir: {
           correctsId: invoice.id,
+          salesRepId: invoice.salesRepId,
           avoirKind: amounts.ttc.eq(D(invoice.totalTtc)) ? 'FULL' : 'PARTIAL',
           avoirReason: input.reason,
         },

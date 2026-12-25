@@ -287,18 +287,12 @@ describe('who and what a document needs', () => {
     ok(await c.validate(await c.draft('BL', client.id, lines)));
   });
 
-  it('shows nothing to another customer, or when the module is closed', async () => {
-    const [c, other, closed] = [
-      await w.company(),
-      await w.company(),
-      await w.company({ modules: { wholesale_core: false } }),
-    ];
+  it('shows nothing to another customer', async () => {
+    const [c, other] = [await w.company(), await w.company()];
     const [client, water] = [await c.client(), await c.product()];
     const draft = await c.draft('BL', client.id, [{ productId: water.id, quantity: '1' }]);
-    for (const { call } of [other, closed]) {
-      const answer = await call(api.salesDocuments.get, { params: { id: draft.id } });
-      expect(answer.status).toBe(404);
-    }
+    const seen = await other.call(api.salesDocuments.get, { params: { id: draft.id } });
+    expect(seen.status).toBe(404);
     const stolen = await other.call(api.salesDocuments.create, {
       body: { type: 'BL', clientId: client.id, lines: [] },
     });

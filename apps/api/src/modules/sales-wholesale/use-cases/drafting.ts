@@ -9,7 +9,7 @@ import { invalidField } from '../domain/errors.js';
 import { canBecome, linkKindOf, type SalesType } from '../domain/flow.js';
 import { D, text4, ZERO } from '../domain/money.js';
 import { computeTotals } from '../domain/totals.js';
-import { requireClient, type ClientRow } from '../repository/clients.js';
+import { requireClient, requireSalesRep, type ClientRow } from '../repository/clients.js';
 import { findDocuments, newIds, type DocumentRow, type LineRow } from '../repository/documents.js';
 import type { SalesDeps } from '../ports.js';
 
@@ -52,6 +52,7 @@ export interface DraftHeader {
   readonly periodEnd: string | null;
   readonly warehouseId: string | null;
   readonly priceTierId: string | null;
+  readonly salesRepId: string | null;
   readonly paymentMode: NonNullable<DraftInput['paymentTerms']>;
   readonly discount: { readonly rate: string } | { readonly amount: string } | undefined;
   readonly customerOrderRef: string | null;
@@ -136,6 +137,12 @@ export function draftingUseCases(deps: SalesDeps) {
       periodEnd: null,
       warehouseId,
       priceTierId: client.account.priceTierId,
+      salesRepId:
+        input.salesRepId === undefined
+          ? before?.partnerId === client.id
+            ? before.salesRepId
+            : client.account.salesRepId
+          : input.salesRepId,
       paymentMode: input.paymentTerms ?? before?.paymentMode ?? 'ON_CREDIT',
       discount:
         input.globalDiscountRate !== undefined
@@ -338,6 +345,7 @@ export function draftingUseCases(deps: SalesDeps) {
         periodEnd: header.periodEnd && toDbDate(header.periodEnd),
         warehouseId: header.warehouseId,
         priceTierId: header.priceTierId,
+        salesRepId: header.salesRepId,
         paymentMode: header.paymentMode,
         customerOrderRef: header.customerOrderRef,
         deliveryAddress: header.deliveryAddress,
@@ -419,6 +427,7 @@ export function draftingUseCases(deps: SalesDeps) {
     ): Promise<void> {
       const client = await requireClient(tx, d.dossierId, input.clientId);
       if (client.archivedAt) throw invalidField('clientId', 'archived');
+      if (input.salesRepId) await requireSalesRep(tx, d.dossierId, input.salesRepId);
       const sourceIds = before?.salesDocumentLinksAsTarget.map((link) => link.sourceId) ?? [];
       const sources = await findDocuments(tx, d.dossierId, sourceIds);
       if (sources.some((source) => source.partnerId !== client.id)) {
@@ -527,6 +536,7 @@ export function headerFrom(
     periodEnd: null,
     warehouseId: source.warehouseId,
     priceTierId: source.priceTierId,
+    salesRepId: source.salesRepId,
     paymentMode: source.paymentMode ?? 'ON_CREDIT',
     discount: D(source.globalDiscountRate).gt(ZERO)
       ? { rate: source.globalDiscountRate.toFixed(4) }

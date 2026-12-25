@@ -105,6 +105,8 @@ const headerInput = z.object({
   /** `globalDiscountRate` and `globalDiscountAmount` exclude each other. */
   globalDiscountRate: percentage.optional(),
   globalDiscountAmount: positiveDecimalString.optional(),
+  /** Who earns the commission. Left out: the one of the client. */
+  salesRepId: uuid.nullable().optional(),
   customerOrderRef: z.string().trim().max(80).nullable().optional(),
   deliveryAddress: z.string().trim().max(1000).nullable().optional(),
   vehiclePlate: z.string().trim().max(30).nullable().optional(),
@@ -261,6 +263,7 @@ export const salesDocument = salesDocumentSummary.extend({
   warehouseId: gated(uuid.nullable(), { module: 'multi_warehouse' }),
   paymentTerms: paymentTerms.nullable(),
   globalDiscountRate: rateString,
+  salesRepId: uuid.nullable(),
   customerOrderRef: z.string().nullable(),
   deliveryAddress: z.string().nullable(),
   vehiclePlate: z.string().nullable(),

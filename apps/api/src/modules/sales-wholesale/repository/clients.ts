@@ -4,6 +4,7 @@ import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import { AppError, encodeCursor, type DossierContext } from '../../../platform/kernel/index.js';
 import { matching } from '../../partners/index.js';
 import { exposureView, NO_BALANCE, type Balance, type CreditTerms } from '../domain/credit.js';
+import { invalidField } from '../domain/errors.js';
 import { identityWarnings } from '../domain/identity.js';
 import { D, text4 } from '../domain/money.js';
 import { oneYearBefore, verificationState, type Check } from '../domain/verification.js';
@@ -39,7 +40,7 @@ function balanceOf(row: Row): Balance {
 }
 
 /** The latest check of each number that a client has had. */
-async function checksOf(tx: TenantTx, clientIds: string[]): Promise<Map<string, Check[]>> {
+export async function checksOf(tx: TenantTx, clientIds: string[]): Promise<Map<string, Check[]>> {
   const rows = await tx.partnerVerification.findMany({
     where: { partnerId: { in: clientIds }, kind: { in: ['RC', 'NIF'] } },
     select: { partnerId: true, kind: true, checkedValue: true, status: true, checkedAt: true },
@@ -67,6 +68,7 @@ function toSummary(row: Row, checks: readonly Check[], now: Date): ClientSummary
       nif: verificationState(checks, 'NIF', row.nif, now),
     },
     priceTierId: account.priceTierId,
+    salesRepId: account.salesRepId,
     paymentTermDays: account.paymentTermDays,
     isBlocked: account.isBlocked,
     flaggedForBouncedCheck: account.flaggedForBouncedCheck,
@@ -162,6 +164,12 @@ export async function requireClient(
   const row = await findClient(tx, dossierId, id);
   if (!row) throw new AppError('resource.not_found');
   return row;
+}
+
+/** A colleague of this company who still sells. */
+export async function requireSalesRep(tx: TenantTx, dossierId: string, id: string): Promise<void> {
+  const known = await tx.salesRep.count({ where: { id, dossierId, archivedAt: null } });
+  if (known === 0) throw invalidField('salesRepId', 'unknown');
 }
 
 export async function clientChecks(tx: TenantTx, id: string): Promise<Check[]> {
