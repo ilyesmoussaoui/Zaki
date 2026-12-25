@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.turbo
+.env
+docker/secrets
+backups
+**/node_modules
+**/dist

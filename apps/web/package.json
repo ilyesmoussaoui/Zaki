@@ -1,0 +1,37 @@
+{
+  "name": "@zaki/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Client ERP, for the browser and inside the Tauri desktop shell.",
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.0",
+    "@tanstack/react-virtual": "^3.15.4",
+    "@zaki/contracts": "workspace:*",
+    "@zaki/i18n": "workspace:*",
+    "@zaki/ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "3.13.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@zaki/tsconfig": "workspace:*",
+    "jsdom": "31.3.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  }
+}

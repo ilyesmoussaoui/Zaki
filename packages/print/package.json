@@ -1,0 +1,24 @@
+{
+  "name": "@zaki/print",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Default A4 and thermal templates and the template data contract.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@zaki/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@zaki/tsconfig": "workspace:*"
+  }
+}

@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import type { Gate } from './entitlements.js';
+import type { PermissionKey } from './permissions.js';
+
+export const platformRole = z.enum(['OWNER', 'ADMIN', 'SUPPORT', 'BILLING', 'READ_ONLY']);
+export type PlatformRole = z.infer<typeof platformRole>;
+
+/** Who may call. `public` routes run before a session exists. */
+export type Access =
+  | { readonly audience: 'public' }
+  | {
+      readonly audience: 'tenant';
+      /** Omit only for routes every signed-in user needs, such as `/me`. */
+      readonly permission?: PermissionKey;
+      readonly gate?: Gate;
+      /**
+       * A READ_ONLY tenant may only read, and an ARCHIVED one may do nothing, unless the
+       * route says otherwise. `READ_ONLY`: avoirs and closings. `ARCHIVED`: exports, logout.
+       */
+      readonly allowedUntil?: 'READ_ONLY' | 'ARCHIVED';
+      /** Still allowed while the user must change their password. */
+      readonly allowPasswordExpired?: true;
+    }
+  | {
+      readonly audience: 'platform';
+      /** Omit to allow every platform role. */
+      readonly roles?: readonly PlatformRole[];
+    };
+
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+const none = z.undefined();
+type None = typeof none;
+
+export interface Endpoint<
+  P extends z.ZodType = z.ZodType,
+  Q extends z.ZodType = z.ZodType,
+  B extends z.ZodType = z.ZodType,
+  R extends z.ZodType = z.ZodType,
+  A extends Access = Access,
+> {
+  readonly id: string;
+  readonly method: Method;
+  /** Full path, with `:name` parameters. */
+  readonly path: string;
+  /** Kept as its exact type: the server derives the handler's context from the audience. */
+  readonly access: A;
+  readonly params: P;
+  readonly query: Q;
+  readonly body: B;
+  readonly response: R;
+  readonly status: 200 | 201 | 202 | 204;
+  /** The server stores the first answer and repeats it. Required for legal documents. */
+  readonly idempotent: boolean;
+}
+
+/** One declaration, used by the server to register the route and by the client to call it. */
+export function endpoint<
+  R extends z.ZodType,
+  const A extends Access,
+  P extends z.ZodType = None,
+  Q extends z.ZodType = None,
+  B extends z.ZodType = None,
+>(e: {
+  id: string;
+  method: Method;
+  path: string;
+  access: A;
+  params?: P;
+  query?: Q;
+  body?: B;
+  response: R;
+  status?: 200 | 201 | 202 | 204;
+  idempotent?: boolean;
+}): Endpoint<P, Q, B, R, A> {
+  return {
+    status: 200,
+    idempotent: false,
+    ...e,
+    params: (e.params ?? none) as P,
+    query: (e.query ?? none) as Q,
+    body: (e.body ?? none) as B,
+  };
+}
+
+export type ResponseOf<E extends Endpoint> = z.output<E['response']>;
+export type BodyOf<E extends Endpoint> = z.input<E['body']>;

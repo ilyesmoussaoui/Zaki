@@ -1,0 +1,26 @@
+{
+  "name": "@zaki/sync-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Envelope format, signing and verification, and the outbox state machine shared by vans, local servers and the cloud.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@noble/ed25519": "3.3.0",
+    "@zaki/contracts": "workspace:*",
+    "@zaki/fiscal-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@zaki/tsconfig": "workspace:*"
+  }
+}

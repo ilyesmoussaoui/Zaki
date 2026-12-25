@@ -1,0 +1,35 @@
+{
+  "name": "@zaki/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fastify modular monolith. One image, two entry points: server and worker.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@zaki/contracts": "workspace:*",
+    "@zaki/fiscal-engine": "workspace:*",
+    "@zaki/print": "workspace:*",
+    "@zaki/sync-protocol": "workspace:*",
+    "argon2": "^0.45.3",
+    "decimal.js": "10.6.0",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.0.0",
+    "jose": "^6.3.1",
+    "pg": "^8.20.0",
+    "pino": "^10.4.0",
+    "prisma": "7.10.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@zaki/tsconfig": "workspace:*",
+    "fast-check": "^5.0.1",
+    "@types/pg": "^8.0.0"
+  }
+}

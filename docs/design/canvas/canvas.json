@@ -1,0 +1,172 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T20:05:00Z"
+ },
+ "title": "Zaki ERP screens",
+ "launch": {
+  "view": "canvas",
+  "page": "erp"
+ },
+ "pages": [
+  {
+   "id": "erp",
+   "name": "Invoice entry"
+  },
+  {
+   "id": "admin",
+   "name": "Super-Admin"
+  },
+  {
+   "id": "owner",
+   "name": "Owner dashboard"
+  },
+  {
+   "id": "van",
+   "name": "Cash van"
+  },
+  {
+   "id": "print",
+   "name": "A4 invoice"
+  },
+  {
+   "id": "system",
+   "name": "Design system"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Invoice entry, French",
+   "page": "erp"
+  },
+  "FactureAR.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Invoice entry, Arabic",
+   "page": "erp"
+  },
+  "FactureEssentiel.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Same invoice, Essentiel plan",
+   "page": "erp"
+  },
+  "SuperAdmin.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1600,
+   "title": "Module switches, live",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ProprietaireMobile.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1125,
+   "title": "Owner on a phone",
+   "page": "owner"
+  },
+  "Proprietaire.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner on a PC",
+   "page": "owner"
+  },
+  "VanTournee.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Route",
+   "page": "van"
+  },
+  "VanVente.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sale, French",
+   "page": "van"
+  },
+  "VanVenteAR.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sale, Arabic",
+   "page": "van"
+  },
+  "VanCloture.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Truck closing",
+   "page": "van"
+  },
+  "A4Facture.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 794,
+   "h": 1123,
+   "title": "Validated invoice",
+   "page": "print"
+  },
+  "A4Annulee.dc.html": {
+   "x": 874,
+   "y": 0,
+   "w": 794,
+   "h": 1123,
+   "title": "Cancelled invoice",
+   "page": "print"
+  },
+  "Fondations.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1500,
+   "title": "Foundations",
+   "page": "system"
+  },
+  "Composants.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1180,
+   "title": "Components and states",
+   "page": "system"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "FactureAR.dc.html",
+  "FactureEssentiel.dc.html",
+  "SuperAdmin.dc.html",
+  "ProprietaireMobile.dc.html",
+  "Proprietaire.dc.html",
+  "VanTournee.dc.html",
+  "VanVente.dc.html",
+  "VanVenteAR.dc.html",
+  "VanCloture.dc.html",
+  "A4Facture.dc.html",
+  "A4Annulee.dc.html",
+  "Fondations.dc.html",
+  "Composants.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

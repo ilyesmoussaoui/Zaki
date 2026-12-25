@@ -1,0 +1,42 @@
+import { createMockFetch } from '@zaki/ui/testing';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
+import { createRoutes, createState, type MockState } from '../mock/install.js';
+import { App } from '../src/app.js';
+
+// jsdom has no modal dialogs and no scrolling. Opening one moves the focus into it.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+  this.querySelector<HTMLElement>('input, select, button')?.focus();
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+Element.prototype.scrollIntoView = () => undefined;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  document.documentElement.removeAttribute('dir');
+});
+
+/** The real application against sample answers. `state` can change while it runs. */
+export function open(path: string, change: (state: MockState) => void = () => undefined) {
+  const state = createState();
+  const { me } = state;
+  if (!me) throw new Error('No sample user');
+  change(state);
+  const answer = createMockFetch(
+    createRoutes(state, () => me),
+    { headers: () => ({ 'x-entitlements-version': state.rights.revision }) },
+  );
+  const requests: { url: string; headers: Headers }[] = [];
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), headers: new Headers(init?.headers) });
+    return answer(input, init);
+  });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+  return { state, requests, me };
+}

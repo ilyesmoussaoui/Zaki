@@ -1,0 +1,32 @@
+/* Generated from tokens.json. Change both together. */
+:root {
+  --ink: #14162B;
+  --ink2: #4A4D63;
+  --ink3: #676A7E;
+  --rule: #D3D4DB;
+  --rule2: #E7E7EC;
+  --desk: #E4E4E8;
+  --sheet: #FFFFFF;
+  --well: #F5F5F7;
+  --carbon: #2B2F9B;
+  --carbon-deep: #1A1C52;
+  --carbon-wash: #E6E7FA;
+  --devis: #C5E6BC;
+  --bc: #B4DAF7;
+  --bl: #FFE07A;
+  --avoir: #F9BCCB;
+  --transfert: #F4CB9C;
+  --stamp: #B8102B;
+  --stamp-wash: #FCE5E8;
+  --ok: #0A6847;
+  --ok-wash: #DDF1E7;
+  --warn: #8A4B00;
+  --warn-wash: #FFEFD2;
+  --font-ui: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-figure: "IBM Plex Sans Condensed", "IBM Plex Sans Arabic", "Arial Narrow", sans-serif;
+  --row: 35px;
+  --row-editing: 40px;
+  --control: 40px;
+  --touch: 46px;
+  --radius: 2px;
+}

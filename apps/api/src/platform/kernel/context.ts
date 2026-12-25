@@ -1,0 +1,68 @@
+import type { EntitlementSnapshot, Locale, PermissionKey, PlatformRole } from '@zaki/contracts';
+
+/** Facts about the request, fixed when it arrives. Domain code never reads the clock. */
+export interface RequestMeta {
+  readonly requestId: string;
+  readonly ip: string;
+  readonly userAgent: string | null;
+  readonly now: Date;
+  /** Today in Africa/Algiers, `YYYY-MM-DD`. */
+  readonly fiscalDate: string;
+}
+
+export interface TenantIdentity {
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly username: string;
+  readonly sessionId: string;
+  readonly locale: Locale;
+  readonly isTenantOwner: boolean;
+  readonly mustChangePassword: boolean;
+  /** Companies the user may open, with the permissions held in each. */
+  readonly dossiers: ReadonlyMap<string, ReadonlySet<PermissionKey>>;
+  readonly defaultDossierId: string | null;
+  /** Set for a support session. Its transactions use the read-only database role. */
+  readonly impersonation: {
+    readonly sessionId: string;
+    readonly platformUserId: string;
+    readonly agent: string;
+    readonly reason: string;
+    readonly expiresAt: Date;
+  } | null;
+}
+
+export interface PlatformIdentity {
+  readonly platformUserId: string;
+  readonly sessionId: string;
+  readonly email: string;
+  readonly fullName: string;
+  readonly role: PlatformRole;
+}
+
+export interface ResponseControls {
+  /** `value: null` clears it. Every cookie is Secure, HttpOnly, SameSite=Strict, Path=/. */
+  cookie(name: `__Host-${string}`, value: string | null, maxAgeSeconds?: number): void;
+  header(name: string, value: string): void;
+}
+
+export interface PublicContext extends RequestMeta {
+  readonly reply: ResponseControls;
+}
+
+export interface TenantContext extends RequestMeta {
+  readonly tenantId: string;
+  readonly identity: TenantIdentity;
+  /** The company in `x-dossier-id`, or the user's default one. Already checked. */
+  readonly dossierId: string | null;
+  readonly entitlements: EntitlementSnapshot;
+  /** Permission in the current company, or in any company when none is selected. */
+  can(permission: PermissionKey): boolean;
+  /** Content of `x-approval`, to pass to the auth module. Not verified yet. */
+  readonly approvalToken: string | null;
+  readonly reply: ResponseControls;
+}
+
+export interface PlatformContext extends RequestMeta {
+  readonly identity: PlatformIdentity;
+  readonly reply: ResponseControls;
+}

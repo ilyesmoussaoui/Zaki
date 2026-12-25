@@ -1,0 +1,94 @@
+import { cx, Link, useLocale, type SurfaceSection } from '@zaki/ui';
+import { useLocation } from 'wouter';
+import { LanguageSwitch } from '../language.js';
+import { useT } from '../messages.js';
+import { useSession } from '../session.js';
+
+export function Header({
+  sections,
+  onLogout,
+}: {
+  sections: readonly SurfaceSection[];
+  onLogout: () => void;
+}) {
+  const t = useT();
+  const { locale } = useLocale();
+  const { me, dossier, openDossier } = useSession();
+  const [location] = useLocation();
+  const nameOf = (item: { legalName: string; legalNameAr: string | null }) =>
+    (locale === 'ar' && item.legalNameAr) || item.legalName;
+  const current = (key: string) => location === `/${key}` || location.startsWith(`/${key}/`);
+
+  return (
+    <header className="on-dark flex flex-wrap items-center gap-x-5 bg-carbon-deep px-4 text-sheet">
+      <Link
+        href="/"
+        className="flex items-baseline gap-1.5 py-2 text-[21px] font-semibold"
+        aria-label={t('shell.home')}
+      >
+        <span lang="fr">Zaki</span>
+        <span lang="ar" className="text-bl">
+          زكي
+        </span>
+      </Link>
+      <nav
+        aria-label={t('shell.menu')}
+        className="flex min-w-0 flex-1 flex-wrap max-[1240px]:order-last max-[1240px]:-mx-2.5 max-[1240px]:basis-full"
+      >
+        {sections.map((section) => (
+          <Link
+            key={section.key}
+            href={`/${section.key}`}
+            aria-current={current(section.key) ? 'page' : undefined}
+            className={cx(
+              'px-2.5 py-3',
+              current(section.key)
+                ? 'font-semibold shadow-[inset_0_-3px_var(--bl)]'
+                : 'text-carbon-wash hover:text-sheet',
+            )}
+          >
+            {t(section.label)}
+          </Link>
+        ))}
+      </nav>
+      <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+        {dossier && me.dossiers.length > 1 ? (
+          <select
+            aria-label={t('shell.company')}
+            value={dossier.id}
+            className="h-8 max-w-[230px] rounded-paper border border-carbon-wash/50 bg-carbon-deep px-1.5 font-semibold"
+            onChange={(event) => {
+              openDossier(event.target.value);
+            }}
+          >
+            {me.dossiers.map((item) => (
+              <option key={item.id} value={item.id}>
+                {nameOf(item)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <b className="font-semibold">{dossier ? nameOf(dossier) : me.tenant.displayName}</b>
+        )}
+        <Link
+          href="/settings"
+          aria-current={current('settings') ? 'page' : undefined}
+          className={cx(
+            'underline-offset-3 hover:underline',
+            current('settings') ? 'font-semibold underline' : 'text-carbon-wash',
+          )}
+        >
+          {(locale === 'ar' && me.user.fullNameAr) || me.user.fullName}
+        </Link>
+        <LanguageSwitch tone="dark" save={!me.impersonation} />
+        <button
+          type="button"
+          className="text-carbon-wash underline underline-offset-3 hover:text-sheet"
+          onClick={onLogout}
+        >
+          {t('action.logout')}
+        </button>
+      </div>
+    </header>
+  );
+}

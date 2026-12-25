@@ -1,0 +1,25 @@
+{
+  "name": "@zaki/fiscal-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure Algerian fiscal arithmetic: TVA, stamp duty, PMP, IRG, amount in words, canonical form and hash.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "decimal.js": "10.6.0",
+    "@noble/hashes": "2.5.1"
+  },
+  "devDependencies": {
+    "@zaki/tsconfig": "workspace:*"
+  }
+}

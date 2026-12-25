@@ -1,0 +1,58 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_DB: zaki
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8.6-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
+      DATABASE_MIGRATION_URL: postgresql://zaki_owner:ci@localhost:5432/zaki
+      DATABASE_SUPERUSER_URL: postgresql://postgres:ci@localhost:5432/zaki
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:validate
+      - run: pnpm db:generate
+      - name: Create database roles
+        env: { PGHOST: localhost, PGPASSWORD: ci, POSTGRES_DB: zaki }
+        run: |
+          mkdir "$RUNNER_TEMP/secrets"
+          for role in owner app platform readonly; do
+            printf ci > "$RUNNER_TEMP/secrets/db_${role}_password"
+          done
+          SECRETS_DIR="$RUNNER_TEMP/secrets" sh docker/postgres/init/01-roles.sh
+      - run: pnpm db:migrate
+      - run: pnpm db:test
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm lint:boundaries
+      - run: pnpm test
+      - name: Check the Compose file
+        run: |
+          ./docker/generate-secrets.sh cloud
+          pnpm compose:check

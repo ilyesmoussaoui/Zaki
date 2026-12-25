@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+generated/
+.env
+.env.*
+!.env.example
+docker/secrets/
+backups/
+*.tsbuildinfo
+apps/desktop/src-tauri/target/

@@ -1,0 +1,4 @@
+{
+  "extends": "@zaki/tsconfig/web.json",
+  "include": ["src"]
+}

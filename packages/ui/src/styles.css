@@ -1,0 +1,179 @@
+/*
+ * One stylesheet for every Zaki screen. Values come from docs/design/tokens.css and nowhere
+ * else: Tailwind's own palette, type scale, radii and shadows are switched off below, so a
+ * class such as `bg-blue-500` or `rounded-xl` does not exist.
+ */
+@import 'tailwindcss' source(none);
+@import '../../../docs/design/tokens.css';
+
+/* Shipped with the app: an on-premise office may have no internet. */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-400.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-500.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+
+@source './**/*.tsx';
+
+@theme inline reference {
+  --color-*: initial;
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-rule: var(--rule);
+  --color-rule2: var(--rule2);
+  --color-desk: var(--desk);
+  --color-sheet: var(--sheet);
+  --color-well: var(--well);
+  --color-carbon: var(--carbon);
+  --color-carbon-deep: var(--carbon-deep);
+  --color-carbon-wash: var(--carbon-wash);
+  --color-devis: var(--devis);
+  --color-bc: var(--bc);
+  --color-bl: var(--bl);
+  --color-avoir: var(--avoir);
+  --color-transfert: var(--transfert);
+  --color-stamp: var(--stamp);
+  --color-stamp-wash: var(--stamp-wash);
+  --color-ok: var(--ok);
+  --color-ok-wash: var(--ok-wash);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+
+  --font-*: initial;
+  --font-sans: var(--font-ui);
+  --font-figure: var(--font-figure);
+
+  --text-*: initial;
+  --text-label: 12.5px;
+  --text-body: 14px;
+  --text-figure: 15.5px;
+  --text-name: 19px;
+  --text-title: 33px;
+  --text-net: 41px;
+
+  --radius-*: initial;
+  --radius-paper: var(--radius);
+  --shadow-*: initial;
+  --shadow-list: 0 10px 24px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-ui);
+    font-size: 16px;
+    color: var(--ink);
+    background: var(--sheet);
+    -webkit-font-smoothing: antialiased;
+    text-size-adjust: 100%;
+  }
+  html:lang(ar) {
+    font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif;
+  }
+  body {
+    font-size: 14px;
+    line-height: 1.4;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  :lang(ar) :is(h1, h2, h3) {
+    line-height: 1.3;
+  }
+  button:not(:disabled),
+  [role='switch'],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--carbon);
+    outline-offset: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--bl);
+  }
+  ::selection {
+    background: var(--bl);
+    color: var(--ink);
+  }
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+}
+
+/* Any figure, reference, date or key: condensed, tabular, always left-to-right. */
+@utility figure {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+/*
+ * Numeric cells align on their right edge in both languages, or the decimals stop lining up
+ * in Arabic. This is the only physical direction allowed in the interface.
+ */
+@utility figure-cell {
+  text-align: right;
+}
+
+@utility switch-track {
+  position: relative;
+  display: block;
+  inline-size: 44px;
+  block-size: 24px;
+  border: 1.5px solid var(--ink3);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    inline-size: 17px;
+    block-size: 17px;
+    border-radius: 1px;
+    background: var(--ink3);
+  }
+  [aria-checked='true'] > & {
+    background: var(--carbon);
+    border-color: var(--carbon);
+  }
+  [aria-checked='true'] > &::after {
+    inset-inline-start: 22px;
+    background: var(--sheet);
+  }
+  [aria-disabled='true'] > & {
+    opacity: 0.55;
+  }
+}
+
+/* The thin bar above rows that are being refreshed. Previous rows stay readable. */
+@utility loading-line {
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent, var(--carbon), transparent) 0 / 40% 100% no-repeat;
+  animation: loading-line 1.1s linear infinite;
+}
+@keyframes loading-line {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-line {
+    animation: none;
+    background: var(--carbon);
+  }
+}

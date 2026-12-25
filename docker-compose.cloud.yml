@@ -1,0 +1,16 @@
+# Added to docker-compose.yml on the vendor's cloud only, through COMPOSE_FILE in .env.
+# Create the two keys with: ./docker/generate-secrets.sh cloud
+# Back them up offline. Without license_signing_key no customer licence can be renewed.
+x-keys: &keys
+  environment:
+    LICENSE_SIGNING_KEY_FILE: /run/secrets/license_signing_key
+    CLOUD_NODE_KEY_FILE: /run/secrets/cloud_node_key
+  secrets: [license_signing_key, cloud_node_key]
+
+services:
+  api: *keys
+  worker: *keys
+
+secrets:
+  license_signing_key: { file: ./docker/secrets/license_signing_key }
+  cloud_node_key: { file: ./docker/secrets/cloud_node_key }

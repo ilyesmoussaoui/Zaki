@@ -1,0 +1,52 @@
+{
+	admin 127.0.0.1:2019
+}
+
+{$SITE_ADDRESS} {
+	# HTTPS is required even on a local network: browsers disable service workers,
+	# WebCrypto and Bluetooth on plain HTTP.
+	tls {$CADDY_TLS}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	@backend path /api/* /platform/* /sync/* /health/*
+	handle @backend {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	redir /van /van/ 308
+	redir /super-admin /super-admin/ 308
+
+	# Empty until Phase 4, so it answers 404.
+	handle_path /van/* {
+		root * /srv/mobile-van
+		try_files {path} /index.html
+		file_server
+	}
+
+	# This folder is empty in a local build, so the control plane answers 404.
+	handle_path /super-admin/* {
+		root * /srv/super-admin
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+
+	@hashed path */assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+}
