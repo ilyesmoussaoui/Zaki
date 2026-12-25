@@ -11,6 +11,7 @@ import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
+import { imports } from './imports.js';
 import { payroll } from './payroll.js';
 import { customFields } from './custom-fields.js';
 import { company } from './company.js';
@@ -88,6 +89,7 @@ const AREAS: readonly MockArea[] = [
   company,
   salesReps,
   purchasing,
+  imports,
   stock,
   treasury,
   fiscal,

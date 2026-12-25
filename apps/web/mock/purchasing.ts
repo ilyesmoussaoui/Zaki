@@ -121,10 +121,10 @@ function priced(doc: Doc, input: Input): Doc {
       tvaCode,
       tvaRate: TVA[tvaCode] ?? '0',
       sourceLineId: line.sourceLineId ?? null,
+      lotNumber: line.lotNumber ?? null,
+      productionDate: line.productionDate ?? null,
+      expiryDate: line.expiryDate ?? null,
       remainingQuantity: quantity,
-      lotNumber: null,
-      productionDate: null,
-      expiryDate: null,
     };
   });
   const net = sum(lines.map(({ lineHt }) => lineHt));
