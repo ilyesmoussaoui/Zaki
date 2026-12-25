@@ -140,19 +140,26 @@ export function PasswordField(props: Omit<TextFieldProps, 'type' | 'end'>) {
   );
 }
 
-/** The search box above a list, reached with F2 from anywhere on the screen. */
+/**
+ * The search box above a list, reached with F2 from anywhere on the screen. `quiet` where F2
+ * already belongs to something else.
+ */
 export function SearchField({
   label,
   value,
   onChange,
+  quiet = false,
 }: {
   label: string;
   value: string;
   onChange: (typed: string) => void;
+  quiet?: boolean;
 }) {
   const t = useCommonT();
   const input = useRef<HTMLInputElement>(null);
-  useShortcuts([{ combo: 'F2', label: t('action.search'), run: () => input.current?.focus() }]);
+  useShortcuts(
+    quiet ? [] : [{ combo: 'F2', label: t('action.search'), run: () => input.current?.focus() }],
+  );
   return (
     <label className="relative min-w-[240px] flex-1">
       <span className="sr-only">{label}</span>
@@ -161,14 +168,16 @@ export function SearchField({
         type="search"
         value={value}
         placeholder={label}
-        className={cx(CONTROL, 'ps-3 pe-12')}
+        className={cx(CONTROL, 'ps-3', !quiet && 'pe-12')}
         onChange={(event) => {
           onChange(event.target.value);
         }}
       />
-      <span className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center">
-        <Kbd combo="F2" />
-      </span>
+      {!quiet && (
+        <span className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center">
+          <Kbd combo="F2" />
+        </span>
+      )}
     </label>
   );
 }
