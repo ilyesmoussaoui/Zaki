@@ -56,3 +56,19 @@ jobs:
         run: |
           ./docker/generate-secrets.sh cloud
           pnpm compose:check
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build both images and start the cloud installation
+        run: |
+          cp .env.example .env
+          ./docker/generate-secrets.sh cloud
+          docker compose build
+          docker compose up --detach --wait --wait-timeout 180
+      - name: Check it through HTTPS
+        run: |
+          docker compose cp web:/data/caddy/pki/authorities/local/root.crt ca.crt
+          curl --fail --silent --show-error --cacert ca.crt https://localhost/health/ready
+      - if: failure()
+        run: docker compose logs --tail 200
