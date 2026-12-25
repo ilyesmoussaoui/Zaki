@@ -18,3 +18,4 @@ export * from './payroll.js';
 export * from './accounting.js';
 export * from './fiscal.js';
 export * from './audit.js';
+export { deliveryRoutes, vanAnomalies, vanDrivers, vanTours, vehicles } from './vans.js';
