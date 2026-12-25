@@ -2,6 +2,8 @@ import type { api, api as Api, BodyOf } from '@zaki/contracts';
 import { parseDecimalInput } from '@zaki/i18n';
 import { typing } from '../decimal.js';
 
+export const DIRECTORY = '/clients/directory';
+
 export interface ContactDraft {
   key: number;
   fullName: string;
