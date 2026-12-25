@@ -48,6 +48,7 @@ import {
   closingSerializer,
   createTreasury,
   openCashDaysProbe,
+  provisionTreasury,
   transactionSerializer,
   treasuryBalancesOn,
 } from './modules/treasury/index.js';
@@ -111,6 +112,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
 export const provisionCompany: ProvisionCompany = async (tx, company) => {
   await provisionCatalog(tx, company);
   await provisionInventory(tx, company);
+  await provisionTreasury(tx, company);
 };
 
 const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
@@ -207,17 +209,6 @@ export function createErp(parts: {
     createCompany({ db, files }),
     auditIsca.module,
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
-    createReportsExports({
-      db,
-      files,
-      evidence: auditIsca.evidence,
-      fiscal: fiscalDz,
-      pdf:
-        renderer &&
-        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
-      fonts: embeddedFontCss,
-      version,
-    }),
     catalog.module,
     stock.module,
     packaging.module,
