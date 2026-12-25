@@ -140,6 +140,8 @@ export const EVENTS = {
     expected: decimalString,
     counted: decimalString,
     difference: decimalString,
+    /** Only centimes that could not be paid in cash: nobody is alerted. */
+    isRounding: z.boolean().default(false),
   }),
   'payroll.run.validated.v1': z.object({
     ...header,

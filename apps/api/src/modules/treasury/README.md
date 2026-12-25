@@ -39,7 +39,7 @@ Every change starts with `auditIsca.begin()`, which locks the company's chain. B
 | Given back or cancelled, unbounced | reversed                             | open again                                         |
 
 - **Cash above the legal limit** for a supplier invoice needs a reason, and the TVA already deducted is given back.
-- **Closing.** Days close in order. Sales are taken by position in the chain, not by date, so a late entry is counted once. A difference is its own movement, written into the day being closed.
+- **Closing.** Days close in order. Sales are taken by position in the chain, not by date, so a late entry is counted once. A difference is its own movement, written into the day being closed. Nobody can pay centimes in cash, so a gap that the centimes of the day's movements explain (`rounding`) needs no reason and no approval, alerts nobody, and shows as "Arrondi".
 - `treasury_transactions.settles` is what the movement settled when it was recorded. It is hashed. Later matches live in the ledger only.
 
 `cash_sessions` is not used: the closing is per cashbox and day, and a movement names who recorded it.

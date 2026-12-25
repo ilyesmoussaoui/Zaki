@@ -1,4 +1,4 @@
-import { cashDayTotals, countedTotal, D } from '@zaki/fiscal-engine';
+import { cashDayTotals, countedTotal, D, isRoundingGap } from '@zaki/fiscal-engine';
 import { describe, expect, it } from 'vitest';
 import { settleInOrder, shareBetweenParts } from './allocation.js';
 import { addDays, cashDay, closingIsOverdue, daysLate, startOfDay } from './business-day.js';
@@ -105,6 +105,25 @@ describe('closing', () => {
     expect(day.expected.toFixed(2)).toBe('5453.42');
     expect(day.stampDuty.toFixed(2)).toBe('215.00');
     expect(D('5450').minus(day.expected).toFixed(2)).toBe('-3.42');
+  });
+  it('calls a gap rounding only when centimes explain it, in the right direction', () => {
+    const { rounding } = cashDayTotals(D('0'), [
+      move('CUSTOMER_RECEIPT', 'IN', '1000.42'),
+      move('CUSTOMER_RECEIPT', 'IN', '500'),
+      move('EXPENSE', 'OUT', '200.30'),
+    ]);
+    // 0.42 not received and 0.70 given too much, or 0.58 received too much and 0.30 kept.
+    expect([rounding.missing.toFixed(2), rounding.extra.toFixed(2)]).toEqual(['1.12', '0.88']);
+    const gaps = ['-1.12', '0.88', '-1.13', '0.89', '0'];
+    expect(gaps.map((gap) => isRoundingGap(gap, rounding))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    const whole = cashDayTotals(D('0'), [move('CUSTOMER_RECEIPT', 'IN', '500')]);
+    expect(isRoundingGap('-0.5', whole.rounding)).toBe(false);
   });
   it('takes back the duty of a reversed receipt', () => {
     const day = cashDayTotals(D('0'), [
