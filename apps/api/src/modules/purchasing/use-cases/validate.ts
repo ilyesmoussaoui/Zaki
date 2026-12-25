@@ -18,6 +18,8 @@ import {
 } from '../../catalog-colisage/index.js';
 import { purchaseAmounts } from '../domain/amounts.js';
 import type { PurchasingDeps } from '../ports.js';
+import type { LegalNumber } from '../../fiscal-dz/index.js';
+import type { PartnerIdentity } from '../../partners/index.js';
 import * as repo from '../repository.js';
 import {
   depositDocument,
@@ -74,7 +76,32 @@ export async function validateDocument(
   if (row.type !== 'BON_COMMANDE') await deps.deposits.move(tx, v, depositDocument(row));
   const tax = await recordTva(deps, tx, v, row);
 
-  const supplier = await deps.partners.identity(tx, row.partnerId);
+  const supplier = await freeze(deps, tx, v, row, legal);
+
+  await updateSources(tx, v, row);
+  if (isInvoice(row) || isAvoir(row)) {
+    await postDebt(deps, tx, v, row, legal.number);
+    await announce(tx, v, row, { ...tax, number: legal.number, supplierName: supplier.legalName });
+  }
+  if (!isAvoir(row) && row.type !== 'BON_COMMANDE') await rememberPrices(tx, v, row);
+  await recordAudit(tx, ctx, {
+    action: 'purchasing.document.validated',
+    entityType: 'purchase_document',
+    entityId: id,
+    after: { type: row.type, number: legal.number, totalTtc: row.totalTtc.toFixed(4) },
+  });
+  return view(deps, tx, await repo.readDocument(tx, v.dossierId, id));
+}
+
+/** Numbers, hashes and freezes a draft whose stock, cost and TVA are already written. */
+export async function freeze(
+  deps: PurchasingDeps,
+  tx: TenantTx,
+  v: ValidationScope,
+  { id, type, partnerId }: Pick<Row, 'id' | 'type' | 'partnerId'>,
+  legal: LegalNumber,
+): Promise<PartnerIdentity> {
+  const supplier = await deps.partners.identity(tx, partnerId);
   const frozen = {
     issueDate: dateColumn(v.fiscalDate),
     ...legal,
@@ -102,29 +129,16 @@ export async function validateDocument(
       sequenceNo: stamp.sequenceNo,
       prevHash: stamp.prevHash,
       recordHash: stamp.recordHash,
-      ...(row.type === 'BON_COMMANDE' || row.type === 'BON_RECEPTION'
+      ...(type === 'BON_COMMANDE' || type === 'BON_RECEPTION'
         ? { fulfilmentStatus: 'OPEN' as const }
         : {}),
       version: { increment: 1 },
     },
   });
-
-  await updateSources(tx, v, row);
-  if (isInvoice(row) || isAvoir(row)) {
-    await postDebt(deps, tx, v, row, legal.number);
-    await announce(tx, v, row, { ...tax, number: legal.number, supplierName: supplier.legalName });
-  }
-  if (!isAvoir(row) && row.type !== 'BON_COMMANDE') await rememberPrices(tx, v, row);
-  await recordAudit(tx, ctx, {
-    action: 'purchasing.document.validated',
-    entityType: 'purchase_document',
-    entityId: id,
-    after: { type: row.type, number: legal.number, totalTtc: row.totalTtc.toFixed(4) },
-  });
-  return view(deps, tx, await repo.readDocument(tx, v.dossierId, id));
+  return supplier;
 }
 
-async function checkSupplier(tx: TenantTx, v: ValidationScope, row: Row): Promise<void> {
+export async function checkSupplier(tx: TenantTx, v: ValidationScope, row: Row): Promise<void> {
   const { partnerId } = row;
   if (!isAvoir(row)) {
     const terms = await tx.supplierAccount.findFirst({
@@ -147,6 +161,8 @@ async function checkSupplier(tx: TenantTx, v: ValidationScope, row: Row): Promis
       type: row.type,
       status: 'VALIDATED',
       supplierNumber: row.supplierNumber,
+      // One entered wrongly and cancelled may be entered again.
+      cancellationStatus: { not: 'CANCELLED' },
     },
   });
   if (twin > 0) {
@@ -318,8 +334,16 @@ async function moveStock(
   }
 }
 
-async function recordTva(deps: PurchasingDeps, tx: TenantTx, v: ValidationScope, row: Row) {
-  const sums = { deductible: ZERO, refused: ZERO };
+/** `IMPORT_CHARGE` when a customs declaration proves the TVA instead of an invoice. */
+export async function recordTva(
+  deps: PurchasingDeps,
+  tx: TenantTx,
+  v: ValidationScope,
+  row: Row,
+  source: Extract<$Enums.TaxSource, 'PURCHASE_DOCUMENT' | 'IMPORT_CHARGE'> = 'PURCHASE_DOCUMENT',
+) {
+  const lost: { readonly reason: $Enums.NonDeductibleReason | null; readonly amount: Exact }[] = [];
+  const sums = { deductible: ZERO, refused: ZERO, lost };
   const { rulesetId, supplierNumber } = row;
   const supplierDate = dateOrNull(row.supplierDate);
   if ((!isInvoice(row) && !isAvoir(row)) || !rulesetId || !supplierNumber || !supplierDate) {
@@ -332,7 +356,7 @@ async function recordTva(deps: PurchasingDeps, tx: TenantTx, v: ValidationScope,
     v,
     row.purchaseDocumentTaxes.map((tax) => ({
       kind: 'TVA_DEDUCTIBLE',
-      source: 'PURCHASE_DOCUMENT',
+      source,
       sourceId: row.id,
       sourceLineKey: tax.tvaCode,
       rulesetId,
@@ -358,8 +382,10 @@ async function recordTva(deps: PurchasingDeps, tx: TenantTx, v: ValidationScope,
     if (!decision) throw new Error('Every rate gets a decision');
     const counted = D(decision.deductibleAmount).abs();
     sums.deductible = sums.deductible.plus(counted);
-    sums.refused = sums.refused.plus(D(tax.tvaAmount).minus(counted));
     const { isDeductible, nonDeductibleReason } = decision;
+    const refused = D(tax.tvaAmount).minus(counted);
+    sums.refused = sums.refused.plus(refused);
+    if (!refused.isZero()) lost.push({ reason: nonDeductibleReason, amount: refused });
     await tx.purchaseDocumentTax.updateMany({
       where: { id: tax.id },
       data: { isDeductible, nonDeductibleReason },
@@ -403,7 +429,7 @@ async function updateSources(tx: TenantTx, v: ValidationScope, row: Row): Promis
   }
 }
 
-async function postDebt(
+export async function postDebt(
   deps: PurchasingDeps,
   tx: TenantTx,
   v: ValidationScope,
@@ -437,11 +463,20 @@ async function postDebt(
   });
 }
 
-async function announce(
+export async function announce(
   tx: TenantTx,
   v: ValidationScope,
   row: Row,
-  more: { deductible: Exact; refused: Exact; number: string; supplierName: string },
+  more: {
+    deductible: Exact;
+    refused: Exact;
+    number: string;
+    supplierName: string;
+    /** SCF account of a charge line, by line number, when the caller knows it. */
+    accountOf?: (lineNo: number) => string | null;
+    /** TVA that is part of the cost of goods, with its account. */
+    inCost?: { readonly accountCode: string | null; readonly amount: Exact };
+  },
 ): Promise<void> {
   const [goods, others] = [
     row.purchaseDocumentLines.filter(isGoods),
@@ -464,7 +499,15 @@ async function announce(
       supplierNumber: row.supplierNumber,
       dueDate: dateOrNull(row.dueDate),
       goodsHt: text4(goods.reduce((sum, line) => sum.plus(D(line.lineHt)), ZERO)),
-      charges: others.map((line) => ({ accountCode: null, ht: line.lineHt.toFixed(4) })),
+      charges: [
+        ...others.map((line) => ({
+          accountCode: more.accountOf?.(line.lineNo) ?? null,
+          ht: line.lineHt.toFixed(4),
+        })),
+        ...(more.inCost && !more.inCost.amount.isZero()
+          ? [{ accountCode: more.inCost.accountCode, ht: text4(more.inCost.amount) }]
+          : []),
+      ],
       tvaDeductible: text4(more.deductible),
       tvaNonDeductible: text4(more.refused),
       tvaCapitalGoods: '0.0000',

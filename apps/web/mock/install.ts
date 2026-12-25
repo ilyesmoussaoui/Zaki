@@ -14,6 +14,7 @@ import { clients } from './clients.js';
 import { owner } from './owner.js';
 import { payroll } from './payroll.js';
 import { company } from './company.js';
+import { imports } from './imports.js';
 import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
@@ -23,6 +24,7 @@ import { sales } from './sales.js';
 import { server } from './server.js';
 import { salesReps } from './sales-reps.js';
 import { stock } from './stock.js';
+import { tours } from './tours.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
 import type { MockState } from './state.js';
@@ -95,6 +97,7 @@ const AREAS: readonly MockArea[] = [
   customFields,
   printTemplates,
   purchasing,
+  imports,
   stock,
   treasury,
   fiscal,
@@ -102,6 +105,7 @@ const AREAS: readonly MockArea[] = [
   server,
   owner,
   commissions,
+  tours,
   // After `company`, whose answers come first.
   payroll,
 ];

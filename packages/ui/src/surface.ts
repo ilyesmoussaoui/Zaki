@@ -99,13 +99,16 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'expenses' },
     { key: 'closings' },
   ]),
-  section('tours', { module: 'cash_van_dsd' }, 4, [
+  section('tours', { module: 'cash_van_dsd' }, null, [
     { key: 'today' },
     { key: 'loadings' },
     { key: 'reconciliations' },
     { key: 'vans' },
   ]),
-  section('import', { module: 'import_d10' }, 5, [{ key: 'files' }, { key: 'landed-costs' }]),
+  section('import', { module: 'import_d10', permission: ['imports.file.read'] }, null, [
+    { key: 'files' },
+    { key: 'landed-costs' },
+  ]),
   section('payroll', { module: 'payroll_hr' }, null, [
     { key: 'payslips', permission: ['payroll.salary.read'] },
     { key: 'employees', permission: ['payroll.employee.read'] },

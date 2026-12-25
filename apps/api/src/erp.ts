@@ -16,6 +16,7 @@ import {
   g50Serializer,
   type DeclarationProbe,
 } from './modules/fiscal-dz/index.js';
+import { createImportD10, importPreflight } from './modules/import-d10/index.js';
 import {
   createInventory,
   createPackagingDeposits,
@@ -103,6 +104,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   cashVanPreflight,
   accountingPreflight,
   commissionsPreflight,
+  importPreflight,
 ];
 
 /** What a new company starts with. */
@@ -209,6 +211,14 @@ export function createErp(parts: {
     stock.module,
     packaging.module,
     purchasing.module,
+    createImportD10({
+      db,
+      audit,
+      fiscal: fiscalDz,
+      partners,
+      inventory: stock.inventory,
+      purchases: purchasing.purchases,
+    }),
     createSales(salesDeps),
     treasury.module,
     createCashVan({

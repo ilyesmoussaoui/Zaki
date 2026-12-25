@@ -2,6 +2,7 @@ import { coreErrorMessages } from './core.js';
 import { catalogErrorMessages } from './catalog.js';
 import { inventoryErrorMessages } from './inventory.js';
 import { purchasingErrorMessages } from './purchasing.js';
+import { importsErrorMessages } from './imports.js';
 import { salesErrorMessages } from './sales.js';
 import { treasuryErrorMessages } from './treasury.js';
 import { commissionErrorMessages } from './commissions.js';
@@ -19,6 +20,7 @@ export const errorsFr = {
   ...catalogErrorMessages.fr,
   ...inventoryErrorMessages.fr,
   ...purchasingErrorMessages.fr,
+  ...importsErrorMessages.fr,
   ...salesErrorMessages.fr,
   ...treasuryErrorMessages.fr,
   ...commissionErrorMessages.fr,
@@ -35,6 +37,7 @@ export const errorsAr = {
   ...catalogErrorMessages.ar,
   ...inventoryErrorMessages.ar,
   ...purchasingErrorMessages.ar,
+  ...importsErrorMessages.ar,
   ...salesErrorMessages.ar,
   ...treasuryErrorMessages.ar,
   ...commissionErrorMessages.ar,

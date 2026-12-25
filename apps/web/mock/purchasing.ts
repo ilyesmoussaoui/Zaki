@@ -121,10 +121,10 @@ function priced(doc: Doc, input: Input): Doc {
       tvaCode,
       tvaRate: TVA[tvaCode] ?? '0',
       sourceLineId: line.sourceLineId ?? null,
+      lotNumber: line.lotNumber ?? null,
+      productionDate: line.productionDate ?? null,
+      expiryDate: line.expiryDate ?? null,
       remainingQuantity: quantity,
-      lotNumber: null,
-      productionDate: null,
-      expiryDate: null,
     };
   });
   const net = sum(lines.map(({ lineHt }) => lineHt));
@@ -224,6 +224,8 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   totalTtc: '0',
   netPayable: '0',
   settledAmount: '0',
+  packagingDeposits: [],
+  packagingDepositTotal: '0',
   settlementStatus: 'UNPAID',
   fulfilmentStatus: type === 'BON_COMMANDE' || type === 'BON_RECEPTION' ? 'OPEN' : 'NOT_APPLICABLE',
   cancellationStatus: 'NONE',
@@ -235,8 +237,6 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   returnsGoods: false,
   notes: null,
   lines: [],
-  packagingDeposits: [],
-  packagingDepositTotal: '0',
   taxes: [],
   links: [],
   warnings: [],

@@ -242,6 +242,11 @@ const fr = {
     one: '{count} tournée n’est pas clôturée.',
     other: '{count} tournées ne sont pas clôturées.',
   },
+  'preflight.import_d10.open_file': {
+    one: '{count} dossier d’importation n’est pas clôturé. Ses frais à venir ne seront plus reportés au stock.',
+    other:
+      '{count} dossiers d’importation ne sont pas clôturés. Leurs frais à venir ne seront plus reportés au stock.',
+  },
   'preflight.enable_check_portfolio.checks_waiting': {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
@@ -897,6 +902,13 @@ const app: Catalogs<typeof fr> = {
       many: '{count} عمولة مصادق عليها لم تُدفع بعد.',
       other: '{count} عمولة مصادق عليها لم تُدفع بعد.',
     },
+    'preflight.import_d10.open_file': {
+      one: 'ملف استيراد واحد لم يُقفل. مصاريفه القادمة لن تُرحّل إلى المخزون.',
+      two: 'ملفا استيراد لم يُقفلا. مصاريفهما القادمة لن تُرحّل إلى المخزون.',
+      few: '{count} ملفات استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+      many: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+      other: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+    },
     'preflight.enable_check_portfolio.checks_waiting': {
       one: 'صك أو سفتجة واحدة لم تُحصّل ولم تُرجع بعد.',
       two: 'صكّان أو سفتجتان لم تُحصّلا ولم تُرجعا بعد.',
@@ -1520,6 +1532,7 @@ export const preflightKeys = [
   'preflight.owner_alerts.channels',
   'preflight.scf_accounting.open_period',
   'preflight.sales_commissions.unpaid',
+  'preflight.import_d10.open_file',
   'preflight.batch_fefo.blocked_lots_in_stock',
   'preflight.batch_fefo.lots_hidden',
   'preflight.packaging_deposits.balances_open',

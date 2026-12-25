@@ -42,6 +42,10 @@ export async function listAnomalies(
       })
     ).map((tour) => [tour.id, { id: tour.id, number: tour.number ?? '' }]),
   );
+  const named = await namesIn(
+    tx,
+    page.items.map(({ details }) => details),
+  );
   const labels = await labelsOf(
     tx,
     page.items.map(({ row }) => row),
@@ -55,13 +59,32 @@ export async function listAnomalies(
       status: row.status,
       tour: tours.get(tourId ?? '') ?? null,
       entity: { type: row.entityType, id: row.entityId, label: labels.get(row.entityId) ?? null },
-      details: rest,
+      details: { ...rest, ...named(rest) },
       createdAt: row.createdAt.toISOString(),
       resolution: row.resolution,
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
     };
   });
   return { items, nextCursor: page.nextCursor };
+}
+
+type Details = z.output<typeof stored>;
+
+/** What the products and clients of the details are called. */
+async function namesIn(tx: TenantTx, all: readonly Details[]): Promise<(of: Details) => Details> {
+  const products = await tx.product.findMany({
+    where: { id: { in: all.flatMap(({ productId }) => productId ?? []) } },
+    select: { id: true, sku: true },
+  });
+  const clients = await tx.partner.findMany({
+    where: { id: { in: all.flatMap(({ clientId }) => clientId ?? []) } },
+    select: { id: true, legalName: true },
+  });
+  return ({ productId, clientId }) => {
+    const sku = products.find(({ id }) => id === productId)?.sku;
+    const client = clients.find(({ id }) => id === clientId)?.legalName;
+    return { ...(sku ? { sku } : {}), ...(client ? { client } : {}) };
+  };
 }
 
 /** The number printed on each record, so a person can find the paper. */

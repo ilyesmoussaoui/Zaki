@@ -5,15 +5,17 @@ import { clients } from './clients/index.js';
 import { owner } from './owner/index.js';
 import { payroll } from './payroll/index.js';
 import { fiscal } from './fiscal/index.js';
-import { commissions } from './commissions/index.js';
-import { company } from './company/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
+import { commissions } from './commissions/index.js';
+import { company } from './company/index.js';
+import { imports } from './imports/index.js';
 import { purchases } from './purchases/index.js';
 import { reports } from './reports/index.js';
 import { sales } from './sales/index.js';
 import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
+import { tours } from './tours/index.js';
 import { treasury } from './treasury/index.js';
 
 const settings: AreaScreens = {
@@ -35,18 +37,20 @@ const settings: AreaScreens = {
 export const SCREENS: Partial<AreaScreens> = {
   ...settings,
   ...sales,
-  ...purchases,
-  ...stock,
   ...payroll,
+  ...commissions,
+  ...purchases,
+  ...imports,
+  ...stock,
   ...clients,
   ...owner,
   ...reports,
   ...treasury,
   ...accounting,
-  ...commissions,
   ...fiscal,
   ...company,
   ...salesReps,
+  ...tours,
   ...customFields,
   ...printTemplates,
 };

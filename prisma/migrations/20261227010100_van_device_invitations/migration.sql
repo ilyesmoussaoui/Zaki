@@ -1,7 +1,7 @@
 -- The code a driver types once on a new phone. Only its hash is kept.
 CREATE TABLE van_device_invitations (
   tenant_id     UUID           NOT NULL,
-  id            UUID           NOT NULL DEFAULT uuidv7(),
+  id            UUID           NOT NULL,
   node_id       UUID           NOT NULL,
   code_hash     CHAR(64)       NOT NULL,
   expires_at    TIMESTAMPTZ(3) NOT NULL,
