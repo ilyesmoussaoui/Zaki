@@ -406,6 +406,8 @@ function seed(): Doc[] {
     correctsId: credited.id,
   });
   credited.creditedAmount = avoir.totalTtc;
+  credited.settledAmount = avoir.totalTtc;
+  credited.settlementStatus = 'PARTIAL';
   credited.cancellationStatus = 'PARTIALLY_CREDITED';
   chainOf(credited, avoir);
 
@@ -643,6 +645,10 @@ export const sales: MockArea = () => [
       const origin = DOCUMENTS.find((item) => item.id === doc.correctsId);
       if (origin) {
         origin.creditedAmount = add(origin.creditedAmount, doc.totalTtc);
+        const settled = add(origin.settledAmount, doc.totalTtc);
+        const full = compare(settled, origin.totalTtc) >= 0;
+        origin.settledAmount = full ? origin.totalTtc : settled;
+        origin.settlementStatus = full ? 'PAID' : 'PARTIAL';
         origin.cancellationStatus =
           compare(origin.creditedAmount, origin.totalTtc) >= 0 ? 'CANCELLED' : 'PARTIALLY_CREDITED';
       }
