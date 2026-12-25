@@ -115,10 +115,14 @@ export function EntryGrid<Row>({
       if (cell instanceof HTMLButtonElement && !event.shiftKey) return;
       event.preventDefault();
       if (cell instanceof HTMLInputElement && !confirmCell(cell)) return;
-      const next = cells[cells.indexOf(cell) + (event.shiftKey ? -1 : 1)];
-      if (next && (event.shiftKey || line.contains(next))) next.focus();
+      const beside = cells[cells.indexOf(cell) + (event.shiftKey ? -1 : 1)];
+      if (beside && (event.shiftKey || line.contains(beside))) beside.focus();
       else if (!event.shiftKey) {
-        const below = lines[lines.indexOf(line) + 1]?.querySelector<HTMLElement>(`[${CELL}]`);
+        const next = lines[lines.indexOf(line) + 1];
+        // Typing goes on in the first field of the next line, past the cells that open a list.
+        const below =
+          next?.querySelector<HTMLElement>(`input[${CELL}]`) ??
+          next?.querySelector<HTMLElement>(`[${CELL}]`);
         if (below) below.focus();
         else onEnd?.();
       }

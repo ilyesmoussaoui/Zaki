@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react';
+import { sales } from './sales/index.js';
 
 /**
  * The built screens of one area, by the path of their page in `packages/ui/src/surface.ts`.
@@ -25,4 +26,5 @@ const settings: AreaScreens = {
 /** One line per area. A page without a screen here says when it comes. */
 export const SCREENS: Readonly<Partial<Record<string, ComponentType>>> = {
   ...settings,
+  ...sales,
 };
