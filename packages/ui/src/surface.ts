@@ -42,14 +42,15 @@ export interface SurfaceSection extends SurfaceGate {
 const section = (
   key: string,
   gate: SurfaceGate,
-  phase: 2 | 3 | 4 | 5,
+  /** For every page without its own. Null: the area is built. */
+  phase: 2 | 3 | 4 | 5 | null,
   pages: readonly (SurfaceGate & { key: string; paper?: Paper; phase?: 2 | 3 | 4 | 5 })[],
 ): SurfaceSection => ({
   ...gate,
   key,
   label: `nav.${key}` as SurfaceKey,
   pages: pages.map((page) => ({
-    phase,
+    ...(phase === null ? {} : { phase }),
     ...page,
     path: `/${key}/${page.key}`,
     label: `page.${key}.${page.key}` as SurfaceKey,
@@ -57,7 +58,7 @@ const section = (
 });
 
 export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
-  section('sales', { module: 'wholesale_core' }, 2, [
+  section('sales', { module: 'wholesale_core' }, null, [
     { key: 'quotes', paper: 'devis' },
     { key: 'orders', paper: 'bc' },
     { key: 'deliveries', paper: 'bl' },
@@ -80,7 +81,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'lots', module: 'batch_fefo', phase: 4 },
     { key: 'deposits', module: 'packaging_deposits', phase: 4 },
   ]),
-  section('clients', { module: 'wholesale_core' }, 2, [
+  section('clients', { module: 'wholesale_core' }, null, [
     { key: 'directory' },
     { key: 'statements' },
     { key: 'verifications' },

@@ -102,7 +102,8 @@ export function NetPanel({
     <section
       aria-live="polite"
       className={cx(
-        'mt-auto px-4 pt-3.5 pb-4',
+        // Always in sight, above the key bar.
+        'sticky bottom-[52px] mt-auto px-4 pt-3 pb-3.5',
         dark ? 'bg-carbon-deep text-sheet' : 'border-t-[3px] bg-sheet',
         tone === 'gap' && 'border-stamp',
         tone === 'even' && 'border-ok',

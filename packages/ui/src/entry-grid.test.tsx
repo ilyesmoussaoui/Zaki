@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryGrid, useCellFocus, type EntryColumn } from './entry-grid.js';
 import { Highlight, Lookup } from './lookup.js';
 import { LocaleProvider } from './locale.js';
@@ -160,4 +160,32 @@ it('marks what was typed, whatever the accents', () => {
     'Café',
     'mou',
   ]);
+});
+
+describe('Lookup in a hurry', () => {
+  const list = (loading: boolean, onChoose: (item: string) => void) => (
+    <LocaleProvider locale="fr" onChange={() => undefined}>
+      <Lookup
+        label="find"
+        typed="to"
+        onType={() => undefined}
+        items={loading ? ['stale'] : ['tomate', 'topping']}
+        loading={loading}
+        itemKey={(item) => item}
+        columns={[{ key: 'name', header: '', cell: (item) => item, width: '1fr' }]}
+        onChoose={onChoose}
+        empty=""
+      />
+    </LocaleProvider>
+  );
+  it('takes the right first match when Enter came before the answer', async () => {
+    const user = userEvent.setup();
+    const onChoose = vi.fn();
+    const view = render(list(true, onChoose));
+    await user.click(screen.getByRole('combobox'));
+    await user.keyboard('{Enter}');
+    expect(onChoose).not.toHaveBeenCalled();
+    view.rerender(list(false, onChoose));
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith('tomate');
+  });
 });
