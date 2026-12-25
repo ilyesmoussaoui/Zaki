@@ -4,6 +4,7 @@ import { tenantExtension } from './tenant-extension.js';
 import type { PlatformTx, TenantTx } from './transactions.js';
 
 export { Prisma };
+export type { $Enums } from './generated/client.js';
 export * from './audit.js';
 export type { PlatformTx, TenantTx } from './transactions.js';
 export { TenantMismatchError } from './tenant-extension.js';

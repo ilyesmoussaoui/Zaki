@@ -112,4 +112,4 @@ Rules come from `docs/spec/fiscal-dz.md` section 7. The layout consequences:
 
 ## Not designed yet
 
-Check portfolio, Z closing, G50 and État 104 screens, thermal receipt, template editor, payroll and accounting. They come with their phases and reuse these parts.
+Thermal receipt, template editor, payroll and accounting. They come with their phases and reuse these parts.
