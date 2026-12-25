@@ -5,7 +5,7 @@ import {
   LOTS,
   n,
   NOTES,
-  NUMBER_LINES,
+  NUMBER_OR_DRAFT,
   partyBlock,
   SHEET_CSS,
   TAIL,
@@ -18,7 +18,7 @@ export const salesSheet: TemplateSource = {
 <article class="sheet">
 ${headBlock(
   'seller',
-  `${NUMBER_LINES}
+  `${NUMBER_OR_DRAFT}
     <div class="dates">
       ${fact('issueDate', 'issueDate')}
       <p data-if="period">{{t.period}}{{t.colon}} <b>{{period}}</b></p>
@@ -75,7 +75,7 @@ ${headBlock(
     <div class="row"><span>{{t.totalTva}}</span>${n('totalTva')}</div>
     <div class="row strong"><span>{{t.totalTtc}}</span>${n('totalTtc')}</div>
     <div class="row" data-if="stampDuty"><span>{{t.stampDuty}}</span>${n('stampDuty')}</div>
-    <div class="row" data-each="deposits"><span>{{label}} (${n('quantity')} × ${n('unitDeposit')})</span>${n('amount')}</div>
+    <div class="row" data-each="deposits"><span>{{label}} <span class="n">({{quantity}} × {{unitDeposit}})</span></span>${n('amount')}</div>
     <div class="net"><span class="label">{{netLabel}}</span>${n('netPayable')}</div>
   </div>
 </section>
@@ -91,12 +91,16 @@ ${headBlock(
 </section>
 <section class="extras">
 <div class="block" data-if="transport.isPresent">
-  <p data-if="transport.driver"><b>{{t.driver}}{{t.colon}}</b> {{transport.driver}}<span data-if="transport.driverId">{{t.comma}}{{t.driverId}} ${n('transport.driverId')}</span></p>
+  <p data-if="transport.driver"><b>{{t.driver}}{{t.colon}}</b> {{transport.driver}}</p>
+  <p data-if="transport.driverId"><b>{{t.driverId}}{{t.colon}}</b> ${n('transport.driverId')}</p>
   <p data-if="transport.vehicle"><b>{{t.vehicle}}{{t.colon}}</b> ${n('transport.vehicle')}</p>
   <p data-if="transport.authorizationNo"><b>{{t.authorization}}{{t.colon}}</b> ${n('transport.authorizationNo')}<span data-if="transport.authorizationDate"> {{t.dated}} ${n('transport.authorizationDate')}</span></p>
 </div>
+<div>
 <div class="block" data-if="deliveryAddress"><p><b>{{t.deliveryAddress}}{{t.colon}}</b> {{deliveryAddress}}</p></div>
-${CUSTOM_FIELDS}${NOTES}</section>${TAIL}
+${CUSTOM_FIELDS}${NOTES}
+</div>
+</section>${TAIL}
 </article>`,
   css: `${SHEET_CSS}
 .c-ref{width:11%}.c-unit{width:13%}.c-qty{width:7%}.c-price{width:11%}.c-rate{width:7%}.c-amount{width:14%}

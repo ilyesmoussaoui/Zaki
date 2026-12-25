@@ -14,7 +14,7 @@ const fr = {
   AVOIR: 'Avoir',
   PAYMENT_RECEIVED: 'Reçu de paiement',
   PAYMENT_REFUNDED: 'Reçu de remboursement',
-  BON_COMMANDE: 'Bon de commande fournisseur',
+  BON_COMMANDE: 'Commande fournisseur',
   BON_RECEPTION: 'Bon de réception',
   LOADING: 'Bon de chargement',
   UNLOADING: 'Bon de retour',

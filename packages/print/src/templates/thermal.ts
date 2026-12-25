@@ -60,6 +60,7 @@ ${company('seller')}
 <p class="number center" data-if="number">${n('number')}</p>
 <p class="center strong" data-if="draftNotice">{{draftNotice}}</p>
 <p class="center">${n('issueDate')}</p>
+<p class="center" data-if="validUntil">{{t.validUntil}} ${n('validUntil')}</p>
 <p class="center" data-if="period">{{period}}</p>
 <p class="center" data-if="corrects.number">{{t.corrects}} ${n('corrects.number')} {{t.dated}} ${n('corrects.date')}</p>
 <p class="center" data-each="sources">${n('number')} {{t.dated}} ${n('date')}</p>
@@ -74,7 +75,7 @@ ${company('seller')}
     <p class="name">{{description}}<span data-if="isFree">{{t.comma}}{{t.free}}</span></p>
     <p class="small" data-if="unit">{{unit}}</p>
     <p class="small" data-each="lots">{{t.lot}} ${n('code')} ${n('expiry')}</p>
-    <div class="row"><span>${n('quantity')} × ${n('unitPrice')}<span data-if="discount"> · -${n('discount')}</span> · {{t.tva}} ${n('tvaRate')}</span><b>${n('amount')}</b></div>
+    <div class="row"><span><span class="n">{{quantity}} × {{unitPrice}}</span><span data-if="discount"> · <span class="n">-{{discount}}</span></span> · {{t.tva}} ${n('tvaRate')}</span><b>${n('amount')}</b></div>
   </div>
 </section>
 <section class="sums">
@@ -82,7 +83,7 @@ ${company('seller')}
   ${row('totalHt', 'totalHt')}
   <div class="row" data-each="taxes"><span>{{t.tva}} ${n('rate')} · ${n('base')}</span>${n('amount')}</div>
   ${row('totalTva', 'totalTva')}${row('totalTtc', 'totalTtc', ' strong')}${row('stampDuty', 'stampDuty')}
-  <div class="row" data-each="deposits"><span>{{label}} ${n('quantity')} × ${n('unitDeposit')}</span>${n('amount')}</div>
+  <div class="row" data-each="deposits"><span>{{label}} <span class="n">{{quantity}} × {{unitDeposit}}</span></span>${n('amount')}</div>
   <div class="row net"><span>{{netLabel}}</span>${n('netPayable')}</div>
 </section>
 <p class="small" data-each="exemptions">{{t.exemption}}{{t.colon}} {{reason}}</p>
@@ -192,7 +193,7 @@ ${company('company')}
   <p class="small" data-if="cash.differenceReason">{{cash.differenceReason}}</p>
 </section>
 <section class="party" data-if="denominations">
-  <div class="row" data-each="denominations"><span>${n('value')} × ${n('count')}</span>${n('total')}</div>
+  <div class="row" data-each="denominations"><span><span class="n">{{value}} × {{count}}</span></span>${n('total')}</div>
 </section>
 <section class="party" data-if="otherModes">
   <div class="row" data-each="otherModes"><span>{{mode}} (${n('count')})</span>${n('total')}</div>

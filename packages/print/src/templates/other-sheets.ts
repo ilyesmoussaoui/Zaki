@@ -5,7 +5,8 @@ import {
   LOTS,
   n,
   NOTES,
-  NUMBER_LINES,
+  NUMBER,
+  NUMBER_OR_DRAFT,
   partyBlock,
   SHEET_CSS,
   TAIL,
@@ -21,7 +22,7 @@ export const purchaseSheet: TemplateSource = {
 <article class="sheet">
 ${headBlock(
   'company',
-  `${NUMBER_LINES}
+  `${NUMBER_OR_DRAFT}
     <div class="dates">
       ${fact('issueDate', 'issueDate')}
       ${fact('expectedDate', 'expectedDate')}
@@ -64,7 +65,7 @@ ${headBlock(
 ${NOTES}${TAIL}
 </article>`,
   css: `${SHEET_CSS}
-.c-ref{width:12%}.c-unit{width:14%}.c-qty{width:9%}.c-price{width:12%}.c-rate{width:8%}.c-amount{width:15%}.c-check{width:18%}
+.c-ref{width:12%}.c-unit{width:14%}.c-qty{width:9%}.c-price{width:12%}.c-rate{width:8%}.c-amount{width:15%}.c-check{width:18%;padding-inline-start:18px}
 `,
 };
 
@@ -73,7 +74,7 @@ export const stockSlipSheet: TemplateSource = {
 <article class="sheet">
 ${headBlock(
   'company',
-  `${NUMBER_LINES}
+  `${NUMBER_OR_DRAFT}
     <div class="dates">
       ${fact('date', 'issueDate')}
       <p data-if="route">{{t.route}}{{t.colon}} <b>{{route}}</b></p>
@@ -120,7 +121,7 @@ ${headBlock(
 ${CUSTOM_FIELDS}${NOTES}${TAIL}
 </article>`,
   css: `${SHEET_CSS}
-.c-ref{width:12%}.c-unit{width:16%}.c-qty{width:9%}.c-base{width:15%}.c-check{width:16%}
+.c-ref{width:12%}.c-unit{width:16%}.c-qty{width:9%}.c-base{width:15%}.c-check{width:16%;padding-inline-start:18px}
 `,
 };
 
@@ -128,7 +129,7 @@ ${CUSTOM_FIELDS}${NOTES}${TAIL}
 export const paymentReceiptSheet: TemplateSource = {
   html: `
 <article class="sheet">
-${headBlock('company', `${NUMBER_LINES}<div class="dates">${fact('date', 'issueDate')}</div>`)}
+${headBlock('company', `${NUMBER}<div class="dates">${fact('date', 'issueDate')}</div>`)}
 <section class="who">
   <p class="partner">{{t.customer}}{{t.colon}} <b>{{partner.name}}</b></p>
   <p>{{partner.address}}</p>
@@ -227,7 +228,7 @@ export const zClosingSheet: TemplateSource = {
 <article class="sheet">
 ${headBlock(
   'company',
-  `${NUMBER_LINES}
+  `${NUMBER}
     <div class="dates">
       ${fact('businessDate', 'businessDate')}
       ${fact('coversFrom', 'coversFrom')}

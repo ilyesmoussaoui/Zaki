@@ -32,10 +32,10 @@ export function buildSlots(
   }
   const cancelled = document.cancelledBy
     ? `<p class="zk-cancelled-by">${escapeHtml(
-        t('cancelledBy', {
-          number: document.cancelledBy.number,
-          date: formatDate(document.cancelledBy.issueDate),
-        }),
+        t('cancelledBy', { number: '#', date: formatDate(document.cancelledBy.issueDate) }),
+      ).replace(
+        '#',
+        () => `<span class="n">${escapeHtml(document.cancelledBy?.number ?? '')}</span>`,
       )}</p>`
     : '';
   const scan = escapeHtml(t('scan'));
@@ -83,6 +83,8 @@ html[lang=ar] body{font-family:${FONT_ARABIC}}
 
 function sheetCss(document: DocumentView, paper: 'A4' | 'A5', texts: PageTexts, isRtl: boolean) {
   const small = paper === 'A5';
+  // The A4 layout, a little smaller: at full size the columns of an invoice do not fit on A5.
+  const zoom = small ? '.8' : '1';
   const height = small ? '210mm' : '297mm';
   const [side, top, bottom] = small ? ['9mm', '9mm', '15mm'] : ['12.7mm', '12mm', '18mm'];
   const box = `font:400 12px/1.4 ${isRtl ? FONT_ARABIC : FONT_UI};color:${TOKENS.ink2};direction:${isRtl ? 'rtl' : 'ltr'}`;
@@ -100,14 +102,14 @@ ${copy}
 @bottom-${far}{${foot};content:${page};width:22%;text-align:${far}}
 }
 @page:first{margin-top:${top};@top-${near}{content:none}}
-.zk-doc{min-height:calc(${height} - ${top} - ${bottom} - .5mm);display:flex;flex-direction:column}
+.zk-doc{zoom:${zoom};min-height:calc((${height} - ${top} - ${bottom} - .5mm) / ${zoom});display:flex;flex-direction:column}
 .zk-qr{width:84px;height:84px;flex:none}
 .zk-logo{max-height:64px;max-width:200px;margin-bottom:8px}
 .zk-proof{gap:14px;font-size:12.5px;line-height:1.42}
 .zk-scan{color:var(--ink2);max-width:210px}
 .zk-cancelled-by{color:var(--stamp);font-weight:600;font-size:13.5px;max-width:230px}
 .zk-signatures{gap:14px;font-size:12.5px;line-height:1.42}
-.zk-signatures p{min-width:${small ? '120px' : '170px'};min-height:84px}
+.zk-signatures p{min-height:76px}
 .zk-mark{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;pointer-events:none}
 .zk-mark div{transform:rotate(-42deg);color:var(--stamp);opacity:.3;border:7px solid var(--stamp);padding:0 26px;text-align:center;font-weight:700;font-size:${small ? '46px' : isRtl ? '66px' : '76px'};line-height:1.3;white-space:nowrap}
 .zk-mark.zk-draft div{color:var(--ink3);border-color:var(--ink3)}
@@ -188,7 +190,7 @@ export function wrapPage(
     tokensCss(document.paperColour),
     SHARED,
     thermal ? thermalCss(THERMAL_DOTS[paper]) : sheetCss(document, paper, texts, locale === 'ar'),
-    `.n{font-family:${FONT_FIGURE};font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}`,
+    `.n{font-family:${FONT_FIGURE};font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}`,
   ].join('\n');
   const mark = markOf(document, locale);
   const copy = texts.copy ? `<p class="zk-copy">${escapeHtml(texts.copy)}</p>` : '';

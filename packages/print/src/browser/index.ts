@@ -1,4 +1,4 @@
-import { dotsOf, type ThermalPaper, type TicketImage } from './escpos.js';
+import { dotsOf, type ThermalPaper, type TicketImage } from '../thermal/escpos.js';
 
 /** Lays the ticket out in a frame that cannot run scripts, and reads its height. */
 async function measure(html: string, width: number): Promise<number> {
@@ -69,4 +69,29 @@ export async function embedFonts(
     }),
   );
   return rules.join('\n');
+}
+
+/**
+ * Prints a page from `renderDocument` through the browser's own dialog. The frame runs no
+ * script; `allow-modals` is what lets the dialog open.
+ */
+export async function printPage(html: string): Promise<void> {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText =
+    'position:fixed;inset-inline-start:-10000px;top:0;border:0;width:210mm;height:297mm';
+  frame.srcdoc = html;
+  await new Promise((resolve) => {
+    frame.addEventListener('load', resolve, { once: true });
+    document.body.append(frame);
+  });
+  const view = frame.contentWindow;
+  if (!view) throw new Error('The page did not load');
+  await view.document.fonts.ready;
+  // Kept until the dialog closes: removing it earlier prints a blank page.
+  view.addEventListener('afterprint', () => frame.remove(), { once: true });
+  view.focus();
+  view.print();
 }
