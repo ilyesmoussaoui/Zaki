@@ -11,7 +11,7 @@ const parts = {
   validatedBy: { select: { fullName: true } },
   purchaseDocumentLines: {
     include: {
-      product: { select: { sku: true, nameFr: true, nameAr: true, kind: true } },
+      product: { select: { sku: true, nameFr: true, nameAr: true, kind: true, tracksLots: true } },
       packaging: true,
       purchaseLineLinksAsTargetLine: true,
     },

@@ -71,6 +71,32 @@ export const EVENTS = {
     /** `COST_REVALUATION`: the part that belongs to goods already sold. */
     soldValue: decimalString,
   }),
+  /** A lot with goods left has come within 90, 60 or 30 days of its end, or has passed it. */
+  'inventory.lot.expiring.v1': z.object({
+    ...header,
+    lotId: uuid,
+    lotNumber: z.string(),
+    productId: uuid,
+    sku: z.string(),
+    alert: z.enum(['EXPIRED', 'D30', 'D60', 'D90']),
+    expiryDate: fiscalDate,
+    quantity: decimalString,
+  }),
+  /**
+   * Returnable packaging moved without goods. Deposits on invoices are in the event of the
+   * invoice. `accountAmount` is what the partner's account changed by: zero for a loss, whose
+   * deposit is kept, and for an adjustment.
+   */
+  'inventory.deposit.recorded.v1': z.object({
+    ...header,
+    ...partner,
+    side: z.enum(['CUSTOMER', 'SUPPLIER']),
+    flow: z.string(),
+    reversedFlow: z.string().nullable(),
+    /** Signed value of the packaging: positive when the partner holds more of ours. */
+    amount: decimalString,
+    accountAmount: decimalString,
+  }),
   /** One per row of `treasury_transactions`. */
   'treasury.transaction.recorded.v1': z.object({
     ...header,

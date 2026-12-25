@@ -21,7 +21,14 @@ import type { PurchasingDeps } from '../ports.js';
 import type { LegalNumber } from '../../fiscal-dz/index.js';
 import type { PartnerIdentity } from '../../partners/index.js';
 import * as repo from '../repository.js';
-import { netPrice, openDraft, rulesFor, view } from './documents.js';
+import {
+  depositDocument,
+  netPrice,
+  openDraft,
+  rulesFor,
+  storeDeposits,
+  view,
+} from './documents.js';
 
 type Row = repo.DocumentRow;
 type Uses = ReadonlyMap<string, repo.LineUse>;
@@ -51,6 +58,7 @@ export async function validateDocument(
   let row = await openDraft(tx, v, id, version);
   await checkSupplier(tx, v, row);
   row = await refreshRates(deps, tx, v, row);
+  row = await refreshDeposits(deps, tx, v, row);
   const uses = await repo.lineUse(
     tx,
     v,
@@ -65,6 +73,7 @@ export async function validateDocument(
     issueDate: v.fiscalDate,
   });
   await moveStock(deps, tx, v, row, uses, legal.number);
+  if (row.type !== 'BON_COMMANDE') await deps.deposits.move(tx, v, depositDocument(row));
   const tax = await recordTva(deps, tx, v, row);
 
   const supplier = await freeze(deps, tx, v, row, legal);
@@ -207,8 +216,23 @@ async function refreshRates(
   const { totalHt, totalTva, totalTtc } = amounts;
   await tx.purchaseDocument.updateMany({
     where: { id: row.id },
-    data: { totalHt, totalTva, totalTtc, netPayable: totalTtc, rulesetId: legal.id },
+    data: {
+      ...{ totalHt, totalTva, totalTtc, rulesetId: legal.id },
+      netPayable: text4(D(totalTtc).plus(D(row.packagingDepositTotal))),
+    },
   });
+  return repo.readDocument(tx, v.dossierId, row.id);
+}
+
+/** Balances and rights may have changed since the draft was saved. */
+async function refreshDeposits(
+  deps: PurchasingDeps,
+  tx: TenantTx,
+  v: ValidationScope,
+  row: Row,
+): Promise<Row> {
+  const stored = (await deps.deposits.read(tx, [row.id])).get(row.id) ?? [];
+  await storeDeposits(deps, tx, v, row.id, [...stored]);
   return repo.readDocument(tx, v.dossierId, row.id);
 }
 
@@ -260,7 +284,10 @@ async function moveStock(
 
   if (isAvoir(row) && row.returnsGoods) {
     if (goods.length > 0) {
-      await deps.inventory.returnPurchase(tx, v, { ...document, lines: goods.map(moveOf) });
+      await deps.inventory.returnPurchase(tx, v, {
+        ...document,
+        lines: goods.map((item) => ({ ...moveOf(item), lotNumber: item.line.lotNumber })),
+      });
     }
     return;
   }
@@ -372,7 +399,7 @@ async function updateSources(tx: TenantTx, v: ValidationScope, row: Row): Promis
   if (isAvoir(row)) {
     if (!row.correctsId) return;
     const invoice = await tx.purchaseDocument.findFirstOrThrow({ where: { id: row.correctsId } });
-    const credited = D(invoice.creditedAmount).plus(D(row.totalTtc));
+    const credited = D(invoice.creditedAmount).plus(D(row.netPayable));
     const avoirs = await tx.purchaseDocument.aggregate({
       where: { correctsId: invoice.id, status: 'VALIDATED' },
       _sum: { totalHt: true },
