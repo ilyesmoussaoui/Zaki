@@ -373,7 +373,7 @@ async function updateSources(tx: TenantTx, v: ValidationScope, row: Row): Promis
   if (isAvoir(row)) {
     if (!row.correctsId) return;
     const invoice = await tx.purchaseDocument.findFirstOrThrow({ where: { id: row.correctsId } });
-    const credited = D(invoice.creditedAmount).plus(D(row.totalTtc));
+    const credited = D(invoice.creditedAmount).plus(D(row.netPayable));
     const avoirs = await tx.purchaseDocument.aggregate({
       where: { correctsId: invoice.id, status: 'VALIDATED' },
       _sum: { totalHt: true },

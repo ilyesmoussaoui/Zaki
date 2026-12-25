@@ -375,15 +375,15 @@ const purchaseInput = z.object({
          * Goods that follow lots need a number and an expiry date to be received. The date may
          * come from the production date and the shelf life of the product.
          */
-        lotNumber: gated(lotNumber.nullable(), byLot),
-        productionDate: gated(fiscalDate.nullable(), byLot),
-        expiryDate: gated(fiscalDate.nullable(), byLot),
+        lotNumber: gated(lotNumber.nullable().optional(), byLot),
+        productionDate: gated(fiscalDate.nullable().optional(), byLot),
+        expiryDate: gated(fiscalDate.nullable().optional(), byLot),
       }),
     )
     .min(1)
     .max(1000),
   /** Left out: what the packagings of the lines call for. */
-  packagingDeposits: gated(documentDepositInput, withDeposits),
+  packagingDeposits: gated(documentDepositInput.optional(), withDeposits),
   /**
    * The TVA printed by the supplier, when it differs from ours by rounding. Accepted up to one
    * dinar per rate.

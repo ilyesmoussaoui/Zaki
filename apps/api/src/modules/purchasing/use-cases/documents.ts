@@ -684,6 +684,9 @@ export async function convert(
     return [{ line, remaining }];
   });
   if (lines.length === 0) throw new AppError('resource.invalid_state');
+  // The packaging counted at the delivery, unless only a part of it is taken over here.
+  const isWhole = lines.every(({ line, remaining }) => remaining.eq(D(line.quantity)));
+  const packaging = isWhole && !isAvoir ? await packagingOf(deps, tx, ids) : [];
   const products = await findProducts(
     tx,
     lines.flatMap(({ line }) => line.productId ?? []),
@@ -698,6 +701,7 @@ export async function convert(
       returnsGoods: isAvoir,
       paymentMode: isAvoir ? null : first.paymentMode,
       discountAmount: text4(discount.toDecimalPlaces(2)),
+      ...(packaging.length > 0 ? { packagingDeposits: packaging } : {}),
       lines: lines.map(({ line, remaining }) => ({
         productId: line.productId,
         description: line.description,
@@ -713,6 +717,19 @@ export async function convert(
     ctx,
     tx,
   );
+}
+
+async function packagingOf(deps: PurchasingDeps, tx: TenantTx, documentIds: readonly string[]) {
+  const counted = new Map<string, Exact>();
+  for (const items of (await deps.deposits.read(tx, documentIds)).values()) {
+    for (const { returnableId, quantity } of items) {
+      counted.set(returnableId, (counted.get(returnableId) ?? ZERO).plus(D(quantity)));
+    }
+  }
+  return [...counted].map(([returnableId, quantity]) => ({
+    returnableId,
+    quantity: text4(quantity),
+  }));
 }
 
 /** Whole cartons when the rest is whole cartons. Otherwise single units, at the unit's price. */

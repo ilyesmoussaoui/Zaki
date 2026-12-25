@@ -1,4 +1,4 @@
-import type { DocumentDeposit } from '@zaki/contracts';
+import type { api } from '@zaki/contracts';
 import type { StockOperationRecord } from '@zaki/fiscal-engine';
 import type { $Enums, TenantTx } from '../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
@@ -256,7 +256,7 @@ export interface PackagingDeposits {
     tx: TenantTx,
     ctx: DossierContext,
     request: DepositRequest,
-  ): Promise<{ readonly total: string; readonly items: readonly DocumentDeposit[] }>;
+  ): Promise<{ readonly total: string; readonly items: readonly api.DocumentDeposit[] }>;
   /**
    * At validation, before the document is frozen. Changes the partner's balance by what the
    * documents it comes from have not moved yet: an invoice of delivered goods moves nothing.
@@ -266,7 +266,7 @@ export interface PackagingDeposits {
   read(
     tx: TenantTx,
     documentIds: readonly string[],
-  ): Promise<ReadonlyMap<string, readonly DocumentDeposit[]>>;
+  ): Promise<ReadonlyMap<string, readonly api.DocumentDeposit[]>>;
 }
 export interface DepositDocument {
   readonly kind: 'SALE' | 'PURCHASE';

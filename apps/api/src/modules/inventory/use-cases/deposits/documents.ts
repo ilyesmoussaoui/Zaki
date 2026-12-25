@@ -1,4 +1,4 @@
-import { isOpen, type DocumentDeposit } from '@zaki/contracts';
+import { isOpen, type api } from '@zaki/contracts';
 import type { $Enums, Prisma, TenantTx } from '../../../../platform/database/index.js';
 import { AppError, type DossierContext } from '../../../../platform/kernel/index.js';
 import {
@@ -35,7 +35,7 @@ const FLOWS = {
 const withPackaging = { returnable: true } satisfies Prisma.DocumentDepositInclude;
 const present = (
   row: Prisma.DocumentDepositGetPayload<{ include: typeof withPackaging }>,
-): DocumentDeposit => ({
+): api.DocumentDeposit => ({
   returnableId: row.returnableId,
   code: row.returnable.code,
   nameFr: row.returnable.nameFr,
@@ -129,7 +129,7 @@ export const packagingDeposits: PackagingDeposits = {
       include: withPackaging,
       orderBy: { lineNo: 'asc' },
     });
-    const found = new Map<string, DocumentDeposit[]>();
+    const found = new Map<string, api.DocumentDeposit[]>();
     for (const row of rows) {
       const id = row.salesDocumentId ?? row.purchaseDocumentId ?? '';
       found.set(id, [...(found.get(id) ?? []), present(row)]);

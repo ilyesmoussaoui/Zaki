@@ -1,6 +1,7 @@
 import type { TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext } from '../../../platform/kernel/index.js';
 import { D, dateColumn, dateOrNull, dateText, text4 } from '../../catalog-colisage/index.js';
+import type { DeclarationProbe } from '../../fiscal-dz/index.js';
 import * as repo from '../repository.js';
 
 /** For treasury: figures it may show or check without reading purchase tables. */
@@ -41,6 +42,14 @@ export const countInvoicesInDraft = (
       supplierDate: { gte: dateColumn(scope.from), lte: dateColumn(scope.to) },
     },
   });
+
+/** The same, as the G50 screen asks for it. */
+export const purchaseDeclarationCheck: DeclarationProbe = async (tx, scope) => {
+  const count = await countInvoicesInDraft(tx, scope);
+  return count > 0
+    ? [{ code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count, params: {} }]
+    : [];
+};
 
 /**
  * An order or a receipt as the print engine wants it, without the company. Null for a supplier's

@@ -326,9 +326,9 @@ export const stockOperations = {
              */
             unitCost: positiveDecimalString.optional(),
             /** An existing lot. Goods going out without one leave first expired, first out. */
-            lotId: gated(uuid, byLot),
+            lotId: gated(uuid.optional(), byLot),
             /** The lot of goods coming in, created when it is new. */
-            newLot: gated(newLot, byLot),
+            newLot: gated(newLot.optional(), byLot),
           }),
         )
         .min(1)
@@ -445,9 +445,9 @@ export const inventoryCounts = {
           z.object({
             productId: uuid,
             /** The lot counted. Left out: goods without a lot. */
-            lotId: gated(uuid, byLot),
+            lotId: gated(uuid.optional(), byLot),
             /** A lot nobody expected here. */
-            newLot: gated(newLot, byLot),
+            newLot: gated(newLot.optional(), byLot),
             /** Per packaging typed, added up by the server: 3 cartons and 5 pieces. Null clears. */
             counted: z
               .array(z.object({ packagingId: uuid, quantity: positiveDecimalString }))
@@ -539,7 +539,7 @@ const transferInput = z.object({
         productId: uuid,
         packagingId: uuid,
         quantity: positiveDecimalString,
-        lotId: gated(uuid, byLot),
+        lotId: gated(uuid.optional(), byLot),
       }),
     )
     .min(1)

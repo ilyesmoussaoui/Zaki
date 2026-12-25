@@ -5,6 +5,7 @@ import { routes } from './routes.js';
 export type * from './ports.js';
 export {
   countInvoicesInDraft,
+  purchaseDeclarationCheck,
   purchaseDocumentPrint,
   purchaseReader,
 } from './use-cases/readers.js';

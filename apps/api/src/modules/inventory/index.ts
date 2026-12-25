@@ -5,7 +5,7 @@ import type { InventoryDeps } from './ports.js';
 import { routes } from './routes.js';
 import { announceExpiringLots } from './use-cases/lots/expiry-alerts.js';
 import { sharedCalls } from './use-cases/shared-calls.js';
-import { stockReader } from './use-cases/stock-reader.js';
+import { stockReader, stockValueOn } from './use-cases/stock-reader.js';
 import { vanStock } from './use-cases/van-stock.js';
 
 export type * from './contract.js';
@@ -15,9 +15,11 @@ export {
   lotsPreflight,
   multiWarehousePreflight,
 } from './use-cases/preflight.js';
+export { packagingDeposits } from './use-cases/deposits/documents.js';
 export { createPackagingDeposits } from './use-cases/deposits/index.js';
 export { stockTransferPrint } from './use-cases/print.js';
 export { stockOperationSerializer } from './use-cases/chain-serializer.js';
+export { stockValueOn };
 export { provisionInventory } from './use-cases/provision.js';
 
 export interface InventoryModule {
