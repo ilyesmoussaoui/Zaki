@@ -522,7 +522,7 @@ Screens, tokens and interaction are specified in [docs/design/](docs/design/).
 |---|---|---|
 | Setting | `ZAKI_ROLE=cloud` | `ZAKI_ROLE=local`, `COMPOSE_PROFILES=backup` |
 | Certificate | Public | Local authority, installed on PCs by the desktop installer |
-| Files | S3-compatible storage | Local disk |
+| Files | Volume on the server, copied by the backup job | Same |
 | Backup | Managed point-in-time recovery | Nightly verified dump to a second disk, plus the cloud replica |
 | Update | Rolling | One command: backup, migrate, restart. A failed migration restores the previous version |
 | Minimum machine | Sized by load | 4 cores, 8 GB, SSD, power backup |
