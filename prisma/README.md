@@ -51,3 +51,7 @@ Express uniqueness over a nullable column as an expression index. Prisma ignores
 | `ZK010` to `ZK013` | Hash chain, chained rows, tenant seal |
 | `ZK020`, `ZK021` | Numbering series; number, gap or date |
 | `ZK030` to `ZK033` | Incomplete document; excessive avoir; stock without operation; G50 already filed |
+| `ZK040` | Row managed by the customer's own server: read-only here |
+| `ZK041` | Table or column that this release does not know: update this side first |
+| `ZK042`, `ZK043` | Replicated change of another tenant; change of a row that is missing |
+| `ZK044` | First filling of an installation that is already in use |

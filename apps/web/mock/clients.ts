@@ -1,4 +1,4 @@
-import { api } from '@zaki/contracts';
+import { api, type ResponseOf } from '@zaki/contracts';
 import { route } from '@zaki/ui/testing';
 import { add, isPositive, subtract, sum } from '../src/decimal.js';
 import { found, matches, page, uuid, type MockArea } from './kit.js';
@@ -72,7 +72,22 @@ const buckets = (client: SampleClient): api.AgingBuckets => {
   };
 };
 
+const contactsFrom = (
+  list: z.input<typeof api.clients.create.body>['contacts'] = [],
+): api.Client['contacts'] =>
+  list.map((item) => ({
+    id: uuid(),
+    fullName: item.fullName,
+    jobTitle: item.jobTitle ?? null,
+    phone: item.phone ?? null,
+    email: item.email ?? null,
+    isPrimary: item.isPrimary ?? false,
+  }));
+
 const checksDone = new Map<string, ClientVerification[]>();
+type Exemption = ResponseOf<typeof api.clients.taxExemptions>['items'][number];
+const exemptions = new Map<string, Exemption[]>();
+
 const verificationsOf = (client: SampleClient): ClientVerification[] => {
   const known = checksDone.get(client.id);
   if (known) return known;
@@ -112,6 +127,9 @@ export const clients: MockArea = () => [
             item.rc,
             item.phone,
           ) &&
+          (!query.verification ||
+            item.verification.rc !== 'VERIFIED' ||
+            item.verification.nif !== 'VERIFIED') &&
           (!query.wilayaCode || item.wilayaCode === query.wilayaCode) &&
           (query.state === 'ARCHIVED'
             ? item.archivedAt !== null
@@ -141,7 +159,7 @@ export const clients: MockArea = () => [
       phone: body.phone ?? null,
       email: body.email ?? null,
       notes: body.notes ?? null,
-      contacts: [],
+      contacts: contactsFrom(body.contacts),
       priceTierId: body.priceTierId ?? null,
       paymentTermDays: body.paymentTermDays ?? 0,
       isRegular: body.isRegular ?? false,
@@ -160,7 +178,7 @@ export const clients: MockArea = () => [
   }),
   route(api.clients.update, ({ params, body }) => {
     const client = clientOf(params.id);
-    const { version: _version, contacts: _contacts, ...changes } = body;
+    const { version: _version, contacts, ...changes } = body;
     const verification = {
       rc:
         'rc' in changes && changes.rc !== client.rc
@@ -171,6 +189,7 @@ export const clients: MockArea = () => [
           ? ('UNVERIFIED' as const)
           : client.verification.nif,
     };
+    if (contacts) client.contacts = contactsFrom(contacts);
     Object.assign(client, changes, { verification, version: client.version + 1 });
     return full(client);
   }),
@@ -192,6 +211,11 @@ export const clients: MockArea = () => [
       version: client.version + 1,
     });
     return full(client);
+  }),
+  route(api.clients.setOpeningBalance, ({ params, body }) => {
+    const client = clientOf(params.id);
+    client.balance = add(client.balance, body.amount);
+    return exposureOf(client);
   }),
   route(api.clients.archive, ({ params }) => {
     clientOf(params.id).archivedAt = new Date().toISOString();
@@ -277,7 +301,15 @@ export const clients: MockArea = () => [
     }
     return done;
   }),
-  route(api.clients.taxExemptions, () => ({ items: [] })),
+  route(api.clients.taxExemptions, ({ params }) => ({ items: exemptions.get(params.id) ?? [] })),
+  route(api.clients.addTaxExemption, ({ params, body }) => {
+    const id = uuid();
+    exemptions.set(params.id, [
+      { id, ...body, fileId: body.fileId ?? null },
+      ...(exemptions.get(params.id) ?? []),
+    ]);
+    return { id };
+  }),
   route(api.receivables.aging, ({ query }) => {
     const rows = CLIENTS.filter(({ balance }) => isPositive(balance))
       .map((client) => ({

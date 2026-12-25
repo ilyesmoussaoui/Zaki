@@ -12,5 +12,6 @@ export * from './sales-reps.js';
 export * from './commissions.js';
 export { prints, printTemplates } from './printing.js';
 export * from './payroll.js';
+export * from './accounting.js';
 export * from './fiscal.js';
 export * from './audit.js';

@@ -1,6 +1,6 @@
 import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
-import { recordAudit, type Prisma } from '../../platform/database/index.js';
+import { recordAudit, type Prisma, type TenantTx } from '../../platform/database/index.js';
 import {
   AppError,
   fiscalDateOf,
@@ -194,4 +194,36 @@ export async function verifyDaily(deps: Deps, now: Date): Promise<void> {
       await announce(deps, target, await verifyCompany(deps, target, { now, userId: null }));
     }
   }
+}
+
+const DAY = 86_400_000;
+
+/**
+ * What the last checks say about a company, for the person who is about to file a return.
+ * The nightly check keeps this fresh, so two days without one is worth a warning.
+ */
+export async function declarationCheck(
+  tx: TenantTx,
+  { dossierId, now }: { readonly dossierId: string; readonly now: Date },
+): Promise<api.DeclarationCheck[]> {
+  const chains = await tx.iscaChain.findMany({
+    where: { dossierId, headSequenceNo: { gt: 0 } },
+    select: { chainVerifications: { orderBy: { id: 'desc' }, take: 1 } },
+  });
+  if (chains.length === 0) return [];
+  const last = chains.map((c) => c.chainVerifications[0]);
+  const broken = last.filter((v) => v?.result === 'BROKEN').length;
+  if (broken > 0) return [{ code: 'CHAIN_BROKEN', severity: 'BLOCKER', count: broken, params: {} }];
+  const oldest = last.map((v) => v?.createdAt ?? new Date(0)).reduce((a, b) => (a < b ? a : b));
+  if (now.getTime() - oldest.getTime() > 2 * DAY) {
+    return [{ code: 'CHAIN_NOT_VERIFIED', severity: 'WARNING', count: chains.length, params: {} }];
+  }
+  return [
+    {
+      code: 'CHAIN_VERIFIED',
+      severity: 'OK',
+      count: chains.length,
+      params: { at: oldest.toISOString() },
+    },
+  ];
 }

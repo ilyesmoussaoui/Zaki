@@ -1,6 +1,6 @@
 import type { FastifyError } from 'fastify';
 import { z } from 'zod';
-import { Prisma } from '../database/index.js';
+import { Prisma, sqlErrorOf } from '../database/index.js';
 import { AppError } from '../kernel/index.js';
 
 export function invalidInput(part: string, error: z.ZodError): AppError {
@@ -19,6 +19,8 @@ export function invalidInput(part: string, error: z.ZodError): AppError {
 /** Turns anything thrown into an expected error, or null for a bug. */
 export function toAppError(error: unknown): AppError | null {
   if (error instanceof AppError) return error;
+  // Written by the trigger of 20261227040200_replication: the row is a copy of another server's.
+  if (sqlErrorOf(error)?.code === 'ZK040') return new AppError('tenant.managed_by_server');
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') return new AppError('resource.already_exists');
     if (error.code === 'P2003') return new AppError('resource.in_use');
