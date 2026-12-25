@@ -116,6 +116,23 @@ export function DraftEditor({
   const state = useSyncExternalStore(store.subscribe, store.snapshot);
   const { document, client, header, lines, figures, pending } = state;
 
+  // The client file and the "new client" form come back here with the client already chosen.
+  const [given] = useState(() =>
+    start ? null : new URLSearchParams(window.location.search).get('client'),
+  );
+  const arriving = useApi(
+    api.clients.get,
+    { params: { id: given ?? '' } },
+    { enabled: given !== null && client === null && can(api.clients.get) },
+  );
+  useEffect(() => {
+    const found = arriving.data;
+    if (!found || store.snapshot().client) return;
+    store.setClient({ id: found.id, name: found.legalName, nameAr: found.legalNameAr });
+    setChoosingClient(false);
+    entry.current?.focus();
+  }, [arriving.data, store]);
+
   const { container, focusCell } = useCellFocus();
   const entry = useRef<HTMLInputElement>(null);
   const modes = useRef<HTMLDivElement>(null);

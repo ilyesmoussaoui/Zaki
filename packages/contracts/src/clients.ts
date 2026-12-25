@@ -271,6 +271,8 @@ export const clients = {
         .string()
         .regex(/^\d{2}$/)
         .optional(),
+      /** Active clients whose RC or NIF is missing, unverified, invalid or checked too long ago. */
+      verification: z.enum(['DUE']).optional(),
     }),
     response: pageOf(clientSummary),
   }),
