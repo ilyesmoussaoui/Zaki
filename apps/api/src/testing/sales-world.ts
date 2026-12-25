@@ -11,22 +11,20 @@ import {
   type ModuleKey,
   type PermissionKey,
 } from '@zaki/contracts';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../platform/cache/index.js';
 import type { TenantTx } from '../platform/database/index.js';
 import { buildServer } from '../platform/http/index.js';
 import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
-import { dossierContext, giveHomeNode, publishLegalRulesets } from './legal.js';
-import { CHAIN_SERIALIZERS } from '../erp.js';
-import { createAuditIsca } from '../modules/audit-isca/index.js';
+import { dossierContext, giveHomeNode, publishLegalRulesets, testAuditIsca } from './legal.js';
 import {
   createCatalog,
   provisionCatalog,
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
-import { fiscalDz, rulesetDefects } from '../modules/fiscal-dz/index.js';
+import { fiscalDz } from '../modules/fiscal-dz/index.js';
 import { createCustomFields } from '../modules/custom-fields/index.js';
 import { createInventory, provisionInventory } from '../modules/inventory/index.js';
 import { createPartners } from '../modules/partners/index.js';
@@ -75,15 +73,7 @@ export async function createWorld() {
   const { db } = t;
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
-  const proof = createAuditIsca({
-    db,
-    own: { kind: 'CLOUD' },
-    sealKey: generateKeyPairSync('ed25519').privateKey,
-    serializers: CHAIN_SERIALIZERS,
-    rulesetDefects,
-    tenants: async () => [],
-    clock: () => clock.now,
-  });
+  const proof = testAuditIsca(db, { clock: () => clock.now });
   const audit = proof.calls;
   const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });

@@ -29,6 +29,7 @@ import {
   payrollRunSerializer,
 } from './modules/payroll-hr/index.js';
 import {
+  countInvoicesInDraft,
   createPurchasing,
   purchaseDocumentPrint,
   purchaseDocumentSerializer,
@@ -59,9 +60,9 @@ import type { Files } from './platform/storage/index.js';
 
 /** How the verifier rebuilds each kind of record from its rows. One per table that is hashed. */
 export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
-  salesDocumentSerializer,
   stockOperationSerializer,
   purchaseDocumentSerializer,
+  salesDocumentSerializer,
   transactionSerializer,
   closingSerializer,
   g50Serializer,
@@ -72,14 +73,27 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 /** What has to be finished before a module or an option may be switched off. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
-  payrollPreflight,
   checkPortfolioPreflight,
+  payrollPreflight,
 ];
 
 /** What a new company starts with. */
 export const provisionCompany: ProvisionCompany = async (tx, company) => {
   await provisionCatalog(tx, company);
   await provisionInventory(tx, company);
+};
+
+const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
+  snapshot: ctx.entitlements,
+  key: 'max_monthly_invoices',
+  fiscalDate,
+});
+
+const purchasesNotEntered: DeclarationProbe = async (tx, scope) => {
+  const count = await countInvoicesInDraft(tx, scope);
+  return count === 0
+    ? []
+    : [{ code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count, params: {} }];
 };
 
 /** The business modules, the same in the cloud and on a customer's server. */
@@ -119,26 +133,12 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
-  const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
-    snapshot: ctx.entitlements,
-    key: 'max_monthly_invoices',
-    fiscalDate,
-  });
-  const selling = createSales({
-    db,
-    partners,
-    catalog: catalog.catalog,
-    inventory: stock.inventory,
-    fiscal: fiscalDz,
-    audit,
-    quota: {
-      take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
-      record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
-    },
-    settlement: treasury.calls,
-  });
   /** What each module knows that matters before a return is filed. */
-  const probes: DeclarationProbe[] = [auditIsca.declarationCheck, uninvoicedDeliveries];
+  const probes: DeclarationProbe[] = [
+    auditIsca.declarationCheck,
+    uninvoicedDeliveries,
+    purchasesNotEntered,
+  ];
   return [
     createCompany({ db, files }),
     auditIsca.module,
@@ -146,7 +146,19 @@ export function createErp(parts: {
     catalog.module,
     stock.module,
     purchasing.module,
-    selling,
+    createSales({
+      db,
+      audit,
+      partners,
+      catalog: catalog.catalog,
+      inventory: stock.inventory,
+      fiscal: fiscalDz,
+      quota: {
+        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+      },
+      settlement: treasury.calls,
+    }),
     treasury.module,
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
     createScfAccounting({
@@ -160,10 +172,10 @@ export function createErp(parts: {
       db,
       company: companyPrintSource(files),
       sources: {
-        stockTransfer: stockTransferPrint,
-        purchaseDocument: purchaseDocumentPrint,
         ...treasury.prints,
         ...salesPrintSources({ partners }),
+        stockTransfer: stockTransferPrint,
+        purchaseDocument: purchaseDocumentPrint,
       },
       renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
     }),
