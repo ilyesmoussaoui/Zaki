@@ -28,6 +28,7 @@ import {
   payrollPreflight,
   payrollRunSerializer,
 } from './modules/payroll-hr/index.js';
+import { createSalesReports } from './modules/reports-exports/index.js';
 import {
   countInvoicesInDraft,
   createPurchasing,
@@ -160,6 +161,7 @@ export function createErp(parts: {
       settlement: treasury.calls,
     }),
     treasury.module,
+    createSalesReports({ db }),
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
     createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
     createCustomFields({

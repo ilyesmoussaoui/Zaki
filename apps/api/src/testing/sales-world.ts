@@ -27,6 +27,7 @@ import {
 import { fiscalDz } from '../modules/fiscal-dz/index.js';
 import { createInventory, provisionInventory } from '../modules/inventory/index.js';
 import { createPartners } from '../modules/partners/index.js';
+import { createSalesReports } from '../modules/reports-exports/index.js';
 import { createTreasury } from '../modules/treasury/index.js';
 import {
   clientTerms,
@@ -149,7 +150,14 @@ export async function createWorld() {
       readPlatform: async () => null,
     },
     snapshots: { current: async (tenantId) => snapshotOf(tenantId) },
-    modules: [products.module, stock.module, createSales(deps), treasury.module, proof.module],
+    modules: [
+      products.module,
+      stock.module,
+      createSales(deps),
+      treasury.module,
+      createSalesReports({ db }),
+      proof.module,
+    ],
     clock: () => clock.now,
   });
 
