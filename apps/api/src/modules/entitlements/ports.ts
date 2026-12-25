@@ -34,7 +34,8 @@ export interface TrustedClock {
 /** Who this local server is. */
 export interface LocalNode {
   readonly tenantId: string;
-  readonly publicKeyPem: string;
+  /** PEM, or raw base64url as in `sync_nodes.public_key`. */
+  readonly publicKey: string;
 }
 
 /** Counts what exists now, to repair a quota counter. Implemented by the module that owns the rows. */

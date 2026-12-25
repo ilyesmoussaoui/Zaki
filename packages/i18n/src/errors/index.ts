@@ -11,6 +11,7 @@ import { payrollErrorMessages } from './payroll.js';
 import { accountingErrorMessages } from './accounting.js';
 import { vansErrorMessages } from './vans.js';
 import { reportsErrorMessages } from './reports.js';
+import { nodesErrorMessages } from './nodes.js';
 
 /** One file per area, matching packages/contracts/src/errors. A code without a text does not compile. */
 export const errorsFr = {
@@ -27,6 +28,7 @@ export const errorsFr = {
   ...accountingErrorMessages.fr,
   ...vansErrorMessages.fr,
   ...reportsErrorMessages.fr,
+  ...nodesErrorMessages.fr,
 } as const;
 export const errorsAr = {
   ...coreErrorMessages.ar,
@@ -42,4 +44,5 @@ export const errorsAr = {
   ...accountingErrorMessages.ar,
   ...vansErrorMessages.ar,
   ...reportsErrorMessages.ar,
+  ...nodesErrorMessages.ar,
 } as const;

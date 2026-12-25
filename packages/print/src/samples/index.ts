@@ -548,9 +548,11 @@ export const sampleLoading: StockSlipPrintInput = {
       description: 'Café moulu 250 g',
       descriptionAr: 'قهوة مطحونة 250 غ',
       packagingLabel: 'Carton × 24',
+      packagingLabelAr: 'كرتون × 24',
       packagingQuantity: '20',
       baseQuantity: '480',
       baseUnit: 'pièces',
+      baseUnitAr: 'قطعة',
       lots: [{ code: 'C26-090', expiryDate: '2027-11-30' }],
     },
     {

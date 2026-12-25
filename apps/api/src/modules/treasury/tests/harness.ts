@@ -13,7 +13,7 @@ import {
   type Problem,
 } from '@zaki/contracts';
 import { D } from '@zaki/fiscal-engine';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { z } from 'zod';
 import { createMemoryCache } from '../../../platform/cache/index.js';
@@ -27,9 +27,9 @@ import {
   giveHomeNode,
   newId,
   publishLegalRulesets,
+  testAuditIsca,
 } from '../../../testing/index.js';
-import { createAuditIsca, type ChainSerializer } from '../../audit-isca/index.js';
-import { fiscalDz, rulesetDefects } from '../../fiscal-dz/index.js';
+import { fiscalDz } from '../../fiscal-dz/index.js';
 import { createPartners } from '../../partners/index.js';
 import type { Sales, SalesTotals } from '../../sales-wholesale/index.js';
 import { createTreasury } from '../index.js';
@@ -81,16 +81,7 @@ export async function createWorld() {
 
   const follow = { settlementChanged: async () => undefined };
   const partners = createPartners({ CUSTOMER: follow, SUPPLIER: follow });
-  const serializers: ChainSerializer[] = [];
-  const audit = createAuditIsca({
-    db,
-    own: { kind: 'CLOUD' },
-    sealKey: generateKeyPairSync('ed25519').privateKey,
-    serializers,
-    rulesetDefects,
-    tenants: async () => [],
-    clock: () => now,
-  });
+  const audit = testAuditIsca(db, { clock: () => now });
   const auditIsca = audit.calls;
   const salesPort: Sales = {
     flagBouncedCheck: async (_tx, _v, { partnerId }) => void flagged.push(partnerId),
@@ -110,7 +101,6 @@ export async function createWorld() {
       references: async (_tx, ids) => new Map(ids.map((id) => [id, `REF-${id.slice(-4)}`])),
     },
   });
-  serializers.push(...treasury.serializers);
   const snapshot = (tenantId: string): EntitlementSnapshot => ({
     tenantId,
     version: 1,

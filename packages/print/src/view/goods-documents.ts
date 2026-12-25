@@ -18,6 +18,9 @@ import {
 } from './format.js';
 import type { DocumentView } from './types.js';
 
+const withUnit = (quantity: string, unit: string) =>
+  [formatQuantity(quantity), unit].filter(Boolean).join('\u00a0');
+
 export function purchaseDocumentView(
   document: PurchaseDocumentPrint,
   locale: PrintLocale,
@@ -66,7 +69,7 @@ export function purchaseDocumentView(
         reference: line.reference ?? '',
         supplierReference: line.supplierReference ?? '',
         description: inLocale(locale, line.description, line.descriptionAr),
-        unit: line.packagingLabel ?? '',
+        unit: inLocale(locale, line.packagingLabel ?? '', line.packagingLabelAr),
         quantity: formatQuantity(line.quantity),
         unitPrice: line.unitPriceHt === null ? '' : formatAmount(line.unitPriceHt),
         discount: isZero(line.discountRate) ? '' : formatRate(line.discountRate),
@@ -117,7 +120,11 @@ export function stockSlipView(slip: StockSlipPrint, locale: PrintLocale): Docume
       ...['company.rc', 'company.nif', 'company.nis', 'from.name', 'to.name'],
       ...['transport.driver', 'transport.driverId', 'transport.vehicle'],
       ...['transport.authorizationNo', 'transport.authorizationDate'],
-      ...['lines.description', 'lines.packagingQuantity', 'lines.baseQuantity'],
+      ...[
+        'lines.description',
+        'lines.packages|lines.packagingQuantity',
+        'lines.pieces|lines.baseQuantity',
+      ],
       ...['slot.signatures', 'slot.proof'],
     ],
     view: {
@@ -136,10 +143,16 @@ export function stockSlipView(slip: StockSlipPrint, locale: PrintLocale): Docume
       lines: slip.lines.map((line) => ({
         reference: line.reference ?? '',
         description: inLocale(locale, line.description, line.descriptionAr),
-        unit: line.packagingLabel ?? '',
+        unit: inLocale(locale, line.packagingLabel ?? '', line.packagingLabelAr),
         packagingQuantity: formatQuantity(line.packagingQuantity),
         baseQuantity: formatQuantity(line.baseQuantity),
-        baseUnit: line.baseUnit,
+        baseUnit: inLocale(locale, line.baseUnit, line.baseUnitAr),
+        // One value, so that a French name on an Arabic line keeps its number in front of it.
+        packages: withUnit(
+          line.packagingQuantity,
+          inLocale(locale, line.packagingLabel ?? '', line.packagingLabelAr),
+        ),
+        pieces: withUnit(line.baseQuantity, inLocale(locale, line.baseUnit, line.baseUnitAr)),
         lots: lotsView(line.lots),
       })),
       totalPackages: formatQuantity(

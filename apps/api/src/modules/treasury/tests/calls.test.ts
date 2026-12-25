@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { dossierContext, newId } from '../../../testing/index.js';
 import { fiscalDz } from '../../fiscal-dz/index.js';
 import type { PaymentPart } from '../../sales-wholesale/index.js';
-import type { VanDetails } from '../index.js';
+import { transactionSerializer, type VanDetails } from '../index.js';
 import { createWorld, type World } from './harness.js';
 
 let w: World;
@@ -196,11 +196,10 @@ describe('a van', () => {
         tourId,
       });
     });
-    const [serializer] = w.treasury.serializers;
     const payloads = await w.db.withTenant(w.current(), (tx) =>
-      serializer ? serializer.payloads(tx, [record.id]) : Promise.resolve(new Map()),
+      transactionSerializer.payloads(tx, [record.id]),
     );
-    expect(canonicalize(payloads.get(record.id))).toBe(entry.canonicalText);
+    expect(canonicalize(payloads.get(record.id)!)).toBe(entry.canonicalText);
     return { anomalies, entry };
   }
   let tourId: string;
