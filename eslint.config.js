@@ -27,11 +27,8 @@ export default tseslint.config(
   {
     rules: {
       'no-restricted-syntax': ['error', ...noFloatMoney],
-      // `_name` says that a value is left out on purpose.
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { varsIgnorePattern: '^_', argsIgnorePattern: '^_', ignoreRestSiblings: true },
-      ],
+      // `const { price: _price, ...rest } = product` is how a field is left out.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
     },
   },
   {
