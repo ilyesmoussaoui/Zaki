@@ -1,5 +1,7 @@
-import type { TenantTx } from '../../platform/database/index.js';
+import type { StockOperationRecord } from '@zaki/fiscal-engine';
+import type { $Enums, TenantTx } from '../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
+import type { ChainStamp } from '../audit-isca/index.js';
 
 /**
  * Every movement writes and chains its own stock operation in the caller's transaction.
@@ -121,4 +123,99 @@ export interface StockResult {
     readonly value: string;
     readonly lots: readonly LotQuantity[];
   }[];
+}
+
+/**
+ * Stock of a van, for the module that runs the tours. A van is a warehouse of kind VAN. The office
+ * loads and empties it; in between, the phone writes its own operations and sends them later.
+ */
+export interface VanStock {
+  /** A loading or return slip, as a draft. Quantities are in packagings. */
+  openTransfer(tx: TenantTx, ctx: DossierContext, transfer: VanTransfer): Promise<string>;
+  /** Numbers the slip and takes the goods out of the first warehouse. */
+  ship(tx: TenantTx, v: ValidationScope, transferId: string): Promise<{ readonly number: string }>;
+  /**
+   * Goods as the receiver counted them, in base units. A line left out arrived with nothing.
+   * `SEND_BACK` returns the rest to where it came from, `WRITE_OFF` records it as a loss, which
+   * needs a reason on the line.
+   */
+  receive(
+    tx: TenantTx,
+    v: ValidationScope,
+    request: {
+      readonly transferId: string;
+      readonly lines: readonly {
+        readonly productId: string;
+        readonly lotId: string | null;
+        readonly quantity: string;
+        readonly reason?: string;
+      }[];
+      readonly missing: 'SEND_BACK' | 'WRITE_OFF';
+    },
+  ): Promise<void>;
+  /**
+   * Stores an operation that a phone has already validated and hashed, exactly as it is, and
+   * values it on the home chain at today's PMP. It never refuses for lack of stock: the goods are
+   * gone. What does not add up is returned.
+   */
+  importOperation(
+    tx: TenantTx,
+    v: ValidationScope,
+    operation: ImportedOperation,
+  ): Promise<{ readonly anomalies: readonly StockAnomaly[] }>;
+  /**
+   * Ends a tour: what was counted goes back to the depot, a shortage becomes a loss, a surplus
+   * an adjustment. The van then holds exactly nothing.
+   */
+  empty(
+    tx: TenantTx,
+    v: ValidationScope,
+    request: {
+      readonly vanWarehouseId: string;
+      readonly toWarehouseId: string;
+      readonly tourId: string;
+      readonly counted: readonly {
+        readonly productId: string;
+        readonly lotId: string | null;
+        readonly quantity: string;
+      }[];
+      /** For the loss and the adjustment. */
+      readonly reason: string;
+    },
+  ): Promise<{
+    /** Null when nothing came back. */
+    readonly transferId: string | null;
+    /** Signed, at cost. Negative for a shortage. */
+    readonly difference: string;
+  }>;
+}
+export interface VanTransfer {
+  readonly kind: Exclude<$Enums.TransferKind, 'INTER_WAREHOUSE'>;
+  readonly fromWarehouseId: string;
+  readonly toWarehouseId: string;
+  readonly tourId: string;
+  readonly notes?: string | null;
+  readonly lines: readonly {
+    readonly productId: string;
+    readonly packagingId: string;
+    readonly lotId: string | null;
+    readonly quantity: string;
+  }[];
+}
+export interface ImportedOperation {
+  /** As the phone hashed it. Its movements carry no cost. */
+  readonly record: StockOperationRecord;
+  readonly stamp: ChainStamp;
+  /** The number the phone took from its own series. Null when a document identifies it. */
+  readonly series: { readonly seriesId: string; readonly numberValue: bigint } | null;
+  /** For a client return: the line that sold the goods, by the line of the avoir. */
+  readonly originalLineIds?: ReadonlyMap<string, string>;
+}
+export interface StockAnomaly {
+  readonly code: 'van_stock_negative';
+  readonly warehouseId: string;
+  readonly productId: string;
+  readonly lotId: string | null;
+  /** What the ledger now says. */
+  readonly quantity: string;
 }

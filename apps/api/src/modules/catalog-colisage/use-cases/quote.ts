@@ -144,7 +144,7 @@ function costOf(
 }
 
 /** Negotiated lists first, then the client's tier, then the base tier. Newest list first in each. */
-async function priceSources(
+export async function priceSources(
   tx: TenantTx,
   filter: {
     clientId: string | null;
