@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { PERMISSIONS } from '@zaki/contracts';
 import pg from 'pg';
+import { syncReferenceData } from '../platform/database/reference-data.js';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const ROLES = ['owner', 'app', 'platform', 'readonly'] as const;
@@ -59,9 +61,11 @@ function sources() {
   return { migrations, grants: sql.slice(start) };
 }
 
-/** Changes with every migration, so an old template is never reused. */
+/** Changes with every migration and permission, so an old template is never reused. */
 export function templateName(): string {
-  const hash = createHash('sha256').update(JSON.stringify(sources())).digest('hex');
+  const hash = createHash('sha256')
+    .update(JSON.stringify([sources(), PERMISSIONS]))
+    .digest('hex');
   return `zaki_test_template_${hash.slice(0, 12)}`;
 }
 
@@ -98,6 +102,7 @@ export async function ensureTemplate(): Promise<void> {
           throw new Error(`Migration ${migration.name} failed`, { cause: error });
         }
       }
+      await syncReferenceData(db);
     });
     // Renamed last, so a template that exists is always complete.
     await server.query(`ALTER DATABASE ${draft} RENAME TO ${name}`);

@@ -66,3 +66,30 @@ export interface PlatformContext extends RequestMeta {
   readonly identity: PlatformIdentity;
   readonly reply: ResponseControls;
 }
+
+/**
+ * A user or a device working in one company. Modules pass this to each other rather than the
+ * request, so a synchronised van sale follows the same path as an office one.
+ */
+export interface DossierContext {
+  readonly tenantId: string;
+  readonly dossierId: string;
+  /** Null when no person acts, for example a nightly job. */
+  readonly userId: string | null;
+  readonly requestId: string;
+  readonly now: Date;
+  /** Today in Africa/Algiers, `YYYY-MM-DD`. */
+  readonly fiscalDate: string;
+  readonly entitlements: EntitlementSnapshot;
+}
+
+/**
+ * Held while a legal record is being validated. Only `auditIsca.begin()` makes one: it has
+ * locked the company's chain, so validations in one company run one after the other. Every
+ * call that takes a number, moves stock or money, or appends to the chain asks for it, which
+ * is what makes a deadlock between two modules impossible.
+ */
+export interface ValidationScope extends DossierContext {
+  readonly nodeId: string;
+  readonly chainId: string;
+}

@@ -1,6 +1,8 @@
+import { errorsAr, errorsFr } from './errors/index.js';
 import type { Catalogs } from './translate.js';
 
 const fr = {
+  ...errorsFr,
   'action.cancel': 'Annuler',
   'action.close': 'Fermer',
   'action.confirm': 'Confirmer',
@@ -136,6 +138,7 @@ const fr = {
 export const commonMessages: Catalogs<typeof fr> = {
   fr,
   ar: {
+    ...errorsAr,
     'action.cancel': 'إلغاء',
     'action.close': 'إغلاق',
     'action.confirm': 'تأكيد',

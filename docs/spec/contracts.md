@@ -115,6 +115,9 @@ The BL regime covers repeat sales to the same client, not a one-off buyer met on
 
 `DIRECT_FACTURE` must not be enabled for a customer until their accountant or the tax office accepts one series per van. Whether van-specific BL series are accepted is part of the same question.
 
+### One validation at a time per company
+A validating transaction starts by locking its chain (`auditIsca.begin`). Every validation ends on that same row, so they already had to queue. Taking the lock first, instead of last, costs a few milliseconds and removes every deadlock between numbering, stock, balances and treasury. Companies, and vans with their own chain, do not wait for each other.
+
 ### Hash chains
 - One chain per `(tenant_id, dossier_id, node_id)`. Its table is `isca_chain_entries`, the authoritative record.
 - One entry per validated aggregate root: sales document, purchase document, stock operation (header with its movements), treasury transaction, daily closing, payroll run, G50 filing, accounting period lock, chain event (restore, node retirement, `RECOVERED` import).
@@ -209,7 +212,10 @@ Data is kept and hidden. Before the switch, the owning module runs a preflight a
 
 ## 10. API modules
 
-The 15 modules from the brief, plus one addition: **`purchasing`** (suppliers, purchase orders, goods receipts, supplier invoices). The brief needs these for PMP, deductible TVA and the cash supplier threshold, but lists no module that owns them.
+The 15 modules from the brief, plus two additions:
+
+- **`purchasing`** (suppliers, purchase orders, goods receipts, supplier invoices). The brief needs these for PMP, deductible TVA and the cash supplier threshold, but lists no module that owns them.
+- **`partners`** (clients and suppliers as legal persons, and the ledger of what each owes). One firm can be both client and supplier, and bounced checks, allocations and balances work the same in both directions. Without it, sales and purchasing would each write the same ledger.
 
 A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables.
 
@@ -220,13 +226,15 @@ One exception, agreed in Phase 1: `super-admin` writes the vendor's configuratio
 | 6 | `super-admin`, `reports-exports`, `scf-accounting` |
 | 5 | `cash-van`, `import-d10`, `payroll-hr` |
 | 4 | `treasury` |
-| 3 | `sales-wholesale` (owns clients, receivables, commissions), `purchasing` (owns suppliers, payables) |
+| 3 | `sales-wholesale` (owns client terms, sales documents, commissions), `purchasing` (owns supplier terms, purchase documents) |
 | 2 | `inventory` (stock ledger, PMP, lots, deposits) |
-| 1 | `catalog-colisage` |
+| 1 | `catalog-colisage`, `partners` (owns partners, ledger, allocations, balances) |
 | 0 | `entitlements`, `auth-rbac`, `custom-fields`, `fiscal-dz`, `audit-isca` |
 | Kernel | `apps/api/src/platform`: database, tenancy, outbox, jobs, sync, storage, HTTP |
 
-When a lower layer needs something from a higher one, it declares a port and the higher module implements it. Example: `sales-wholesale` declares `SettlementPort`, and `treasury` implements it, so "validate and collect cash" is one transaction.
+Each module states what others may call in its `contract.ts`.
+
+When a lower layer needs something from a higher one, it declares a port and the higher module implements it. Example: `sales-wholesale` declares `SettlementPort`, and `treasury` implements it, so "validate and collect cash" is one transaction. `partners` declares `SettlementListener`, which sales and purchasing implement to follow what is paid on their documents.
 
 `fiscal-dz` receives tax facts: `sales-wholesale`, `purchasing`, `treasury` and `payroll-hr` each push rows to `tax_entries` when they validate. G50 and État 104 read that table, so they never reach into other modules.
 

@@ -13,5 +13,11 @@ export * from './payroll.js';
 export * from './payslip.js';
 export * from './payloads/payroll-run.js';
 export * as ruleset from './ruleset.js';
-export { rulesetHash, rulesetPayload, type RulesetContent, type RulesetHeader } from './ruleset.js';
+export {
+  rulesetHash,
+  rulesetPayload,
+  type LegalRuleset,
+  type RulesetContent,
+  type RulesetHeader,
+} from './ruleset.js';
 export * from './stamp.js';
