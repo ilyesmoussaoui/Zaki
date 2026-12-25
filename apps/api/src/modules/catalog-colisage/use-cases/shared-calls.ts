@@ -5,6 +5,7 @@ import { amountOrNull } from '../presenter.js';
 import * as repo from '../repository.js';
 import { notFound } from '../support.js';
 import { resolveLines } from './quote.js';
+import { tariffsFor } from './tariffs.js';
 
 const factsOf = (row: repo.ProductRow): ProductFacts => ({
   id: row.id,
@@ -33,6 +34,8 @@ export const sharedCalls = (deps: CatalogDeps): Catalog => ({
     if (ids.some((id) => !facts.has(id))) throw notFound();
     return facts;
   },
+
+  tariffsFor,
 
   async price(tx, ctx, request) {
     const lines = await resolveLines(deps, tx, ctx, {

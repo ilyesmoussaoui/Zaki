@@ -11,6 +11,8 @@ export * from './identifiers.js';
 export * from './numbering.js';
 export * from './payroll.js';
 export * from './pricing.js';
+export * from './payslip.js';
+export * from './payloads/payroll-run.js';
 export * as ruleset from './ruleset.js';
 export {
   rulesetHash,

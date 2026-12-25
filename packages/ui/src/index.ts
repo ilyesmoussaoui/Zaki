@@ -15,3 +15,6 @@ export * from './surface.js';
 export * from './forms.js';
 export * from './temporary-password.js';
 export * from './omit.js';
+export * from './workspace.js';
+export * from './lookup.js';
+export * from './entry-grid.js';
