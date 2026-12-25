@@ -88,7 +88,12 @@ export async function installBundle(deps: ActiveDeps, token: string, now: Date) 
   await db.withPlatform(
     async (tx) => {
       await db.setTenant(tx, tenantId);
+      const companies = { where: { tenantId }, select: { id: true } };
+      const known = new Set((await tx.dossier.findMany(companies)).map((row) => row.id));
       await applyVendorRows(tx, tenantId, bundle);
+      for (const { id } of await tx.dossier.findMany(companies)) {
+        if (!known.has(id)) await deps.provisionCompany(tx, { tenantId, dossierId: id, now });
+      }
       await tx.replicationTenant.update({
         where: { tenantId },
         data: { bundleHash: bundle.hash },

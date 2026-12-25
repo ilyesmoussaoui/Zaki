@@ -17,12 +17,16 @@ import {
 } from './modules/fiscal-dz/index.js';
 import {
   createInventory,
+  createPackagingDeposits,
+  depositsPreflight,
+  lotsPreflight,
   multiWarehousePreflight,
   provisionInventory,
   stockOperationSerializer,
   stockTransferPrint,
+  stockValueOn,
 } from './modules/inventory/index.js';
-import { createPartners } from './modules/partners/index.js';
+import { createPartners, customerBalanceOn, supplierBalanceOn } from './modules/partners/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -55,8 +59,12 @@ import {
   salesPrintSources,
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
+import {
+  accountingPreflight,
+  createScfAccounting,
+  periodLockSerializer,
+} from './modules/scf-accounting/index.js';
 import { createReportsExports } from './modules/reports-exports/index.js';
-import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
 import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
@@ -77,8 +85,11 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 /** What has to be finished before a module or an option may be switched off. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
+  lotsPreflight,
+  depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
+  accountingPreflight,
   commissionsPreflight,
 ];
 
@@ -106,20 +117,27 @@ export function createErp(parts: {
   readonly db: Database;
   readonly files: Files;
   readonly snapshots: SnapshotProvider;
+  /** Every customer this server works for, for the jobs. */
+  readonly tenants: () => Promise<readonly string[]>;
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
-  /** Of the running software, printed in the export pack. */
   readonly version: string;
 }): ApiModule[] {
-  const { db, files, snapshots, auditIsca, rendererUrl, version } = parts;
+  const { db, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
   const audit = auditIsca.calls;
   const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
   });
-  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const stock = createInventory({
+    db,
+    audit,
+    fiscal: fiscalDz,
+    watch: { tenants, snapshots },
+  });
+  const packaging = createPackagingDeposits({ db, audit, partners });
   const catalog = createCatalog({
     db,
     stock: stock.stock,
@@ -132,6 +150,7 @@ export function createErp(parts: {
     partners,
     fiscal: fiscalDz,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
   });
   const treasury = createTreasury({
     db,
@@ -158,6 +177,33 @@ export function createErp(parts: {
     createCompany({ db, files }),
     auditIsca.module,
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
+    catalog.module,
+    stock.module,
+    packaging.module,
+    purchasing.module,
+    createSales({
+      db,
+      audit,
+      partners,
+      catalog: catalog.catalog,
+      inventory: stock.inventory,
+      deposits: packaging.deposits,
+      fiscal: fiscalDz,
+      quota: {
+        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+      },
+      settlement: treasury.calls,
+    }),
+    treasury.module,
+    commissions.module,
+    createPayrollHr({
+      db,
+      files,
+      audit,
+      fiscal: fiscalDz,
+      commissions: commissions.source,
+    }),
     createReportsExports({
       db,
       files,
@@ -169,38 +215,24 @@ export function createErp(parts: {
       fonts: embeddedFontCss,
       version,
     }),
-    catalog.module,
-    stock.module,
-    purchasing.module,
-    createSales({
-      db,
-      audit,
-      partners,
-      catalog: catalog.catalog,
-      inventory: stock.inventory,
-      fiscal: fiscalDz,
-      quota: {
-        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
-        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
-      },
-      settlement: treasury.calls,
-    }),
-    treasury.module,
-    commissions.module,
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
     createScfAccounting({
       db,
       snapshots,
       auditIsca: audit,
       partners,
-      subLedgers: { treasury: treasuryBalancesOn },
+      subLedgers: {
+        customers: customerBalanceOn,
+        suppliers: supplierBalanceOn,
+        stockValue: stockValueOn,
+        treasury: treasuryBalancesOn,
+      },
     }),
     createCustomFields({
       db,
       company: companyPrintSource(files),
       sources: {
         ...treasury.prints,
-        ...salesPrintSources({ partners }),
+        ...salesPrintSources({ partners, deposits: packaging.deposits }),
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },

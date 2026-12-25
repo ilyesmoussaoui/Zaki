@@ -1,0 +1,16 @@
+{
+  "identifier": "application",
+  "description": "The application of the customer's server, shown through zaki://. It may print and scan, and nothing else on this computer.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-about",
+    "allow-forget-server",
+    "allow-printers",
+    "allow-serial-ports",
+    "allow-save-devices",
+    "allow-print-ticket",
+    "allow-print-pages"
+  ]
+}

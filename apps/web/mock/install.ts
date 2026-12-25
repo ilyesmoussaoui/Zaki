@@ -7,6 +7,7 @@ import {
 import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
+import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
@@ -18,6 +19,7 @@ import { printTemplates } from './print-templates.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
 import { salesReps } from './sales-reps.js';
+import { server } from './server.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -68,6 +70,8 @@ const PLANS: Record<string, EntitlementSnapshot> = {
     flags: [
       'enable_check_portfolio',
       'enable_promo_free_units',
+      'enable_auto_scf_posting',
+      'enable_accountant_portal',
       'enable_custom_fields',
       'enable_custom_print_templates',
     ],
@@ -89,6 +93,8 @@ const AREAS: readonly MockArea[] = [
   fiscal,
   commissions,
   payroll,
+  accounting,
+  server,
 ];
 
 export function createState(): MockState {
@@ -159,7 +165,7 @@ export function createState(): MockState {
       legalName: 'EURL Tell Blida',
       legalNameAr: 'م.ذ.ش.و تل البليدة',
       isDefault: false,
-      permissions: ['company.dossier.read'],
+      permissions: ['company.dossier.read', 'accounting.entry.read', 'accounting.portal.read'],
     },
   ];
   return {

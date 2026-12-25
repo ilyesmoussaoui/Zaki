@@ -57,7 +57,7 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
   const remains = document.fulfilmentStatus === 'OPEN' || document.fulfilmentStatus === 'PARTIAL';
   const [usual, ...others] = mayConvert && remains ? NEXT[document.type] : [];
   const creditable = mayConvert && invoice && document.cancellationStatus !== 'CANCELLED';
-  const left = subtract(document.totalTtc, document.settledAmount);
+  const left = subtract(document.netPayable, document.settledAmount);
   const payable = live && invoice && isPositive(left) && can(api.payments.paySupplier);
   const pay = () => {
     navigate(`/treasury/payments/new?supplier=${document.supplierId}`);

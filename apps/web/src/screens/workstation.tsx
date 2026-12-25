@@ -1,5 +1,7 @@
 import { Chip, comboOf, Kbd, Section, useScanner } from '@zaki/ui';
 import { useEffect, useState } from 'react';
+import { isDesktop } from '../desk/desktop.js';
+import { DeviceSettings } from '../desk/device-settings.js';
 import { useT } from '../messages.js';
 import { SettingsSheet } from './settings-tabs.js';
 
@@ -59,6 +61,7 @@ export function WorkstationScreen() {
           )}
         </Section>
       </div>
+      {isDesktop() && <DeviceSettings />}
     </SettingsSheet>
   );
 }

@@ -1,0 +1,6 @@
+{
+  "identifier": "first-start",
+  "description": "The bundled page that asks for the server's address.",
+  "windows": ["first-start"],
+  "permissions": ["core:event:default", "allow-find-server", "allow-use-server"]
+}

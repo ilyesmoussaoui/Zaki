@@ -1,3 +1,4 @@
+import { readCustomFields } from '../custom-fields/index.js';
 import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
 import { text4, D } from './domain/decimal.js';
@@ -49,6 +50,7 @@ export const presentProduct = (row: ProductRow, rates: ReadonlyMap<string, strin
   brandId: row.brandId,
   shelfLifeDays: row.shelfLifeDays,
   minMarginRate: amountOrNull(row.minMarginRate),
+  customFields: readCustomFields(row.customFields),
   minStock: amount(row.minStock),
   maxStock: amountOrNull(row.maxStock),
   hsCode: row.hsCode,

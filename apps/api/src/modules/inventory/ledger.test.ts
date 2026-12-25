@@ -1,6 +1,7 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stockOperationSerializer } from './use-cases/chain-serializer.js';
+import { stockValueOn } from './index.js';
 import { createWorld, ok, type World } from '../../testing/world.js';
 import { goods, purchaseDocument, salesDocument, warehouse } from '../../testing/goods.js';
 
@@ -227,12 +228,22 @@ describe('the stock ledger', () => {
     const [a1, a2] = received.lines[0]!.lots;
     expect([a1?.quantity, a2?.quantity]).toEqual(['20.0000', '10.0000']);
     const out = await s.issue('25', { lots: [{ lotId: a1!.lotId, quantity: '20' }] });
-    expect(out.lines[0]).toMatchObject({ value: '1250.0000', lots: [a1] });
+    // Twenty as asked. The other five are taken from the lot that expires next.
+    expect(out.lines[0]).toMatchObject({
+      value: '1250.0000',
+      lots: [a1, { lotId: a2!.lotId, quantity: '5.0000' }],
+    });
     // One lot cannot go below zero, even while the product has enough stock.
     await expect(
       s.issue('11', { lots: [{ lotId: a2!.lotId, quantity: '11' }] }),
     ).rejects.toMatchObject({ code: 'inventory.insufficient_stock' });
     expect((await s.figures()).q).toBe('105.0000');
+  });
+
+  it('knows the value of the stock at the end of any day', async () => {
+    const s = await stocked();
+    const on = (day: string) => s.c.read((tx) => stockValueOn(tx, s.c.context(), day));
+    expect([await on('2026-06-14'), await on(DATE)]).toEqual(['0.0000', '5000.0000']);
   });
 
   it('lets nobody use a warehouse they have no right to', async () => {

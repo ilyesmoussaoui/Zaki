@@ -115,11 +115,19 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'declarations', permission: ['payroll.declaration.read'] },
     { key: 'rules', permission: ['payroll.attendance.read'] },
   ]),
-  section('accounting', { module: 'scf_accounting' }, 5, [
+  section('accounting', { module: 'scf_accounting', permission: ['accounting.entry.read'] }, null, [
     { key: 'journals' },
     { key: 'ledger' },
     { key: 'trial-balance' },
+    { key: 'lettering' },
+    { key: 'statements' },
     { key: 'periods' },
+    { key: 'chart' },
+    {
+      key: 'portal',
+      flag: 'enable_accountant_portal',
+      permission: ['accounting.portal.read'],
+    },
   ]),
   // Compliance has no switch: these two sections are never gated by a module.
   section('fiscal', {}, null, [
