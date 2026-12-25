@@ -209,7 +209,7 @@ const fr = {
   'statements.empty': 'Masquer les lignes sans montant',
   'statements.printed': 'Édité le {date}',
   'statements.provisionalHint':
-    'Une période est encore ouverte ou des opérations attendent leur écriture.',
+    'Un mois n’est pas encore verrouillé ou des opérations attendent leur écriture.',
 
   'A.LONG_TERM': 'Actifs non courants',
   'A.GOODWILL': 'Écart d’acquisition (goodwill)',
@@ -717,7 +717,7 @@ const ar: CompleteTranslation<typeof fr> = {
   'statements.unbalancedHint': 'افتح مراقبة الفترة للعثور على الفارق.',
   'statements.empty': 'إخفاء السطور دون مبلغ',
   'statements.printed': 'طُبع في {date}',
-  'statements.provisionalHint': 'ما زالت فترة مفتوحة أو توجد عمليات تنتظر قيودها.',
+  'statements.provisionalHint': 'يوجد شهر لم يُؤمَّن بعد أو توجد عمليات تنتظر قيودها.',
 
   'A.LONG_TERM': 'الأصول غير الجارية',
   'A.GOODWILL': 'فارق الاقتناء (goodwill)',

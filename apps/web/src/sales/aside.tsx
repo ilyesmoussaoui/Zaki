@@ -1,6 +1,6 @@
 import { Amount, AmountField, Box, Button, cx, DateField, Line, Rate, TextField } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
-import { parseDecimalInput } from '@zaki/i18n';
+import { algiersDate, parseDecimalInput } from '@zaki/i18n';
 import { useId, type ReactNode, type Ref } from 'react';
 import { useApi } from '../api.js';
 import { compare, isNegative, isZero, subtract } from '../decimal.js';
@@ -161,7 +161,8 @@ export function paymentBody(
   draft: PaymentDraft,
   payment: Payment,
 ):
-  { body: BodyPayment | undefined } | { missing: 'amount' | 'received' | 'reference' | 'dueDate' } {
+  | { body: BodyPayment | undefined }
+  | { missing: 'amount' | 'received' | 'reference' | 'bankName' | 'dueDate' } {
   if (!payment.active || mode === 'ON_CREDIT' || !payment.account) return { body: undefined };
   if (payment.amount === null || isZero(payment.amount) || isNegative(payment.amount)) {
     return { missing: 'amount' };
@@ -171,14 +172,24 @@ export function paymentBody(
   if (draft.dueDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(draft.dueDate)) {
     return { missing: 'dueDate' };
   }
+  const bankName = draft.bankName.trim();
+  // A check kept in the portfolio is followed until the bank pays it. One already handed to the
+  // bank is a plain entry on that account.
+  const kept = payment.account.kind === 'CHECK_PORTFOLIO';
+  if (kept && bankName.length < 2) return { missing: 'bankName' };
+  const today = algiersDate(new Date());
   return {
     body: {
-      mode,
-      accountId: payment.account.id,
-      ...(draft.amount === null ? {} : { amount: cents(payment.amount) }),
-      ...(draft.reference.trim() ? { reference: draft.reference.trim() } : {}),
-      ...(draft.bankName.trim() ? { bankName: draft.bankName.trim() } : {}),
-      ...(draft.dueDate ? { dueDate: draft.dueDate } : {}),
+      parts: [
+        {
+          mode,
+          amount: cents(payment.amount),
+          ...(mode === 'CASH' ? {} : { reference: draft.reference.trim() }),
+          ...(kept
+            ? { instrument: { bankName, issuedOn: today, dueDate: draft.dueDate || today } }
+            : { accountId: payment.account.id }),
+        },
+      ],
     },
   };
 }
@@ -328,6 +339,7 @@ export function PaymentBox({
                   <TextField
                     label={t('payment.bank')}
                     value={draft.bankName}
+                    error={missing === 'bankName' ? t('field.required') : undefined}
                     onChange={(event) => {
                       onDraft({ bankName: event.target.value });
                     }}

@@ -766,7 +766,7 @@ export const accounting: MockArea = (state) => {
   };
   const isProvisional = (from: string, to: string) =>
     periods.some(
-      ({ startsOn, endsOn, status }) => startsOn <= to && endsOn >= from && status === 'OPEN',
+      ({ startsOn, endsOn, status }) => startsOn <= to && endsOn >= from && status !== 'LOCKED',
     ) || waiting.some(({ date: on }) => on <= to);
   const partnerOf = (id: string | null | undefined): Partner | null =>
     [...world.customers, ...world.suppliers].find((item) => item.id === id) ?? null;
