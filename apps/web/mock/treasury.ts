@@ -12,6 +12,7 @@ import {
   sum,
 } from '../src/decimal.js';
 import { openItemsOf } from './clients.js';
+import { files } from './company.js';
 import { found, page, uuid, type Answer, type MockArea } from './kit.js';
 import { PURCHASES, SUPPLIERS } from './purchasing.js';
 import {
@@ -418,7 +419,12 @@ function addExpense(
   label: string,
   tax: { ht: string; tva: string; code: string | null; deductible: boolean },
   part: Part,
-  { date = TODAY, quiet = false, partnerId = null as string | null } = {},
+  {
+    date = TODAY,
+    quiet = false,
+    partnerId = null as string | null,
+    receiptFileId = null as string | null,
+  } = {},
 ): Expense {
   const total = add(tax.ht, tax.tva);
   const payment = pay(
@@ -439,7 +445,7 @@ function addExpense(
     tvaAmount: tax.tva,
     tvaDeductible: tax.deductible,
     amountTtc: total,
-    receiptFileId: null,
+    receiptFileId,
     payment: {
       id: payment.id,
       number: payment.number,
@@ -1031,6 +1037,9 @@ export const treasury: MockArea = () => [
     ),
   ),
   route(api.expenses.get, ({ params }) => found(EXPENSES.find(({ id }) => id === params.id))),
+  route(api.expenses.receipt, ({ params }) =>
+    found(files.get(EXPENSES.find(({ id }) => id === params.id)?.receiptFileId ?? '')),
+  ),
   route(api.expenses.create, ({ body }) => {
     const { id, code, nameFr, nameAr } = found(
       CATEGORIES.find((item) => item.id === body.categoryId),
@@ -1045,7 +1054,7 @@ export const treasury: MockArea = () => [
         deductible: body.tva?.deductible ?? false,
       },
       body,
-      { partnerId: body.partnerId ?? null },
+      { partnerId: body.partnerId ?? null, receiptFileId: body.receiptFileId ?? null },
     );
   }),
 

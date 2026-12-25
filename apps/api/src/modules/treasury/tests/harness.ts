@@ -25,6 +25,7 @@ import {
   createTestDatabase,
   dossierContext,
   giveHomeNode,
+  memoryFiles,
   newId,
   publishLegalRulesets,
   testAuditIsca,
@@ -90,8 +91,10 @@ export async function createWorld() {
       return sales.totals;
     },
   };
+  const storage = memoryFiles(db);
   const treasury = createTreasury({
     db,
+    files: storage.files,
     partners,
     fiscalDz,
     auditIsca,
@@ -130,7 +133,7 @@ export async function createWorld() {
       readPlatform: async () => null,
     },
     snapshots: { current: async (tenantId) => snapshot(tenantId) },
-    modules: [treasury.module, audit.module],
+    modules: [treasury.module, storage.module, audit.module],
     clock: () => now,
   });
 
@@ -173,7 +176,8 @@ export async function createWorld() {
         ...(e.idempotent ? { [HEADERS.idempotencyKey]: options.key ?? randomUUID() } : {}),
       },
     });
-    const body = response.body === '' ? null : response.json();
+    const isJson = String(response.headers['content-type']).includes('json');
+    const body = isJson ? response.json() : response.rawPayload;
     const failed = response.statusCode >= 400;
     return {
       status: response.statusCode,
@@ -237,6 +241,13 @@ export async function createWorld() {
     ok(api.treasuryAccounts.create, {
       body: { code, name: `Compte ${code}`, kind, ...(openingBalance ? { openingBalance } : {}) },
     });
+  /** A file added by the person of the current company. */
+  const upload = async (name: string, bytes: Uint8Array) => {
+    const { tenantId, userId } = current;
+    const mimeType = 'image/png';
+    const staged = await storage.files.stage({ tenantId, now, name, mimeType, bytes });
+    return validate((tx) => storage.files.register(tx, staged, userId));
+  };
   const balanceOf = async (id: string) =>
     (await ok(api.treasuryAccounts.get, { params: { id } })).balance;
   const openItems = (partnerId: string, side: 'CUSTOMER' | 'SUPPLIER' = 'CUSTOMER') =>
@@ -276,6 +287,7 @@ export async function createWorld() {
     partner,
     invoice,
     account,
+    upload,
     balanceOf,
     openItems,
     owed,
