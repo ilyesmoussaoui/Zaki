@@ -202,6 +202,10 @@ const fr = {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
   },
+  'preflight.owner_alerts.channels': {
+    one: '{count} destinataire ne recevra plus les alertes ni le résumé du soir',
+    other: '{count} destinataires ne recevront plus les alertes ni le résumé du soir',
+  },
   'preflight.not_checked':
     'Aucune vérification automatique pour ce module : assurez-vous que le client n’a rien en cours.',
   'preflight.other': {
@@ -785,6 +789,13 @@ const app: Catalogs<typeof fr> = {
       many: '{count} صكا أو سفتجة لم تُحصّل ولم تُرجع بعد.',
       other: '{count} صك أو سفتجة لم تُحصّل ولم تُرجع بعد.',
     },
+    'preflight.owner_alerts.channels': {
+      one: 'مستقبل واحد لن تصله التنبيهات ولا ملخص المساء',
+      two: 'مستقبلان لن تصلهما التنبيهات ولا ملخص المساء',
+      few: '{count} مستقبلين لن تصلهم التنبيهات ولا ملخص المساء',
+      many: '{count} مستقبلا لن تصلهم التنبيهات ولا ملخص المساء',
+      other: '{count} مستقبل لن تصلهم التنبيهات ولا ملخص المساء',
+    },
     'preflight.not_checked': 'لا يوجد تحقق آلي لهذه الوحدة: تأكد أن لا شيء قيد التنفيذ عند الزبون.',
     'preflight.other': {
       one: '{module}: عنصر واحد قيد التنفيذ.',
@@ -1363,4 +1374,5 @@ export const useT = createUseT(messages);
 export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
+  'preflight.owner_alerts.channels',
 ] as const;

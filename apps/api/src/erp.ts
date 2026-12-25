@@ -53,6 +53,11 @@ import {
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
 import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
+import {
+  createReports,
+  ownerAlertsPreflight,
+  type OwnerDeps,
+} from './modules/reports-exports/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
 import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
@@ -75,6 +80,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
   checkPortfolioPreflight,
   payrollPreflight,
+  ownerAlertsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -104,8 +110,9 @@ export function createErp(parts: {
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
+  readonly owner: Pick<OwnerDeps, 'messaging' | 'signingKey' | 'log' | 'clock'>;
 }): ApiModule[] {
-  const { db, files, snapshots, auditIsca, rendererUrl } = parts;
+  const { db, files, snapshots, auditIsca, rendererUrl, owner } = parts;
   const audit = auditIsca.calls;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
@@ -173,5 +180,6 @@ export function createErp(parts: {
       },
       renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
     }),
+    createReports({ db, snapshots, partners, ...owner }),
   ];
 }

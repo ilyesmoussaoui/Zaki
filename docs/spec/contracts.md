@@ -218,7 +218,7 @@ The 15 modules from the brief, plus three additions:
 - **`partners`** (clients and suppliers as legal persons, and the ledger of what each owes). One firm can be both client and supplier, and bounced checks, allocations and balances work the same in both directions. Without it, sales and purchasing would each write the same ledger.
 - **`company`** (the settings a customer changes itself: contacts, delivery-note authorisation, employer numbers, logo).
 
-A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables.
+A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables. One exception: `reports-exports` reads them, in its `repository` folder only, because a figure over sales, stock and treasury has no other home. It never writes them.
 
 One exception, agreed in Phase 1: `super-admin` writes the vendor's configuration (presets, tenant overrides, legal rulesets) and a new customer's first company, establishment and cloud node, because only the control plane edits or creates them. `entitlements` and `fiscal-dz` own the meaning of those tables and only read them.
 
@@ -244,7 +244,7 @@ Fiscal arithmetic lives in `packages/fiscal-engine`, pure and dependency-free, b
 ## 11. API and event conventions
 
 - `/api/v1` client ERP, `/platform/v1` control plane, `/sync/v1` devices and local nodes. Separate auth audiences; a tenant token is never accepted on `/platform`.
-- Errors: RFC 9457 `application/problem+json` with a stable `code` and translation parameters. The server never sends translated prose.
+- Errors: RFC 9457 `application/problem+json` with a stable `code` and translation parameters. The server never sends translated prose; the messages of owner alerts are the exception, since no screen of ours shows them.
 - A route behind a disabled module or flag answers `404`, as if it did not exist. Gated response fields are omitted; gated request fields are rejected as unknown.
 - Every tenant response carries `X-Entitlements-Version`, an opaque revision. A client that sees a different value refetches its snapshot.
 - A malformed body sent to a closed route also gets the plain `404`: the body is read after the entitlement check.

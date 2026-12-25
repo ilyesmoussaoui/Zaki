@@ -1,3 +1,4 @@
+export { alertText, type AlertText } from './alerts.js';
 export * from './format.js';
 export * from './locale.js';
 export * from './translate.js';
