@@ -19,6 +19,7 @@ import { Banners } from './banners.js';
 import { Header } from './header.js';
 import { KeyboardHelp } from './keyboard-help.js';
 import { Palette } from './palette.js';
+import { sectionCombo } from './section-key.js';
 import { PrimaryActionProvider, PrimaryActionSlot } from './primary-action.js';
 
 export function Shell() {
@@ -72,14 +73,20 @@ function Frame() {
         navigate('/');
       },
     },
-    ...sections.slice(0, 9).map((section, index): Shortcut => ({
-      combo: `Alt+${index + 1}`,
-      label: t(section.label),
-      quiet: true,
-      run: () => {
-        navigate(`/${section.key}`);
-      },
-    })),
+    ...sections.flatMap((section, index): Shortcut[] => {
+      const combo = sectionCombo(section, index);
+      if (!combo) return [];
+      return [
+        {
+          combo,
+          label: t(section.label),
+          quiet: true,
+          run: () => {
+            navigate(`/${section.key}`);
+          },
+        },
+      ];
+    }),
   ]);
 
   return (

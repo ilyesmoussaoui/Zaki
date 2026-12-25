@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { roles, session, users } from '../src/api.js';
+import { sectionCombo } from '../src/shell/section-key.js';
 import { messages } from '../src/messages.js';
 import { codeOf } from '../src/screens/roles.js';
 import { permits } from '../src/session.js';
@@ -116,6 +117,11 @@ describe('keyboard', () => {
     expect(await screen.findByRole('heading', { name: 'Stock' })).toBeTruthy();
     await user.keyboard('{Control>}k{/Control}etat{ArrowDown}{Enter}');
     expect(window.location.pathname).toBe('/fiscal/etat-104');
+  });
+
+  it('gives the sections after the ninth a letter', () => {
+    expect(sectionCombo({ key: 'owner' }, 8)).toBe('Alt+9');
+    expect(sectionCombo({ key: 'owner' }, 11)).toBe('Alt+P');
   });
 
   it('receives a scan with no field selected', async () => {

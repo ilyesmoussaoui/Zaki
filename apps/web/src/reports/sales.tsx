@@ -46,7 +46,7 @@ export function SalesReport() {
         new Map(
           data?.months
             .filter((month) => !isZero(month.turnover))
-            .map((month) => [month.period, { text: shorten(month.turnover, t) }]),
+            .map((month) => [month.period, { text: shorten(month.turnover, t, 'inMonth') }]),
         )
       }
     />

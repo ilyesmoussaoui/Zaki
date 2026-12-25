@@ -108,13 +108,12 @@ const AREAS: readonly MockArea[] = [
   treasury,
   fiscal,
   tours,
+  // After `company`, whose answers come first.
   payroll,
   accounting,
   server,
   commissions,
   owner,
-  // After `company`, whose answers come first.
-  // After `company`, whose answers come first.
 ];
 
 export function createState(): MockState {
