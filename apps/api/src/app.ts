@@ -16,6 +16,11 @@ import {
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
 import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
+import {
+  createPayrollHr,
+  payrollPreflight,
+  payrollRunSerializer,
+} from './modules/payroll-hr/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
 import { createPdfRenderer } from '@zaki/print/node';
@@ -43,7 +48,12 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     // Rights come from a licence bound to the server's own key, which registration creates.
     throw new Error('ZAKI_ROLE=local is not available yet: see SPEC.md, section 19, Phase 5');
   }
-  const entitlements = createEntitlements({ config, db, cache });
+  const entitlements = createEntitlements({
+    config,
+    db,
+    cache,
+    preflightChecks: [payrollPreflight],
+  });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
   const seat = (ctx: TenantContext): QuotaRequest => ({
     snapshot: ctx.entitlements,
@@ -111,7 +121,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     tva: tvaRatesFrom(fiscalDz),
   });
   const sales = createSales({ db, audit, partners: createPartners({}) });
-  serializers.push(...stock.serializers);
+  serializers.push(...stock.serializers, payrollRunSerializer);
   return {
     modules: [
       entitlements.module,
@@ -123,6 +133,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       products.module,
       stock.module,
       sales.module,
+      createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
       createCustomFields({
         db,
         company: companyPrintSource(files),

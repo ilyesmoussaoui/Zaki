@@ -124,6 +124,8 @@ export const EVENTS = {
       }),
     ),
     earningsByAccount: z.array(z.object({ accountCode, amount: decimalString })),
+    /** Employer charges the company sets itself, on top of `contributions`. */
+    otherChargesByAccount: z.array(z.object({ accountCode, amount: decimalString })),
   }),
   /**
    * tvaCollected + tvaRegularisation - tvaDeductible - creditBroughtForward +

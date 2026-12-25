@@ -12,7 +12,7 @@ import {
   type PermissionKey,
   type QuotaKey,
 } from '@zaki/contracts';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../platform/cache/index.js';
 import type { TenantTx } from '../platform/database/index.js';
@@ -24,18 +24,20 @@ import {
   type TenantIdentity,
   type ValidationScope,
 } from '../platform/kernel/index.js';
-import { createTenant, createTestDatabase, giveHomeNode, publishLegalRulesets } from './index.js';
 import {
-  createAuditIsca,
-  type AuditIsca,
-  type ChainSerializer,
-} from '../modules/audit-isca/index.js';
+  createTenant,
+  createTestDatabase,
+  giveHomeNode,
+  publishLegalRulesets,
+  testAuditIsca,
+} from './index.js';
+import { type AuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
 import {
   createCatalog,
   provisionCatalog,
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
-import { fiscalDz, rulesetDefects, type FiscalDz } from '../modules/fiscal-dz/index.js';
+import { fiscalDz, type FiscalDz } from '../modules/fiscal-dz/index.js';
 import {
   createInventory,
   provisionInventory,
@@ -82,15 +84,7 @@ export async function createWorld(
   const cache = createMemoryCache(() => clock.now.getTime());
   await publishLegalRulesets(t);
   const serializers: ChainSerializer[] = [];
-  const auditIsca = createAuditIsca({
-    db,
-    own: { kind: 'CLOUD' },
-    sealKey: generateKeyPairSync('ed25519').privateKey,
-    serializers,
-    rulesetDefects,
-    tenants: async () => [...rights.keys()],
-    clock: () => clock.now,
-  });
+  const auditIsca = testAuditIsca(db, { serializers, clock: () => clock.now });
   const audit = auditIsca.calls;
   const tiers = new Map<string, string | null>();
 
@@ -268,6 +262,7 @@ export async function createWorld(
     audit,
     customer,
     inventory: stock.inventory,
+    vanStock: stock.vanStock,
     catalog: products.catalog,
     async close() {
       await server.close();
