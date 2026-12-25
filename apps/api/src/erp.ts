@@ -16,6 +16,7 @@ import {
   g50Serializer,
   type DeclarationProbe,
 } from './modules/fiscal-dz/index.js';
+import { createImportD10, importPreflight } from './modules/import-d10/index.js';
 import {
   createInventory,
   createPackagingDeposits,
@@ -93,9 +94,10 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
-  cashVanPreflight,
   accountingPreflight,
   commissionsPreflight,
+  cashVanPreflight,
+  importPreflight,
 ];
 
 /** What a new company starts with. */
@@ -166,6 +168,12 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
+  const commissions = createCommissions({
+    db,
+    auditIsca: audit,
+    partners,
+    collections: treasury.collections,
+  });
   const salesDeps: SalesDeps = {
     db,
     audit,
@@ -180,12 +188,6 @@ export function createErp(parts: {
     },
     settlement: treasury.calls,
   };
-  const commissions = createCommissions({
-    db,
-    auditIsca: audit,
-    partners,
-    collections: treasury.collections,
-  });
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
@@ -212,6 +214,14 @@ export function createErp(parts: {
     stock.module,
     packaging.module,
     purchasing.module,
+    createImportD10({
+      db,
+      audit,
+      fiscal: fiscalDz,
+      partners,
+      inventory: stock.inventory,
+      purchases: purchasing.purchases,
+    }),
     createSales(salesDeps),
     treasury.module,
     createCashVan({
@@ -227,7 +237,24 @@ export function createErp(parts: {
       catalog: catalog.catalog,
     }),
     commissions.module,
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz, commissions: commissions.source }),
+    createPayrollHr({
+      db,
+      files,
+      audit,
+      fiscal: fiscalDz,
+      commissions: commissions.source,
+    }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
     createScfAccounting({
       db,
       snapshots,

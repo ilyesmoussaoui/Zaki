@@ -11,16 +11,17 @@ import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { commissions } from './commissions.js';
 import { clients } from './clients.js';
+import { imports } from './imports.js';
 import { payroll } from './payroll.js';
-import { company } from './company.js';
 import { customFields } from './custom-fields.js';
+import { company } from './company.js';
 import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
 import { prints } from './prints.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
-import { salesReps } from './sales-reps.js';
 import { server } from './server.js';
+import { salesReps } from './sales-reps.js';
 import { stock } from './stock.js';
 import { tours } from './tours.js';
 import { treasury } from './treasury.js';
@@ -84,21 +85,22 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
-  company,
-  sales,
-  salesReps,
   customFields,
   printTemplates,
   prints,
+  sales,
+  company,
+  salesReps,
   purchasing,
+  imports,
   stock,
   treasury,
   fiscal,
   tours,
-  commissions,
   payroll,
   accounting,
   server,
+  commissions,
 ];
 
 export function createState(): MockState {

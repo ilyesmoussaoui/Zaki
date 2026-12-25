@@ -322,6 +322,9 @@ async function checked(
       })
     : null;
   if (input.correctsId && !corrects) throw invalidField('correctsId', 'unknown');
+  if (corrects?.importFileId && !(await repo.hasGoods(tx, corrects.id))) {
+    throw new AppError('purchasing.belongs_to_import');
+  }
 
   const products = new Map(
     (
@@ -457,7 +460,7 @@ function lotFacts(line: Input['lines'][number], fail: (field: string, code: stri
     expiryDate: ends && dateColumn(ends),
   };
 }
-const addDays = (day: string, days: number): string => {
+export const addDays = (day: string, days: number): string => {
   const date = dateColumn(day);
   date.setUTCDate(date.getUTCDate() + days);
   return dateText(date);
