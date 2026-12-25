@@ -66,18 +66,19 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'credit-notes', paper: 'avoir' },
     { key: 'commissions', module: 'sales_commissions', phase: 4 },
   ]),
-  section('purchases', { module: 'wholesale_core' }, 2, [
+  section('purchases', { module: 'wholesale_core' }, null, [
     { key: 'orders' },
     { key: 'receipts' },
     { key: 'invoices' },
     { key: 'suppliers' },
   ]),
-  section('stock', { module: 'wholesale_core' }, 2, [
+  section('stock', { module: 'wholesale_core' }, null, [
     { key: 'products' },
     { key: 'price-lists' },
     { key: 'levels' },
     { key: 'counts' },
     { key: 'transfers', paper: 'transfert', module: 'multi_warehouse' },
+    { key: 'warehouses', module: 'multi_warehouse' },
     { key: 'lots', module: 'batch_fefo', phase: 4 },
     { key: 'deposits', module: 'packaging_deposits', phase: 4 },
   ]),
@@ -86,7 +87,7 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'statements' },
     { key: 'verifications' },
   ]),
-  section('treasury', { module: 'wholesale_core' }, 3, [
+  section('treasury', { module: 'wholesale_core' }, null, [
     { key: 'cashboxes' },
     { key: 'payments' },
     { key: 'checks', flag: 'enable_check_portfolio' },
@@ -100,17 +101,28 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'vans' },
   ]),
   section('import', { module: 'import_d10' }, 5, [{ key: 'files' }, { key: 'landed-costs' }]),
-  section('payroll', { module: 'payroll_hr' }, 5, [
-    { key: 'employees' },
-    { key: 'attendance' },
-    { key: 'payslips' },
-    { key: 'declarations' },
+  section('payroll', { module: 'payroll_hr' }, null, [
+    { key: 'payslips', permission: ['payroll.salary.read'] },
+    { key: 'employees', permission: ['payroll.employee.read'] },
+    { key: 'attendance', permission: ['payroll.attendance.read'] },
+    { key: 'leave', permission: ['payroll.attendance.read'] },
+    { key: 'rubriques', permission: ['payroll.rubrique.read'] },
+    { key: 'declarations', permission: ['payroll.declaration.read'] },
+    { key: 'rules', permission: ['payroll.attendance.read'] },
   ]),
-  section('accounting', { module: 'scf_accounting' }, 5, [
+  section('accounting', { module: 'scf_accounting', permission: ['accounting.entry.read'] }, null, [
     { key: 'journals' },
     { key: 'ledger' },
     { key: 'trial-balance' },
+    { key: 'lettering' },
+    { key: 'statements' },
     { key: 'periods' },
+    { key: 'chart' },
+    {
+      key: 'portal',
+      flag: 'enable_accountant_portal',
+      permission: ['accounting.portal.read'],
+    },
   ]),
   // Compliance has no switch: these two sections are never gated by a module.
   section('fiscal', {}, 3, [
@@ -126,6 +138,12 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
   ]),
 ];
 
+/** The customer's own fields, on every form that has some. */
+export const CUSTOM_FIELDS: SurfaceGate = {
+  module: 'wholesale_core',
+  flag: 'enable_custom_fields',
+};
+
 /** Behind the user's own name in the header, not in the menu of the company's work. */
 export const SETTINGS_SECTION: SurfaceSection = {
   key: 'settings',
@@ -136,6 +154,13 @@ export const SETTINGS_SECTION: SurfaceSection = {
       { key: 'workstation' },
       { key: 'users', permission: ['auth.user.read'] },
       { key: 'roles', permission: ['auth.role.read'] },
+      { key: 'fields', ...CUSTOM_FIELDS, permission: ['custom_fields.field.manage'] },
+      {
+        key: 'templates',
+        module: 'wholesale_core',
+        flag: 'enable_custom_print_templates',
+        permission: ['printing.template.manage'],
+      },
     ] satisfies (SurfaceGate & { key: string })[]
   ).map((page) => ({
     ...page,

@@ -9,11 +9,12 @@ import {
 } from '../../../platform/kernel/index.js';
 import { addDays, fromDbDate, toDbDate } from '../domain/calendar.js';
 import { invalidField } from '../domain/errors.js';
-import { D, sum, text4, ZERO } from '../domain/money.js';
+import { D, owedOf, sum, text4, ZERO } from '../domain/money.js';
 import { requireClient } from '../repository/clients.js';
 import { requireDocument, takeDraft, type DocumentRow } from '../repository/documents.js';
 import type { CollectResult, SalesDeps } from '../ports.js';
 import { assessment } from './assess.js';
+import { packagingUseCases } from './packaging.js';
 import { planPayment, type PlannedPayment } from './payment.js';
 import { freezeCosts, postingUseCases } from './posting.js';
 import { validationRules, type Approvals } from './rules.js';
@@ -30,6 +31,7 @@ export function validationUseCases(deps: SalesDeps) {
   const assess = assessment(deps);
   const rules = validationRules(deps);
   const posting = postingUseCases(deps);
+  const packaging = packagingUseCases(deps);
 
   /** Treasury writes the receipts. The duty it charges is the one printed on the invoice. */
   async function collect(
@@ -96,8 +98,9 @@ export function validationUseCases(deps: SalesDeps) {
 
       const taxes = await rules.requireSameTotals(tx, v, document, ruleset, body.expectedTotalTtc);
       await rules.requireSources(tx, v, document);
+      await packaging.requireSame(tx, v, document);
       const payment = body.payment
-        ? planPayment(await fiscal.rulesetOn(tx, v.fiscalDate), body.payment, D(document.totalTtc))
+        ? planPayment(await fiscal.rulesetOn(tx, v.fiscalDate), body.payment, owedOf(document))
         : null;
       let approvals: Approvals = {};
       let reasons: ReadonlyMap<string, string> = new Map();
@@ -109,10 +112,11 @@ export function validationUseCases(deps: SalesDeps) {
       const released = await assess.released(tx, v, document);
 
       await posting.writeParties(tx, v, document, client);
-      await posting.writeLegalFields(tx, v, document, ruleset, reasons, payment, approvals);
+      await posting.writeLegalFields(tx, v, document, client, ruleset, reasons, payment, approvals);
       const legal = await fiscal.allocateNumber(tx, v, { documentType: type, issueDate: date });
       const moved = await posting.moveStock(tx, v, document);
-      const costs = await freezeCosts(tx, document, moved);
+      await packaging.move(tx, v, document);
+      const costs = await freezeCosts(deps, tx, v, document, moved);
       const entryId = await posting.postAccounts(tx, v, document, taxes, legal, ruleset.id);
       if (released.gt(ZERO)) {
         await ledger.adjustExposure(tx, v, {

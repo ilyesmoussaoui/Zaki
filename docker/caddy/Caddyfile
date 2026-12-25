@@ -29,6 +29,15 @@
 	redir /van /van/ 308
 	redir /super-admin /super-admin/ 308
 
+	# The public certificate of a local authority. The desktop application reads it once, and a
+	# person compares its code. With a public certificate there is no such file.
+	handle /zaki-certificate.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+
 	# The app for drivers' phones, which open it without a network once installed.
 	handle_path /van/* {
 		root * /srv/mobile-van

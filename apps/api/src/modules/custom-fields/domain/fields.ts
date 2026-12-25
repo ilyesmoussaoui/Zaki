@@ -19,6 +19,7 @@ export interface FieldDefinition {
     readonly maxLength: number | null;
   };
   readonly isRequired: boolean;
+  readonly defaultValue: CustomFieldValue;
 }
 
 export type FieldProblem =
@@ -85,15 +86,17 @@ export function checkValue(
 
 /**
  * What a record will hold after an edit. Values of retired fields are kept untouched, and never
- * accepted from outside.
+ * accepted from outside. A new record (`previous` null) starts with the proposed values.
  */
 export function mergeValues(
   definitions: readonly FieldDefinition[],
-  previous: CustomFieldValues,
+  previous: CustomFieldValues | null,
   input: CustomFieldValues,
   options: { readonly allowMissing: boolean },
 ): { values: CustomFieldValues; problems: { key: string; problem: FieldProblem }[] } {
-  const values = { ...previous };
+  const values: CustomFieldValues = previous
+    ? { ...previous }
+    : Object.fromEntries(definitions.map((field) => [field.key, field.defaultValue]));
   const problems: { key: string; problem: FieldProblem }[] = [];
   const known = new Map(definitions.map((field) => [field.key, field]));
   for (const [key, value] of Object.entries(input)) {
@@ -102,7 +105,7 @@ export function mergeValues(
       problems.push({ key, problem: 'unknown_field' });
       continue;
     }
-    const checked = checkValue(field, value, previous[key]);
+    const checked = checkValue(field, value, previous?.[key]);
     if ('problem' in checked) problems.push({ key, problem: checked.problem });
     else values[key] = checked.value;
   }

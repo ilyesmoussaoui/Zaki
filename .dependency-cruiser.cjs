@@ -5,7 +5,7 @@ const LAYERS = {
   2: ['inventory'],
   3: ['purchasing', 'sales-wholesale'],
   4: ['treasury'],
-  5: ['cash-van', 'import-d10', 'payroll-hr'],
+  5: ['sales-commissions', 'cash-van', 'import-d10', 'payroll-hr'],
   6: ['scf-accounting', 'reports-exports', 'super-admin', 'node-sync'],
 };
 const MODULES = 'apps/api/src/modules';

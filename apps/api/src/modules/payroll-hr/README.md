@@ -22,6 +22,9 @@ createPayrollHr({ db, files, audit: audit.calls, fiscal: fiscalDz });
 - A validated run writes one `IRG_WITHHELD` tax entry, dated the last day of its month, and
   publishes `payroll.run.validated.v1`. Nobody else needs to read these tables.
 
+- `commissions` is optional: a `CommissionSource` (see `ports.ts`) says which closed commission
+  statements are due and marks them paid when a run is validated.
+
 ## How pay is computed
 
 1. `domain/time.ts` counts the month. A working day without a record was worked, so attendance is
@@ -45,6 +48,9 @@ createPayrollHr({ db, files, audit: audit.calls, fiscal: fiscalDz });
   import the file again.
 - Salaries, bank accounts and advances need `payroll.salary.read`. The journal names the changed
   fields and never their values.
+
+- Commissions are paid by the ordinary run of a month, through the variable `COMMISSIONS`. If no
+  rubrique of a payslip pays them, or if the rep has no payslip, they stay due and the run warns.
 
 ## To confirm with an accountant
 

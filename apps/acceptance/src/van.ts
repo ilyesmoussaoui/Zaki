@@ -23,7 +23,7 @@ export async function createOffice() {
       audit: p.audit,
       fiscal: p.fiscal,
       stock: p.vanStock,
-      treasury: p.treasury,
+      treasury: p.treasury.calls,
       sales: createVanSales(p),
       catalog: p.catalog,
       partners: p.partners,

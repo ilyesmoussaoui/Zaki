@@ -27,9 +27,6 @@ export interface LineActions {
   update: (key: string, change: Partial<Omit<DraftLine, 'key'>>) => void;
   nextUnit: (line: DraftLine) => void;
   chooseWarehouse: (line: DraftLine) => void;
-  /** Goods of an avoir keep the price of their invoice. */
-  priceEditable: boolean;
-  unitEditable: boolean;
 }
 
 export function toneOf(row: LineRow): RowTone | undefined {
@@ -43,12 +40,12 @@ export function toneOf(row: LineRow): RowTone | undefined {
 export function useLineColumns({
   warehouses,
   actions,
-  credit = false,
+  shortages,
 }: {
   warehouses: ReadonlyMap<string, string>;
   actions?: LineActions;
-  /** An avoir moves goods back: a short stock means nothing there. */
-  credit?: boolean;
+  /** Products that the server refused for lack of stock. */
+  shortages?: ReadonlySet<string>;
 }): EntryColumn<LineRow>[] {
   const t = useT();
   const name = useNames();
@@ -61,6 +58,8 @@ export function useLineColumns({
     if (row.isFreeGoods) return <b className="font-semibold text-ok">{t('line.free')}</b>;
     // Warnings are for whoever can still act on them.
     if (!actions) return null;
+    if (row.productId !== null && shortages?.has(row.productId))
+      return <b className="font-semibold text-stamp">{t('line.stockShort')}</b>;
     const warnings = row.figures?.warnings ?? [];
     if (warnings.includes('LOT_EXPIRED'))
       return <b className="font-semibold text-stamp">{t('line.lotExpired')}</b>;
@@ -74,7 +73,7 @@ export function useLineColumns({
         </b>
       );
     }
-    if (warnings.includes('STOCK_SHORT') && !credit)
+    if (warnings.includes('STOCK_SHORT'))
       return <b className="font-semibold text-warn">{t('line.stockShort')}</b>;
     if (warnings.includes('PRICE_OVERRIDDEN'))
       return <span className="text-ink2">{t('line.priceChanged')}</span>;
@@ -163,7 +162,7 @@ export function useLineColumns({
             )}
           </span>
         ),
-      ...(actions?.unitEditable
+      ...(actions
         ? {
             pick: {
               label: (row: LineRow) => t('line.unitOf', { product: what(row) }),
@@ -216,7 +215,7 @@ export function useLineColumns({
         const price = row.unitPriceHt ?? row.figures?.unitPriceHt;
         return price !== undefined && <Amount value={price} />;
       },
-      ...(actions?.priceEditable
+      ...(actions
         ? {
             edit: {
               label: (row: LineRow) => t('line.priceOf', { product: what(row) }),
@@ -247,7 +246,7 @@ export function useLineColumns({
         const rate = row.isFreeGoods ? '100' : (row.discountRate ?? row.figures?.discountRate);
         return rate !== undefined && !isZero(rate) && <Rate value={rate} />;
       },
-      ...(actions?.priceEditable
+      ...(actions
         ? {
             edit: {
               label: (row: LineRow) => t('line.discountOf', { product: what(row) }),

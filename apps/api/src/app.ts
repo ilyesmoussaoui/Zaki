@@ -175,6 +175,7 @@ export function createApp(parts: AppParts): App {
             log: parts.log ?? silent,
             clock: () => new Date(),
           },
+          version: config.version,
         }),
       ],
       sessions: auth.sessions,
@@ -193,6 +194,11 @@ export function createApp(parts: AppParts): App {
       ...localParts(parts),
       identity: parts.server,
       entitlements: local,
+      provisionCompany: async (tx, company) =>
+        provisionCompany(tx, {
+          ...company,
+          snapshot: await entitlements.snapshots.current(company.tenantId, company.now),
+        }),
     });
     return { ...app, modules: [...app.modules, node] };
   }

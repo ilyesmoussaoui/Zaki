@@ -1,4 +1,4 @@
-import { createPdfRenderer } from '@zaki/print/node';
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
 import { cashVanPreflight, createCashVan } from './modules/cash-van/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
@@ -27,7 +27,7 @@ import {
   stockTransferPrint,
   stockValueOn,
 } from './modules/inventory/index.js';
-import { createPartners } from './modules/partners/index.js';
+import { createPartners, customerBalanceOn, supplierBalanceOn } from './modules/partners/index.js';
 import {
   createPayrollHr,
   payrollPreflight,
@@ -41,12 +41,14 @@ import {
   purchaseReader,
   supplierSettlements,
 } from './modules/purchasing/index.js';
+import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
 import {
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
   openCashDaysProbe,
   transactionSerializer,
+  treasuryBalancesOn,
 } from './modules/treasury/index.js';
 import {
   clientDirectory,
@@ -60,12 +62,17 @@ import {
   uninvoicedDeliveries,
   type SalesDeps,
 } from './modules/sales-wholesale/index.js';
-import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import {
-  createReports,
+  createOwnerBoard,
+  createReportsExports,
   ownerAlertsPreflight,
   type OwnerDeps,
 } from './modules/reports-exports/index.js';
+import {
+  accountingPreflight,
+  createScfAccounting,
+  periodLockSerializer,
+} from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Cache } from './platform/cache/index.js';
 import type { Database } from './platform/database/index.js';
@@ -93,6 +100,8 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   payrollPreflight,
   ownerAlertsPreflight,
   cashVanPreflight,
+  accountingPreflight,
+  commissionsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -125,10 +134,12 @@ export function createErp(parts: {
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
+  readonly version: string;
   readonly owner: Pick<OwnerDeps, 'messaging' | 'signingKey' | 'log' | 'clock'>;
 }): ApiModule[] {
-  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, owner } = parts;
+  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version, owner } = parts;
   const audit = auditIsca.calls;
+  const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
@@ -162,12 +173,19 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
+  const commissions = createCommissions({
+    db,
+    auditIsca: audit,
+    partners,
+    collections: treasury.collections,
+  });
   const salesDeps: SalesDeps = {
     db,
     audit,
     partners,
     catalog: catalog.catalog,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
     fiscal: fiscalDz,
     quota: {
       take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
@@ -178,9 +196,9 @@ export function createErp(parts: {
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
-    openCashDaysProbe,
     uninvoicedDeliveries,
     purchasesNotEntered,
+    openCashDaysProbe,
   ];
   return [
     createCompany({ db, files }),
@@ -204,25 +222,48 @@ export function createErp(parts: {
       sales: createVanSales(salesDeps),
       catalog: catalog.catalog,
     }),
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    commissions.module,
+    createPayrollHr({
+      db,
+      files,
+      audit,
+      fiscal: fiscalDz,
+      commissions: commissions.source,
+    }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
     createScfAccounting({
       db,
       snapshots,
       auditIsca: audit,
       partners,
-      subLedgers: { stockValue: stockValueOn },
+      subLedgers: {
+        customers: customerBalanceOn,
+        suppliers: supplierBalanceOn,
+        stockValue: stockValueOn,
+        treasury: treasuryBalancesOn,
+      },
     }),
     createCustomFields({
       db,
       company: companyPrintSource(files),
       sources: {
         ...treasury.prints,
-        ...salesPrintSources({ partners }),
+        ...salesPrintSources({ partners, deposits: packaging.deposits }),
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
-      renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
+      renderer,
     }),
-    createReports({ db, snapshots, partners, ...owner }),
+    createOwnerBoard({ db, snapshots, partners, ...owner }),
   ];
 }

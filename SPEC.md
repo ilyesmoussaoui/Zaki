@@ -382,7 +382,7 @@ sequenceDiagram
 
 ### 11.5 Hybrid local servers
 
-The local server is the only writer for its dossiers. It sends facts up continuously, and the cloud keeps a read-only copy for the owner dashboard, countersigned seals and disaster recovery. Moving a dossier between cloud and local is a deliberate handover: stop writes, sync fully, sign the transfer on both sides, change `home_node_id`, resume. The main series continues because there is still one writer at any time.
+The local server is the only writer for its dossiers. It sends every change up in signed, hash-linked batches, and the cloud keeps a read-only copy for the owner dashboard, countersigned seals and disaster recovery. Moving a customer to a server, or replacing a lost one, always creates a new node: it opens its own hash chain and, for the rest of the year, its own number series, and the old ones are closed. See [on-premise.md](docs/spec/on-premise.md).
 
 ## 12. Optional modules
 
@@ -394,7 +394,7 @@ Each attaches through a hook. The core never names them.
 | `batch_fefo` | `lotAllocator` strategy on stock issue | Earliest expiry first, skipping expired and blocked lots; manual choice is logged. Alerts at 90, 60 and 30 days |
 | `packaging_deposits` | Line-level companion entry | A separate ledger of quantity and value per partner and packaging type. Never part of merchandise revenue |
 | `cash_van_dsd` | Van as warehouse and cashbox; sync | Section 11. Day ends with stock and cash reconciliation; a shortage is assigned to the driver or written off by permission |
-| `sales_commissions` | `treasury.payment.allocated`, `treasury.check.bounced` | Earned on collected cash only, by tier. A bounced check takes it back |
+| `sales_commissions` | none: a month is read from the ledger when it is opened | Earned on collected cash only, by tier. A bounced check takes it back |
 | `import_d10` | `landedCost` strategy on goods receipt | Charges allocated by value, weight or volume; the rounding remainder goes to the largest line. Recoverable TVA is excluded from cost |
 | `payroll_hr` | `payroll.run.validated`; tax entries for IRG | Rubriques with formulas, CSV attendance, CNAS, CACOBATPH, IRG, ATS and DAS exports |
 | `scf_accounting` | Listens to all validated events | Posting rules map event types to accounts. Debit must equal credit. Failed postings queue for the accountant; they never block a sale |
@@ -521,7 +521,7 @@ Screens, tokens and interaction are specified in [docs/design/](docs/design/).
 | | Cloud SaaS | On-premise |
 |---|---|---|
 | Setting | `ZAKI_ROLE=cloud` | `ZAKI_ROLE=local`, `COMPOSE_PROFILES=backup` |
-| Certificate | Public | Local authority, installed on PCs by the desktop installer |
+| Certificate | Public | Local authority. The desktop application asks once to compare its code; a browser needs the certificate installed |
 | Files | Volume on the server, copied by the backup job | Same |
 | Backup | Managed point-in-time recovery | Nightly verified dump to a second disk, plus the cloud replica |
 | Update | Rolling | One command: backup, migrate, restart. A failed migration restores the previous version |

@@ -2,9 +2,10 @@ import type { TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext } from '../../../platform/kernel/index.js';
 import type { PrintPartyInput } from '@zaki/print';
 import type { PrintSources } from '../../custom-fields/index.js';
-import { age, type Partners } from '../../partners/index.js';
+import { age } from '../../partners/index.js';
 import { fromDbDate, fromNullableDate } from '../domain/calendar.js';
 import { D, text4 } from '../domain/money.js';
+import type { SalesDeps } from '../ports.js';
 import { findClient } from '../repository/clients.js';
 import { findDocuments, type DocumentRow } from '../repository/documents.js';
 import { buyerOf, sellerOf, type Party } from './parties.js';
@@ -28,9 +29,11 @@ const printed = (party: Party): PrintPartyInput => ({
 /** What `custom-fields` puts on paper for sales. */
 export function salesPrintSources({
   partners,
-}: {
-  readonly partners: Partners;
-}): Pick<PrintSources, 'salesDocument' | 'clientStatement'> {
+  deposits,
+}: Pick<SalesDeps, 'partners' | 'deposits'>): Pick<
+  PrintSources,
+  'salesDocument' | 'clientStatement'
+> {
   /** Frozen at validation. A draft shows the files as they are now. */
   async function partiesOf(tx: TenantTx, d: DossierContext, row: DocumentRow) {
     const frozen = (role: 'SELLER' | 'BUYER') =>
@@ -81,6 +84,7 @@ export function salesPrintSources({
         orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
         select: { type: true, number: true, issueDate: true },
       });
+      const packaging = (await deposits.read(tx, [id])).get(id) ?? [];
       const isCollected = await wasCollected(tx, d, row);
       return {
         type: 'SALES_DOCUMENT',
@@ -124,7 +128,14 @@ export function salesPrintSources({
         totalTva: row.totalTva.toFixed(4),
         totalTtc: row.totalTtc.toFixed(4),
         stampDuty: row.stampDuty.toFixed(4),
-        netPayable: row.totalTtc.plus(row.stampDuty).plus(row.packagingDepositTotal).toFixed(4),
+        deposits: packaging.map((item) => ({
+          label: item.nameFr,
+          labelAr: item.nameAr,
+          quantity: item.quantity,
+          unitDeposit: item.unitDeposit,
+          amount: item.amount,
+        })),
+        netPayable: row.netPayable.toFixed(4),
         amountInWordsFr: row.amountInWordsFr,
         amountInWordsAr: row.amountInWordsAr,
         payment: row.paymentMode && {

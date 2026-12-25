@@ -1,0 +1,62 @@
+[package]
+name = "zaki-desktop"
+version = "1.0.0"
+description = "Zaki on an office computer: printers, scanners and an offline copy."
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[lib]
+name = "zaki_desktop"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+aes-gcm = "0.10"
+base64 = "0.22"
+hidapi = { version = "2.6", default-features = false, features = ["linux-static-hidraw", "windows-native"] }
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = { version = "4.10", default-features = false }
+sha2 = "0.10"
+tauri = { version = "2.13", features = [] }
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+thiserror = "2"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Data_Pdf",
+  "Foundation",
+  "Graphics",
+  "Graphics_Imaging",
+  "Storage_Streams",
+  "UI",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Printing",
+  "Win32_Storage_Xps",
+  "Win32_System_WinRT",
+] }
+
+[dev-dependencies]
+rcgen = "0.14"
+tempfile = "3"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4

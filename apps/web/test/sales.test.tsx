@@ -2,7 +2,7 @@ import { makeSnapshot } from '@zaki/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, createClient, type ApiClient } from '@zaki/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DraftStore, newKey } from '../src/sales/draft.js';
 import { open } from './helpers.js';
 
@@ -98,6 +98,11 @@ describe('scanning', () => {
   it('counts a second scan on the same line', async () => {
     await blankInvoice();
     const scanner = userEvent.setup({ delay: null });
+    // Keys 10 ms apart, as a scanner sends them, however busy the machine running the test is.
+    let time = performance.now();
+    const clock = vi.spyOn(Event.prototype, 'timeStamp', 'get');
+    clock.mockImplementation(() => (time += 10));
+    onTestFinished(() => clock.mockRestore());
     const { PRODUCTS } = await import('../mock/world.js');
     const code = PRODUCTS[0]?.packagings[1]?.barcodes[0]?.code ?? '';
     await scanner.keyboard(`${code}{Enter}`);
@@ -159,9 +164,12 @@ describe('a validated invoice', () => {
     await waitFor(() => {
       expect(window.location.pathname).toMatch(/credit-notes/);
     });
-    expect(await screen.findByLabelText('Quantité, TOP-0500')).toBeTruthy();
-    expect(screen.queryByLabelText('Prix unitaire HT, TOP-0500')).toBeNull();
+    await screen.findByText(/ne se modifie pas/);
+    expect(await screen.findByText('TOP-0500')).toBeTruthy();
+    expect(screen.queryByLabelText('Quantité, TOP-0500')).toBeNull();
     expect(screen.queryByRole('combobox', { name: /Référence, désignation/ })).toBeNull();
+    await user.keyboard('{F9}');
+    expect(await screen.findByText(/^AV-\d{4}-\d+$/)).toBeTruthy();
   });
 });
 

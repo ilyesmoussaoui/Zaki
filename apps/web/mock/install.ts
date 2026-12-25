@@ -7,10 +7,18 @@ import {
 import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
+import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
 import { clients } from './clients.js';
 import { owner } from './owner.js';
+import { payroll } from './payroll.js';
+import { customFields } from './custom-fields.js';
+import { fiscal } from './fiscal.js';
+import { printTemplates } from './print-templates.js';
+import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
+import { server } from './server.js';
+import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
 import type { MockState } from './state.js';
@@ -39,6 +47,8 @@ const PRO = makeSnapshot({
     'block_expired_batches',
     'enable_telegram_owner_alerts',
     'enable_whatsapp_owner_alerts',
+    'enable_custom_fields',
+    'enable_custom_print_templates',
   ],
 });
 const PLANS: Record<string, EntitlementSnapshot> = {
@@ -62,12 +72,30 @@ const PLANS: Record<string, EntitlementSnapshot> = {
       'enable_promo_free_units',
       'enable_telegram_owner_alerts',
       'enable_whatsapp_owner_alerts',
+      'enable_auto_scf_posting',
+      'enable_accountant_portal',
+      'enable_custom_fields',
+      'enable_custom_print_templates',
     ],
   }),
 };
 
 /** One line per area, from `mock/<area>.ts`. */
-const AREAS: readonly MockArea[] = [catalog, clients, sales, treasury, owner];
+const AREAS: readonly MockArea[] = [
+  catalog,
+  clients,
+  customFields,
+  printTemplates,
+  sales,
+  purchasing,
+  stock,
+  treasury,
+  fiscal,
+  payroll,
+  accounting,
+  server,
+  owner,
+];
 
 export function createState(): MockState {
   const system = Object.entries(SYSTEM_ROLES).map(([code, role]): Role => ({
@@ -137,7 +165,7 @@ export function createState(): MockState {
       legalName: 'EURL Tell Blida',
       legalNameAr: 'م.ذ.ش.و تل البليدة',
       isDefault: false,
-      permissions: ['company.dossier.read'],
+      permissions: ['company.dossier.read', 'accounting.entry.read', 'accounting.portal.read'],
     },
   ];
   return {

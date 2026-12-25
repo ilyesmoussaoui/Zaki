@@ -950,6 +950,7 @@ export const hrDeclaration = z.object({
   createdAt: instant,
   createdBy: z.string().nullable(),
 });
+export type ProducedFile = z.infer<typeof hrDeclaration>;
 export const dasRow = z.object({
   employeeId: uuid,
   code: z.string(),

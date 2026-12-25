@@ -5,6 +5,7 @@ import { inventoryErrors } from './errors/inventory.js';
 import { purchasingErrors } from './errors/purchasing.js';
 import { salesErrors } from './errors/sales.js';
 import { treasuryErrors } from './errors/treasury.js';
+import { commissionErrors } from './errors/commissions.js';
 import { fiscalErrors } from './errors/fiscal.js';
 import { printingErrors } from './errors/printing.js';
 import { payrollErrors } from './errors/payroll.js';
@@ -21,6 +22,7 @@ export const ERRORS = {
   ...purchasingErrors,
   ...salesErrors,
   ...treasuryErrors,
+  ...commissionErrors,
   ...fiscalErrors,
   ...printingErrors,
   ...payrollErrors,

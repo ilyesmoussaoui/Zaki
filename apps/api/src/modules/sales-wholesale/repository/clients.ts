@@ -2,6 +2,7 @@ import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import { AppError, encodeCursor, type DossierContext } from '../../../platform/kernel/index.js';
+import { readCustomFields } from '../../custom-fields/index.js';
 import { matching } from '../../partners/index.js';
 import { exposureView, NO_BALANCE, type Balance, type CreditTerms } from '../domain/credit.js';
 import { invalidField } from '../domain/errors.js';
@@ -218,6 +219,7 @@ export async function readClient(tx: TenantTx, s: Scope, id: string): Promise<Cl
       email,
       isPrimary,
     })),
+    customFields: readCustomFields(row.customFields),
     warnings: [
       ...identityWarnings(row),
       ...(sharesNif ? [{ field: 'nif', code: 'used_by_other_client' as const }] : []),

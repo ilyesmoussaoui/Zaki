@@ -7,9 +7,10 @@ import { Redirect, Route, Switch } from 'wouter';
 import { LanguageChoice } from '../language.js';
 import { Big, Screen } from '../ui/kit.js';
 import { AlertsScreen } from './alerts.js';
-import { call, callContext, session, useAction, type Me } from './api.js';
+import { call, callContext, session, type Me } from './api.js';
 import { BoardScreen } from './board.js';
 import { LoginScreen } from './login.js';
+import { useLogout } from './logout.js';
 import { useT } from './messages.js';
 import { OWNER_PATH, rememberOwner } from './place.js';
 
@@ -102,17 +103,6 @@ function Boards({ me }: { me: Me }) {
       <Redirect to={OWNER_PATH} replace />
     </Switch>
   );
-}
-
-/** Signs out, and forgets that this phone was the owner's. */
-export function useLogout() {
-  return useAction(session.logout, {
-    onDone: () => {
-      rememberOwner(false);
-      // A full reload drops every figure from memory.
-      window.location.reload();
-    },
-  });
 }
 
 /** The company did not buy the board, or this person may not see it. */

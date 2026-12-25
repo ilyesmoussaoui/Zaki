@@ -41,7 +41,7 @@ describe('the board', () => {
     expect(screen.getByRole('link', { name: 'SARL Hamma Distribution' })).toBeTruthy();
     expect(screen.getByText('Lots proches de l’expiration')).toBeTruthy();
     expect(screen.getByText('Chèques en portefeuille')).toBeTruthy();
-    expect(screen.getAllByText('Ouvrir le document').length).toBe(1);
+    expect(screen.getAllByText('Voir le détail').length).toBe(2);
   });
 
   it('leaves out the subjects of modules and options that are off', async () => {

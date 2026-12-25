@@ -37,8 +37,8 @@ beforeEach(async () => {
     requestId: 'test',
     now: new Date('2027-03-10T09:00:00Z'),
     fiscalDate: '2027-03-10',
-    // The ledger reads neither the rights nor the chain.
-    entitlements: {} as EntitlementSnapshot,
+    // Every switch is off. The ledger reads neither the rights nor the chain.
+    entitlements: { modules: {}, flags: {} } as EntitlementSnapshot,
     nodeId: await newId(t),
     chainId: await newId(t),
   };

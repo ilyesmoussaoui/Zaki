@@ -163,7 +163,7 @@ lifecycle = ACTIVE → as resolved | READ_ONLY → no writes except avoirs, clos
 | `batch_fefo` | `wholesale_core` | inventory | Phase 4 |
 | `packaging_deposits` | `wholesale_core` | inventory | Phase 4 |
 | `cash_van_dsd` | `multi_warehouse` | cash-van | Phase 4 |
-| `sales_commissions` | `wholesale_core` | sales-wholesale | Phase 4 |
+| `sales_commissions` | `wholesale_core` | sales-commissions | Phase 4 |
 | `owner_alerts` | `wholesale_core` | reports-exports | Phase 4 |
 | `import_d10` | `wholesale_core` | import-d10 | Phase 5 |
 | `payroll_hr` | none | payroll-hr | Phase 5 |
@@ -225,9 +225,9 @@ One exception, agreed in Phase 1: `super-admin` writes the vendor's configuratio
 | Layer | Modules |
 |---|---|
 | 6 | `super-admin`, `reports-exports`, `scf-accounting` |
-| 5 | `cash-van`, `import-d10`, `payroll-hr` |
+| 5 | `sales-commissions` (plans, months, what reps are owed), `cash-van`, `import-d10`, `payroll-hr` |
 | 4 | `treasury` |
-| 3 | `sales-wholesale` (owns client terms, sales documents, commissions), `purchasing` (owns supplier terms, purchase documents) |
+| 3 | `sales-wholesale` (owns client terms, sales documents, reps and drivers), `purchasing` (owns supplier terms, purchase documents) |
 | 2 | `inventory` (stock ledger, PMP, lots, deposits) |
 | 1 | `catalog-colisage`, `partners` (owns partners, ledger, allocations, balances) |
 | 0 | `company` (its own settings), `entitlements`, `auth-rbac`, `custom-fields`, `fiscal-dz`, `audit-isca` |

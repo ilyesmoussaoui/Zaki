@@ -1,7 +1,7 @@
 import { defineAreaMessages } from '../messages.js';
 
 const fr = {
-  'alert.open': 'Ouvrir le document',
+  'alert.open': 'Voir le détail',
   'alerts.title': 'Alertes',
   'alerts.history': 'Historique',
   'alerts.settings': 'Réglages',
@@ -96,7 +96,7 @@ const fr = {
 } as const;
 
 export const { catalogs, useT } = defineAreaMessages(fr, {
-  'alert.open': 'فتح الوثيقة',
+  'alert.open': 'عرض التفاصيل',
   'alerts.title': 'التنبيهات',
   'alerts.history': 'السجل',
   'alerts.settings': 'الإعدادات',

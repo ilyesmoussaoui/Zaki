@@ -61,9 +61,9 @@ export async function customFieldsToSave(
   const { entity, input, previous, isDraft = false } = request;
   const before = readCustomFields(previous);
   const isNew = previous === null || previous === undefined;
-  if (!isOn(caller) || (input === undefined && (!isNew || isDraft))) return before;
+  if (!isOn(caller) || (input === undefined && !isNew)) return before;
   const definitions = await activeFields(tx, caller.tenantId, entity);
-  const { values, problems } = mergeValues(definitions, before, input ?? {}, {
+  const { values, problems } = mergeValues(definitions, isNew ? null : before, input ?? {}, {
     allowMissing: isDraft,
   });
   if (problems.length) {

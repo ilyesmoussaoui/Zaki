@@ -25,7 +25,7 @@ for name in db_superuser_password db_owner_password db_app_password \
   chmod 0444 "$dir/$name"
 done
 # Tokens given by Telegram and Meta. Empty until someone pastes them in: that service is then
-# simply not offered. See apps/api/src/modules/reports-exports/README.md.
+# simply not offered. See apps/api/src/modules/reports-exports/owner/README.md.
 for name in telegram_bot_token whatsapp_token; do
   [ -e "$dir/$name" ] || : > "$dir/$name"
   chmod 0444 "$dir/$name"

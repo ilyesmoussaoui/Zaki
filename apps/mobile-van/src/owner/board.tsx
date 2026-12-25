@@ -29,8 +29,8 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { LanguageChoice } from '../language.js';
 import { Big, Screen, Sheet } from '../ui/kit.js';
-import { useLogout } from './app.js';
 import { useApi, type Me } from './api.js';
+import { useLogout } from './logout.js';
 import { useT } from './messages.js';
 import { OWNER_PATH } from './place.js';
 

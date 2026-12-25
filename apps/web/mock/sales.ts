@@ -223,6 +223,7 @@ function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
     },
     totalHt: ht,
     totalTtc: ttc,
+    owedAmount: ttc,
     costTotal: cost,
     marginTotal: subtract(ht, cost),
     credit: {
@@ -261,6 +262,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     issueDate: TODAY,
     dueDate: type === 'FACTURE' ? day(client.paymentTermDays) : null,
     salesRepId: null,
+    customFields: { quai: 'B2', fragile: true },
     clientId,
     clientCode: client.code,
     clientName: client.legalName,
@@ -268,6 +270,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     channel: 'OFFICE',
     totalHt: '0',
     totalTtc: '0',
+    owedAmount: '0',
     settledAmount: '0',
     creditedAmount: '0',
     settlementStatus: 'UNPAID',
@@ -291,6 +294,8 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     notes: null,
     internalNotes: null,
     lines: [],
+    packagingDeposits: [],
+    packagingDepositTotal: '0',
     taxes: [],
     totals: {
       grossHt: '0',
@@ -406,6 +411,8 @@ function seed(): Doc[] {
     correctsId: credited.id,
   });
   credited.creditedAmount = avoir.totalTtc;
+  credited.settledAmount = avoir.totalTtc;
+  credited.settlementStatus = 'PARTIAL';
   credited.cancellationStatus = 'PARTIALLY_CREDITED';
   chainOf(credited, avoir);
 
@@ -614,7 +621,7 @@ export const sales: MockArea = () => [
         params: { expected: body.expectedTotalTtc, actual: doc.totalTtc },
       });
     }
-    if (doc.credit?.isExceeded && !body.payment && !approval) {
+    if (doc.type !== 'AVOIR' && doc.credit?.isExceeded && !body.payment && !approval) {
       throw new MockProblem('sales.credit_limit_exceeded', {
         params: { limit: doc.credit.before.limit, exposureAfter: doc.credit.exposureAfter },
         approvable: 'sales.credit_limit.override',
@@ -643,6 +650,10 @@ export const sales: MockArea = () => [
       const origin = DOCUMENTS.find((item) => item.id === doc.correctsId);
       if (origin) {
         origin.creditedAmount = add(origin.creditedAmount, doc.totalTtc);
+        const settled = add(origin.settledAmount, doc.totalTtc);
+        const full = compare(settled, origin.totalTtc) >= 0;
+        origin.settledAmount = full ? origin.totalTtc : settled;
+        origin.settlementStatus = full ? 'PAID' : 'PARTIAL';
         origin.cancellationStatus =
           compare(origin.creditedAmount, origin.totalTtc) >= 0 ? 'CANCELLED' : 'PARTIALLY_CREDITED';
       }
@@ -692,8 +703,20 @@ export const sales: MockArea = () => [
   route(api.salesDocuments.creditNote, ({ params, body }) => {
     const source = documentOf(params.id);
     if (source.cancellationStatus === 'CANCELLED') throw new MockProblem('resource.invalid_state');
-    return follow(source, 'AVOIR', {
-      avoirKind: 'FULL',
+    const { lines } = body;
+    const credited: Doc = lines
+      ? {
+          ...source,
+          lines: lines.map((wish) => {
+            const line = found(source.lines.find(({ id }) => id === wish.lineId));
+            return 'amountHt' in wish
+              ? { ...line, packagingId: null, quantity: '1', unitPriceHt: wish.amountHt }
+              : { ...line, quantity: wish.quantity };
+          }),
+        }
+      : source;
+    return follow(credited, 'AVOIR', {
+      avoirKind: lines ? 'PARTIAL' : 'FULL',
       avoirReason: body.reason,
       correctsId: source.id,
       notes: body.note ?? null,
