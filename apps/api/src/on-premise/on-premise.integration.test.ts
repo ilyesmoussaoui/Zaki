@@ -26,12 +26,13 @@ const record = (t: TestDatabase, app: App, who: Customer, now = new Date()) => {
     });
   });
 };
+const partner = ({ tenantId }: Customer, code: string) => ({
+  ...{ tenantId, code },
+  legalName: `EURL ${code}`,
+  isCustomer: true,
+});
 const addPartner = async (t: TestDatabase, who: Customer, code: string) =>
-  t.db.withTenant(who, (tx) =>
-    tx.partner.create({
-      data: { tenantId: who.tenantId, code, legalName: `EURL ${code}`, isCustomer: true },
-    }),
-  );
+  t.db.withTenant(who, (tx) => tx.partner.create({ data: partner(who, code) }));
 const partners = (t: TestDatabase, who: Customer) =>
   t
     .sql<{ code: string }>('SELECT code FROM partners WHERE tenant_id = $1 ORDER BY code', [
@@ -139,15 +140,34 @@ describe('a customer who moves from the cloud to their own server', () => {
 
   it('never applies half a batch', async () => {
     const before = await contentOf(w.t, who);
-    await addPartner(server.t, who, 'C006');
-    await addPartner(server.t, who, 'C007');
+    // In one transaction, which is never split. Two could travel in two batches, and the cloud
+    // would be right to keep the first.
+    await server.t.db.withTenant(who, async (tx) => {
+      await tx.partner.create({ data: partner(who, 'C006') });
+      await tx.partner.create({ data: partner(who, 'C007') });
+    });
     // Something in the cloud stands in the way of the second row.
     await w.t.sql(`ALTER TABLE partners ADD CONSTRAINT ck_test CHECK (code <> 'C007')`);
-    await expect(running.sync()).rejects.toMatchObject({ code: 'node.batch_refused' });
-    expect(await contentOf(w.t, who)).toEqual(before);
-    await w.t.sql('ALTER TABLE partners DROP CONSTRAINT ck_test');
+    try {
+      await expect(running.sync()).rejects.toMatchObject({ code: 'node.batch_refused' });
+      expect(await contentOf(w.t, who)).toEqual(before);
+    } finally {
+      await w.t.sql('ALTER TABLE partners DROP CONSTRAINT ck_test');
+    }
     await running.sync();
     expect(await contentOf(w.t, who)).toEqual(await contentOf(server.t, who));
+  });
+
+  it('leaves its waiting work to the server', async () => {
+    await server.t.sql(
+      `INSERT INTO audit_exports (tenant_id, dossier_id, id, period_start, period_end, retain_until)
+       VALUES ($1, $2, gen_random_uuid(), '2026-01-01', '2026-01-31', '2036-01-31')`,
+      [who.tenantId, who.dossierId],
+    );
+    await running.sync();
+    expect(await contentOf(w.t, who)).toEqual(await contentOf(server.t, who));
+    expect(await server.t.db.tenantsWithQueuedPacks()).toEqual([who.tenantId]);
+    expect(await w.t.db.tenantsWithQueuedPacks()).toEqual([]);
   });
 
   it('receives the vendor’s changes at the next contact', async () => {

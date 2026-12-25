@@ -101,11 +101,11 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
-  ownerAlertsPreflight,
   accountingPreflight,
   commissionsPreflight,
   cashVanPreflight,
   importPreflight,
+  ownerAlertsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -172,6 +172,7 @@ export function createErp(parts: {
   });
   const treasury = createTreasury({
     db,
+    files,
     partners,
     fiscalDz,
     auditIsca: audit,

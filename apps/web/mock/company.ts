@@ -10,8 +10,10 @@ const LOGO = Uint8Array.from(
   (letter) => letter.charCodeAt(0),
 );
 
+/** Every file added so far, for the areas that show one again. */
+export const files = new Map<string, { name: string; mimeType: string; bytes: Uint8Array }>();
+
 export const company: MockArea = () => {
-  const files = new Map<string, { name: string; mimeType: string; bytes: Uint8Array }>();
   const logoFileId = uuid();
   files.set(logoFileId, { name: 'logo.png', mimeType: 'image/png', bytes: LOGO });
   let profile: Answer<typeof api.company.read> = {

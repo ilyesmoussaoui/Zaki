@@ -7,7 +7,9 @@ Client ERP, for the browser and inside the Tauri desktop shell. Served at `/`.
 | `pnpm dev` | Against the API on port 3000 |
 | `pnpm dev:mock` | Invented company in the browser, no server. `?plan=essentiel\|pro\|tout` changes what was bought, `?etat=normal\|lecture\|support\|grace\|deconnecte` how the account stands. Passwords `provisoire`, `bloque` and `incorrect` show the special cases of the login. |
 
-**Adding a screen:** the page is already in `packages/ui/src/surface.ts` with its module, flag or permission. Write the component in `src/screens/` and add its path to `SCREENS` in `src/shell/shell.tsx`. Menu, address, Alt keys and Ctrl+K follow by themselves. Declare the keys of the screen with `useShortcuts`; they appear in the bottom bar.
+**Adding a screen:** see "Adding an area" below. Menu, address, Alt keys and Ctrl+K follow from `packages/ui/src/surface.ts`. Declare the keys of a screen with `useShortcuts`; they appear in the bottom bar.
+
+**The main button** is a `PrimaryAction`, one per screen: F9 to finish, `combo="F3"` to start something new. A document that prints adds `PrintAction` from `src/shared/printing.tsx` (Ctrl+P); the paper and language chosen are kept per workstation.
 
 Buttons that write are shown only when `useSession().can(endpoint)` allows the call. The API still decides.
 

@@ -26,6 +26,7 @@ import { useAction, useApi, useApiPages } from '../api.js';
 import { add, isPositive, isZero, multiply, quotient, round, typing } from '../decimal.js';
 import { SupplierPicker } from '../pickers/index.js';
 import { useSession } from '../session.js';
+import { useDownload } from '../shared/download.js';
 import { FilePick, type PickedFile } from '../shared/file-pick.js';
 import { FilterSelect, LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
@@ -45,6 +46,7 @@ export function Expenses() {
   const t = useT();
   const name = useNames();
   const { can } = useSession();
+  const { busy, download } = useDownload();
   const [categoryId, setCategoryId] = useState('ALL');
   const [period, setPeriod] = useState<Period>('month');
   const [open, setOpen] = useState<'new' | 'categories' | null>(null);
@@ -117,6 +119,25 @@ export function Expenses() {
       figure: true,
       cell: (row) => <Amount value={row.amountTtc} className="font-semibold" />,
     },
+    {
+      key: 'receipt',
+      header: t('expense.receipt'),
+      share: 0.8,
+      cell: (row) =>
+        row.receiptFileId && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={t('expense.receiptOf', { label: row.label })}
+            className="font-medium text-carbon underline underline-offset-3"
+            onClick={() => {
+              void download(api.expenses.receipt, { params: { id: row.id } });
+            }}
+          >
+            {t('expense.receipt')}
+          </button>
+        ),
+    },
   ];
   const all = categories.data?.items ?? [];
   const manages = can(api.expenseCategories.create);
@@ -151,7 +172,7 @@ export function Expenses() {
     >
       <PagedTable
         pages={expenses}
-        minWidth={980}
+        minWidth={1040}
         label={t('expense.title')}
         columns={columns}
         rowKey={(row) => row.id}

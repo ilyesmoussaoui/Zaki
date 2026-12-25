@@ -31,7 +31,12 @@ import {
   withdrawCheck,
 } from './use-cases/checks.js';
 import { closeDay, previewClosing } from './use-cases/closing.js';
-import { createCategory, createExpense, updateCategory } from './use-cases/expenses.js';
+import {
+  createCategory,
+  createExpense,
+  readReceipt,
+  updateCategory,
+} from './use-cases/expenses.js';
 import { allocatePayment, pay, quotePayment, refund, reversePayment } from './use-cases/pay.js';
 import {
   cancelSchedule,
@@ -120,6 +125,9 @@ export function treasuryRoutes(deps: TreasuryDeps): Route[] {
     ),
     route(api.expenses.get, ({ params }, ctx) =>
       read(ctx, (tx, c) => readExpense(tx, c, partners, params.id)),
+    ),
+    route(api.expenses.receipt, ({ params }, ctx) =>
+      read(ctx, (tx, c) => readReceipt(deps, tx, c, params.id)),
     ),
     routeOnce(api.expenses.create, ({ body }, ctx, tx) => createExpense(deps, tx, ctx, body)),
 

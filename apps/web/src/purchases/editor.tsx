@@ -29,6 +29,7 @@ import { useAllPages } from '../shared/all-pages.js';
 import { useAutosave } from '../shared/autosave.js';
 import { ChoiceDialog } from '../shared/choice-dialog.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
+import { InView } from '../shared/in-view.js';
 import { useNames } from '../shared/names.js';
 import { ChoiceFact, DateFact, SheetHead, TextFact } from '../shared/sheet.js';
 import { useNextUnit } from '../shared/units.js';
@@ -37,7 +38,7 @@ import { DetailsDialog, PrintedTvaDialog } from './details-dialog.js';
 import { KINDS, SUPPLIERS, type Purchase, type PurchaseType } from './documents.js';
 import { newKey, oneMore, PurchaseStore, type PurchaseDraftLine } from './draft.js';
 import { LotDialog } from './lot-dialog.js';
-import { PackagingDialog } from './packaging-dialog.js';
+import { PackagingBox, PackagingDialog } from '../packaging/index.js';
 import { toneOf, usePurchaseColumns, type PurchaseRow } from './lines.js';
 import { useT } from './messages.js';
 import { LinkStrip, PurchaseTotals, SupplierBlock, useNetLabel } from './parts.js';
@@ -134,6 +135,12 @@ export function PurchaseEditor({
   const [current, setCurrent] = useState<string | null>(null);
   const toEntry = () => {
     entry.current?.focus();
+  };
+  const supplierNumber = useRef<HTMLInputElement>(null);
+  /** The number on the supplier's paper is typed first. An order has none, and goes to its lines. */
+  const afterSupplier = () => {
+    if (supplierNumber.current?.value === '') supplierNumber.current.focus();
+    else toEntry();
   };
   useEffect(() => {
     if (!record.data || store.snapshot().supplier) return;
@@ -267,10 +274,13 @@ export function PurchaseEditor({
   const lotLine = type !== 'BON_COMMANDE' && currentLine?.tracksLots ? currentLine : undefined;
   const validate = async () => {
     if (busy) return;
-    if (globalThis.document.activeElement instanceof HTMLElement) {
-      globalThis.document.activeElement.blur();
+    const typing = globalThis.document.activeElement;
+    if (typing instanceof HTMLElement) typing.blur();
+    const refused = container.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (refused) {
+      refused.focus();
+      return;
     }
-    if (container.current?.querySelector('[aria-invalid="true"]')) return;
     if (!supplier) {
       setChoosing(true);
       return;
@@ -296,6 +306,7 @@ export function PurchaseEditor({
       // Nobody validates a total they have not seen.
       if (wasPending && shown !== undefined && compare(shown, saved.netPayable) !== 0) {
         toast(t('validate.newTotal', { total: formatAmount(saved.netPayable) }));
+        if (typing instanceof HTMLElement) typing.focus();
         return;
       }
       const done = await call(api.purchaseDocuments.validate, {
@@ -303,6 +314,9 @@ export function PurchaseEditor({
         body: { version: saved.version },
       }).catch((error: unknown) => {
         setRefusal(error);
+        if (problemOf(error).code === 'purchasing.supplier_reference_missing') {
+          supplierNumber.current?.focus();
+        }
       });
       if (!done) return;
       toast(t('validate.done', { number: done.number ?? '' }));
@@ -400,30 +414,13 @@ export function PurchaseEditor({
                 <PurchaseTotals document={document} />
               </Box>
               {crates && (
-                <Box
-                  title={t('packaging.title')}
-                  action={
-                    <Button
-                      variant="quiet"
-                      className="text-[13px]"
-                      onClick={() => {
-                        setOpen('packaging');
-                      }}
-                    >
-                      {t('action.edit')}
-                    </Button>
-                  }
-                >
-                  <p className="text-ink2">
-                    {t(
-                      document.packagingDepositsTyped
-                        ? 'packaging.typed'
-                        : (document.packagingDeposits?.length ?? 0) > 0
-                          ? 'packaging.computed'
-                          : 'packaging.none',
-                    )}
-                  </p>
-                </Box>
+                <PackagingBox
+                  items={document.packagingDeposits}
+                  typed={document.packagingDepositsTyped ?? false}
+                  onEdit={() => {
+                    setOpen('packaging');
+                  }}
+                />
               )}
               {credit && (
                 <Box title={t('return.title')}>
@@ -460,7 +457,7 @@ export function PurchaseEditor({
                   store.setSupplier({ id: chosen.id, name: chosen.legalName });
                   setChoosing(false);
                   setRefusal(null);
-                  toEntry();
+                  afterSupplier();
                 }}
                 {...(supplier
                   ? {
@@ -485,7 +482,18 @@ export function PurchaseEditor({
             )
           }
           facts={
-            <div className="grid w-full max-w-[330px] content-start">
+            <div
+              className="grid w-full max-w-[330px] content-start"
+              onKeyDown={(event) => {
+                // Enter goes from field to field, then to the lines, as it does in the grid.
+                if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+                event.preventDefault();
+                const fields = [...event.currentTarget.querySelectorAll('input')];
+                const next = fields[fields.indexOf(event.target) + 1];
+                if (next) next.focus();
+                else toEntry();
+              }}
+            >
               {order ? (
                 <DateFact
                   label={t('head.expectedOn')}
@@ -497,11 +505,12 @@ export function PurchaseEditor({
               ) : (
                 <>
                   <TextFact
+                    ref={supplierNumber}
                     label={t('head.supplierNumber')}
                     value={header.supplierNumber ?? ''}
-                    onChange={(supplierNumber) => {
+                    onChange={(typed) => {
                       setRefusal(null);
-                      store.setHeader({ supplierNumber: supplierNumber || null });
+                      store.setHeader({ supplierNumber: typed || null });
                     }}
                   />
                   <DateFact
@@ -547,7 +556,11 @@ export function PurchaseEditor({
             }}
           />
         )}
-        {refused && <ErrorNotice error={refusal} />}
+        {refused && (
+          <InView>
+            <ErrorNotice error={refusal} />
+          </InView>
+        )}
         {!refused && identity && supplier && (
           <Notice
             tone="warn"
@@ -645,7 +658,8 @@ export function PurchaseEditor({
       )}
       {open === 'packaging' && document && (
         <PackagingDialog
-          document={document}
+          items={document.packagingDeposits}
+          isTyped={document.packagingDepositsTyped ?? false}
           onSave={(items) => {
             store.setPackaging(items);
             setOpen(null);
