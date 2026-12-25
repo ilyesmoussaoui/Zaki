@@ -193,7 +193,7 @@ export function draftingUseCases(deps: SalesDeps) {
       priceTierId: header.priceTierId,
       // Goods that come from an earlier document keep the price agreed there.
       lines: asked.flatMap(({ input, product, packaging, source }, key) =>
-        product && packaging && !source && !input.isFreeGoods
+        product && packaging && !source
           ? [
               {
                 key: `${key}`,
@@ -206,7 +206,9 @@ export function draftingUseCases(deps: SalesDeps) {
       ),
     });
     const priceOf = new Map(priced.lines.map((line) => [line.key, line]));
-    const ids = await newIds(tx, asked.length + priced.freeGoods.length);
+    // Goods given by hand show their normal price, but earn no bonus of their own.
+    const gifts = priced.freeGoods.filter((gift) => !asked[Number(gift.forKey)]?.input.isFreeGoods);
+    const ids = await newIds(tx, asked.length + gifts.length);
     const idAt = (index: number) => {
       const id = ids[index];
       if (!id) throw new Error('One id was made for every line');
@@ -260,7 +262,7 @@ export function draftingUseCases(deps: SalesDeps) {
         lots: input.lots ?? [],
       };
     });
-    const bonuses = await bonusLines(tx, d, header, client, priced.freeGoods, defaultCode);
+    const bonuses = await bonusLines(tx, d, header, client, gifts, defaultCode);
     return [
       ...lines,
       ...bonuses.map((bonus, index) => ({

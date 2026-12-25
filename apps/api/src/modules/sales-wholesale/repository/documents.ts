@@ -21,7 +21,26 @@ const everything = {
       salesLineLinksAsTargetLine: {
         include: {
           sourceLine: {
-            select: { id: true, documentId: true, unitPriceHt: true, discountRate: true },
+            select: {
+              id: true,
+              documentId: true,
+              quantity: true,
+              packagingQuantity: true,
+              unitPriceHt: true,
+              discountRate: true,
+              unitCost: true,
+              document: {
+                select: {
+                  type: true,
+                  status: true,
+                  fulfilmentStatus: true,
+                  issueDate: true,
+                  deliveryDate: true,
+                  totalHt: true,
+                  globalDiscountAmount: true,
+                },
+              },
+            },
           },
         },
       },

@@ -1,7 +1,12 @@
 import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
-import type { TenantTx } from '../../../platform/database/index.js';
-import { AppError, type DossierContext } from '../../../platform/kernel/index.js';
+import { recordAudit, type TenantTx } from '../../../platform/database/index.js';
+import {
+  AppError,
+  inDossier,
+  type DossierContext,
+  type TenantContext,
+} from '../../../platform/kernel/index.js';
 import { addDays, fromDbDate, monthOf, monthRange, toDbDate } from '../domain/calendar.js';
 import { invalidField } from '../domain/errors.js';
 import { D, round2, sum, text4, ZERO, type Money } from '../domain/money.js';
@@ -184,7 +189,8 @@ export function conversionUseCases(
     },
 
     /** The rest of an order will not be delivered. What was reserved for it is free again. */
-    async close(tx: TenantTx, d: DossierContext, id: string): Promise<void> {
+    async close(tx: TenantTx, ctx: TenantContext, id: string, reason: string): Promise<void> {
+      const d = inDossier(ctx);
       const v = await audit.begin(tx, d);
       const order = await requireDocument(tx, d.dossierId, id);
       const isOpen = order.fulfilmentStatus === 'OPEN' || order.fulfilmentStatus === 'PARTIAL';
@@ -198,7 +204,14 @@ export function conversionUseCases(
       );
       await tx.salesDocument.updateMany({
         where: { id, dossierId: d.dossierId },
-        data: { fulfilmentStatus: 'CLOSED', version: { increment: 1 } },
+        data: { fulfilmentStatus: 'CLOSED' },
+      });
+      await recordAudit(tx, ctx, {
+        action: 'sales.order.closed',
+        entityType: 'sales_document',
+        entityId: id,
+        reason,
+        after: { number: order.number },
       });
     },
 
