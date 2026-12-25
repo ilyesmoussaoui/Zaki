@@ -305,7 +305,7 @@ export const ladderText = (results: readonly LadderResult[]): Breakdown['ladders
       from: s.from,
       rate: s.rate,
       base: toAmount(s.base),
-      amount: s.amount.toFixed(4),
+      amount: toAmount(s.amount),
     })),
   }));
 
@@ -326,6 +326,7 @@ const detailOf = (
   ladders: b.ladders.map(({ familyId, ...ladder }) => ({
     ...ladder,
     family: familyRef(book.families, familyId),
+    tiers: b.terms.ladders.find((l) => l.familyId === familyId)?.tiers ?? [],
   })),
   adjustments: b.adjustments.map(({ month, before, after }) => ({
     month,

@@ -8,6 +8,7 @@ import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
 import { catalog } from './catalog.js';
+import { commissions } from './commissions.js';
 import { clients } from './clients.js';
 import { company } from './company.js';
 import { fiscal } from './fiscal.js';
@@ -70,6 +71,7 @@ const AREAS: readonly MockArea[] = [
   stock,
   treasury,
   fiscal,
+  commissions,
 ];
 
 export function createState(): MockState {

@@ -65,7 +65,11 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'invoices', paper: 'facture' },
     { key: 'credit-notes', paper: 'avoir' },
     { key: 'reps', permission: ['sales.rep.read'] },
-    { key: 'commissions', module: 'sales_commissions', phase: 4 },
+    {
+      key: 'commissions',
+      module: 'sales_commissions',
+      permission: ['commissions.statement.read', 'commissions.own.read'],
+    },
   ]),
   section('purchases', { module: 'wholesale_core' }, null, [
     { key: 'orders' },

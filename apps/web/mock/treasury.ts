@@ -386,6 +386,7 @@ const CATEGORIES: Answer<typeof api.expenseCategories.list>['items'] = (
     ['ENTRETIEN', 'Entretien et réparations', 'صيانة وإصلاح', '615'],
     ['TELECOM', 'Téléphone et Internet', 'هاتف وإنترنت', '626'],
     ['BUREAU', 'Fournitures de bureau', 'لوازم مكتبية', null],
+    ['COMMISSIONS', 'Commissions sur ventes', 'عمولات البيع', '641'],
   ] as const
 ).map(([code, nameFr, nameAr, glAccountCode]) => ({
   id: uuid(),
