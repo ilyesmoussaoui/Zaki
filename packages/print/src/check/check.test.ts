@@ -77,6 +77,10 @@ describe('hostile CSS', () => {
     ['p{margin-left:calc(0px - 500px)}', 'CSS_VALUE_NOT_ALLOWED'],
     ['p{color:red!important}', 'CSS_VALUE_NOT_ALLOWED'],
     ['.zk-mark{color:red}', 'CSS_SELECTOR_NOT_ALLOWED'],
+    // The same names, spelled with escapes that a browser reads and the lists above do not.
+    ['.\\7a k-mark{color:red}', 'CSS_SELECTOR_NOT_ALLOWED'],
+    [':is(.\\7ak-mark){color:red}', 'CSS_SELECTOR_NOT_ALLOWED'],
+    ['p{color:transpar\\65nt}', 'CSS_VALUE_NOT_ALLOWED'],
     ['[class^=zk]{color:red}', 'CSS_SELECTOR_NOT_ALLOWED'],
     ['p::before{color:red}', 'CSS_SELECTOR_NOT_ALLOWED'],
     [':root{color:red}', 'CSS_SELECTOR_NOT_ALLOWED'],

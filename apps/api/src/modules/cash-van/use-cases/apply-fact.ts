@@ -4,7 +4,7 @@ import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import type { ValidationScope } from '../../../platform/kernel/index.js';
 import type { ChainStamp } from '../../audit-isca/index.js';
 import { D, text4 } from '../../catalog-colisage/index.js';
-import type { Fact, FactOf, ReceiptFact, VisitFact } from '../domain/facts.js';
+import type { Fact, FactOf, MoneyFact, ReceiptFact, VisitFact } from '../domain/facts.js';
 import { numberValueOf } from '../domain/records.js';
 import type { CashVanDeps, ReportedAnomaly } from '../ports.js';
 
@@ -42,6 +42,10 @@ export async function applyFact(i: Import, fact: Fact): Promise<Finding[]> {
       findings.push({ ...(row as ReportedAnomaly), entityType, entityId });
     }
   };
+  // The phone's last act was to close the tour, and the office may have counted it since.
+  if (i.tour.status === 'RETURNED' || i.tour.status === 'RECONCILED') {
+    throw new ForeignRecord('tour.status');
+  }
   const chain = await stampsOf(i);
 
   switch (fact.type) {
@@ -89,6 +93,7 @@ export async function applyFact(i: Import, fact: Fact): Promise<Finding[]> {
       const { transaction, categoryId } = fact.data;
       const category = await i.tx.expenseCategory.findFirst({ where: { id: categoryId } });
       if (!category || !transaction.payment) throw new ForeignRecord('categoryId');
+      await requireOwnMoney(i, transaction, 'EXPENSE');
       const { anomalies } = await i.deps.treasury.importTransaction(
         i.tx,
         i.device,
@@ -154,6 +159,31 @@ const details = ({ tour, deviceCode }: Import, number: string | null) => ({
   expense: null,
 });
 
+/**
+ * A driver holds one drawer and hands in checks. A signed record that moves any other money would
+ * let whoever has the phone empty the office's cashboxes on paper.
+ */
+async function requireOwnMoney(
+  { tx, tour }: Import,
+  { account, kind, direction, method }: MoneyFact,
+  expected: MoneyFact['kind'],
+): Promise<void> {
+  const ways = { CUSTOMER_RECEIPT: 'IN', EXPENSE: 'OUT', CASH_DIFFERENCE: null } as const;
+  const way = ways[expected];
+  if (kind !== expected) throw new ForeignRecord('transaction.kind');
+  if (way && direction !== way) throw new ForeignRecord('transaction.direction');
+  if (method === 'CASH') {
+    if (account.id !== tour.vehicle.cashboxId) throw new ForeignRecord('transaction.account');
+    return;
+  }
+  if (expected !== 'CUSTOMER_RECEIPT') throw new ForeignRecord('transaction.method');
+  const portfolio = await tx.treasuryAccount.findFirst({
+    where: { id: account.id, dossierId: tour.dossierId, kind: 'CHECK_PORTFOLIO' },
+    select: { id: true },
+  });
+  if (!portfolio) throw new ForeignRecord('transaction.account');
+}
+
 async function importReceipt(
   i: Import,
   { transaction, settles }: ReceiptFact,
@@ -162,6 +192,7 @@ async function importReceipt(
 ): Promise<void> {
   const { payment, instrument } = transaction;
   if (!payment) throw new ForeignRecord('receipt.transaction.payment');
+  await requireOwnMoney(i, transaction, 'CUSTOMER_RECEIPT');
   const { anomalies } = await i.deps.treasury.importTransaction(
     i.tx,
     i.device,
@@ -244,6 +275,7 @@ async function importClosing(
     throw new ForeignRecord('closing.account');
   }
   if (difference) {
+    await requireOwnMoney(i, difference, 'CASH_DIFFERENCE');
     const stamp = await chain.next();
     const { anomalies } = await i.deps.treasury.importTransaction(
       i.tx,

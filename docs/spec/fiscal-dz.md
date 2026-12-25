@@ -130,10 +130,10 @@ The hash covers a text, so two programs must produce exactly the same text.
 
 | Record type | Contents, besides ids and `schema` |
 |---|---|
-| `sales_document` | Type, number, series, dates, seller and buyer legal snapshot, authorisation of BL, lines (SKU, label, quantity, unit, price, discount, TVA code and rate, net), totals by rate, TTC, payment terms, links to source documents, reason for an avoir, tax entries, ruleset code, version and `content_sha256`, user id |
+| `sales_document` | Type, number, series, dates, seller and buyer legal snapshot, authorisation of BL, lines (SKU, label, quantity, unit, price, discount, TVA code and rate, net), totals by rate, TTC, payment terms, links to source documents, reason for an avoir, ruleset code, version and `content_sha256`, user id |
 | `purchase_document` | Same shape, supplier's own number, internal number |
 | `stock_operation` | Header, movements (product id, because a SKU can be corrected later; lot, quantity, unit cost, value, PMP after). The cost fields are `null` when a van device issues the operation |
-| `treasury_transaction` | Method, amount (cash really moved, stamp duty included), reference, allocations, stamp duty (base, tranches, rate, duty before cap, duty), tax entries, ruleset |
+| `treasury_transaction` | Method, amount (cash really moved, stamp duty included), reference, allocations, stamp duty (base, tranches, rate, duty before cap, duty), ruleset |
 | `daily_closing` | Section 8 |
 | `payroll_run` | Period, slips with every rubrique, totals, ruleset |
 | `g50_filing` | Period, all lines, credit carried, filing reference |
@@ -142,7 +142,7 @@ The hash covers a text, so two programs must produce exactly the same text.
 
 **Van costs.** A device never knows costs. After sync, the home node appends its own `COST_ASSIGNMENT` stock operation, with zero quantity, which names each device movement (operation id and line) and gives its unit cost and the PMP after. The device's row keeps its `null` costs for ever, so `ROW_MISMATCH` stays valid. A movement is costed once; a correction is a new operation that names the one it replaces. Margin and stock value reports read the latest assignment, and list movements not yet costed.
 
-Settled amount, print count and cancellation status are **not** hashed: they are derived from other hashed records. Uploaded files are represented by their SHA-256.
+Settled amount, print count and cancellation status are **not** hashed: they are derived from other hashed records. Tax entries are not either: the hashed totals by rate and the stamp duty say the same, and the verifier compares both. Uploaded files are represented by their SHA-256.
 
 ---
 
@@ -189,9 +189,9 @@ It runs in the API, as a command, and offline inside the export pack.
 | `DATE_REGRESSION` | `issue_date` never decreases within a series |
 | `RULESET_MISMATCH` | The ruleset hash equals the published one |
 | `SEAL_MISMATCH`, `SIGNATURE_INVALID` | Seals and signatures are valid |
-| `TOTALS_MISMATCH` | Totals recomputed from the lines are equal |
+| `TOTALS_MISMATCH` | Totals recomputed from the lines are equal. The tax entries and the partners' ledger, which are derived and not hashed, still say what the hashed records say |
 
-The report names the first broken record and never repairs anything.
+The report names the first broken record and never repairs anything. A record whose parts are gone is a finding, not an error. Records without any chain refuse the check with `audit.chain_missing` and block the returns.
 
 ### 4.5 Test vectors
 Checked with independent Python and Node implementations.
