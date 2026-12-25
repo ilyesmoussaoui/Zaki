@@ -25,6 +25,7 @@ import { PrimaryAction } from '../shell/primary-action.js';
 import { hrefOf, NEXT, type Purchase } from './documents.js';
 import { lineFrom } from './draft.js';
 import { usePurchaseColumns, type PurchaseRow } from './lines.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 import { LinkStrip, PurchaseStatus, PurchaseTotals, SupplierBlock } from './parts.js';
 
@@ -180,6 +181,13 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
           </p>
         )}
       </Workspace>
+      {(document.type === 'BON_COMMANDE' || document.type === 'BON_RECEPTION') && (
+        <PrintAction
+          endpoint={api.prints.purchaseDocument}
+          id={document.id}
+          papers={['A4', 'A5']}
+        />
+      )}
       {usual ? (
         <PrimaryAction
           busy={convert.isPending}

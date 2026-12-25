@@ -161,6 +161,7 @@ const fr = {
   'draft.discardText': 'Un brouillon n’a pas de numéro : rien ne manquera dans la série.',
 
   'validate.run': 'Valider',
+  'validate.print': 'Valider et imprimer',
   'validate.empty': 'Ajoutez au moins une ligne.',
   'validate.newTotal': 'Nouveau total : {total}. Appuyez encore sur F9 pour valider.',
 
@@ -360,6 +361,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'draft.discardText': 'لا رقم للمسودة: لن ينقص شيء من التسلسل.',
 
   'validate.run': 'مصادقة',
+  'validate.print': 'مصادقة وطباعة',
   'validate.empty': 'أضف سطرا واحدا على الأقل.',
   'validate.newTotal': 'المجموع الجديد: {total}. اضغط F9 مرة أخرى للمصادقة.',
 

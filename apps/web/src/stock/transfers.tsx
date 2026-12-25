@@ -37,6 +37,7 @@ import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { figureCell, keyed, lineOf, packFields, useGoodsColumns, type GoodsLine } from './goods.js';
 import { useWarehouses } from './use-warehouses.js';
+import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 
 const TRANSFERS = '/stock/transfers';
@@ -691,6 +692,11 @@ function TransferView({ document }: { document: Api.StockTransfer }) {
           ))}
         </ul>
       )}
+      <PrintAction
+        endpoint={api.prints.stockTransfer}
+        id={document.id}
+        papers={['A4', 'A5', 'THERMAL_80', 'THERMAL_58']}
+      />
       {mayReceive && (
         <PrimaryAction
           busy={receive.isPending}

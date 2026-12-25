@@ -24,7 +24,7 @@ const KEYS: readonly CustomKey[] = [
 ];
 
 /** The fonts of this page as data: the preview frame may not load anything, as in production. */
-async function embeddedFonts(): Promise<string> {
+export async function embeddedFonts(): Promise<string> {
   const faces = [...document.styleSheets]
     .flatMap((sheet) => [...sheet.cssRules])
     .filter((rule) => rule instanceof CSSFontFaceRule);

@@ -40,7 +40,7 @@ export interface MockRoute {
 /** Declares one route. Its shape is checked by the compiler and again on every call. */
 export function route<E extends Endpoint>(
   endpoint: E,
-  handle: (request: MockRequest<E>) => ResponseOf<E>,
+  handle: (request: MockRequest<E>) => ResponseOf<E> | Promise<ResponseOf<E>>,
 ): MockRoute {
   return {
     endpoint,

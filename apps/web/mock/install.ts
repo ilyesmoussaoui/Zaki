@@ -16,6 +16,7 @@ import { company } from './company.js';
 import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
+import { prints } from './prints.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
 import { salesReps } from './sales-reps.js';
@@ -88,6 +89,7 @@ const AREAS: readonly MockArea[] = [
   salesReps,
   customFields,
   printTemplates,
+  prints,
   purchasing,
   stock,
   treasury,
