@@ -1,0 +1,230 @@
+import { Prisma, type TenantTx } from '../../platform/database/index.js';
+import { FOLD_FROM, FOLD_TO, dateColumn, fold, likePattern } from './support.js';
+
+const productParts = {
+  baseUnit: true,
+  productPackagings: {
+    where: { archivedAt: null },
+    include: { productBarcodes: { orderBy: [{ isPrimary: 'desc' }, { code: 'asc' }] } },
+    orderBy: { baseQuantity: 'asc' },
+  },
+} satisfies Prisma.ProductInclude;
+export type ProductRow = Prisma.ProductGetPayload<{ include: typeof productParts }>;
+export type PackagingRow = ProductRow['productPackagings'][number];
+
+export const findProduct = (tx: TenantTx, id: string): Promise<ProductRow | null> =>
+  tx.product.findFirst({ where: { id }, include: productParts });
+
+export const findProducts = (tx: TenantTx, ids: readonly string[]): Promise<ProductRow[]> =>
+  tx.product.findMany({ where: { id: { in: [...new Set(ids)] } }, include: productParts });
+
+/** Compares folded text on both sides, so `the` finds `Thé` and `احمد` finds `أحمد`. */
+const folded = (column: Prisma.Sql) =>
+  Prisma.sql`translate(lower(coalesce(${column}, '')), ${FOLD_FROM}, ${FOLD_TO})`;
+const wordsOf = (text: string) => fold(text).split(/\s+/).filter(Boolean).slice(0, 8);
+
+/** Every word must appear somewhere in the reference, a name or a barcode. */
+export const matchesText = (text: string) =>
+  Prisma.join(
+    wordsOf(text).map((word) => {
+      const like = likePattern(word);
+      return Prisma.sql`(${folded(Prisma.sql`p.sku`)} LIKE ${like}
+        OR ${folded(Prisma.sql`p.name_fr`)} LIKE ${like}
+        OR ${folded(Prisma.sql`p.name_ar`)} LIKE ${like}
+        OR EXISTS (SELECT 1 FROM product_packagings k
+                     JOIN product_barcodes b ON b.tenant_id = k.tenant_id AND b.packaging_id = k.id
+                    WHERE k.tenant_id = p.tenant_id AND k.product_id = p.id AND b.code LIKE ${like}))`;
+    }),
+    ' AND ',
+  );
+
+export async function searchProducts(
+  tx: TenantTx,
+  text: string,
+  limit: number,
+): Promise<ProductRow[]> {
+  const typed = fold(text.trim());
+  if (wordsOf(text).length === 0) return [];
+  const starts = likePattern(typed).slice(1);
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM products p
+     WHERE p.tenant_id = (SELECT zaki_current_tenant()) AND p.status = 'ACTIVE' AND ${matchesText(text)}
+     ORDER BY (lower(p.sku) = ${typed} OR EXISTS (
+                SELECT 1 FROM product_packagings k
+                  JOIN product_barcodes b ON b.tenant_id = k.tenant_id AND b.packaging_id = k.id
+                 WHERE k.tenant_id = p.tenant_id AND k.product_id = p.id AND lower(b.code) = ${typed})) DESC,
+              (lower(p.sku) LIKE ${starts}) DESC,
+              (${folded(Prisma.sql`p.name_fr`)} LIKE ${starts}
+                OR ${folded(Prisma.sql`p.name_ar`)} LIKE ${starts}) DESC,
+              p.name_fr, p.id
+     LIMIT ${limit}`;
+  const order = new Map(rows.map((row, index) => [row.id, index]));
+  const found = await findProducts(tx, [...order.keys()]);
+  return found.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+}
+
+export async function listProducts(
+  tx: TenantTx,
+  page: {
+    readonly after: string | null;
+    readonly take: number;
+    readonly text: string | undefined;
+    readonly familyIds: readonly string[] | null;
+    readonly brandId: string | undefined;
+    readonly status: 'ACTIVE' | 'BLOCKED' | 'ARCHIVED' | undefined;
+  },
+): Promise<ProductRow[]> {
+  const conditions = [Prisma.sql`p.tenant_id = (SELECT zaki_current_tenant())`];
+  if (page.after !== null) conditions.push(Prisma.sql`p.sku > ${page.after}`);
+  if (page.text && wordsOf(page.text).length > 0) conditions.push(matchesText(page.text));
+  if (page.familyIds) {
+    conditions.push(Prisma.sql`p.family_id = ANY(${[...page.familyIds]}::uuid[])`);
+  }
+  if (page.brandId) conditions.push(Prisma.sql`p.brand_id = ${page.brandId}::uuid`);
+  conditions.push(
+    page.status
+      ? Prisma.sql`p.status = ${page.status}::product_status`
+      : Prisma.sql`p.status <> 'ARCHIVED'`,
+  );
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM products p WHERE ${Prisma.join(conditions, ' AND ')} ORDER BY p.sku LIMIT ${page.take}`;
+  const found = await findProducts(
+    tx,
+    rows.map((row) => row.id),
+  );
+  const order = new Map(rows.map((row, index) => [row.id, index]));
+  return found.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+}
+
+export async function findPackagingByBarcode(
+  tx: TenantTx,
+  codes: readonly string[],
+): Promise<{ packagingId: string; productId: string } | null> {
+  const found = await tx.productBarcode.findFirst({
+    where: { code: { in: [...codes] }, packaging: { archivedAt: null } },
+    include: { packaging: { select: { productId: true } } },
+  });
+  return found && { packagingId: found.packagingId, productId: found.packaging.productId };
+}
+
+export interface FamilyFacts {
+  readonly parentId: string | null;
+  readonly minMarginRate: string | null;
+}
+export async function familyTree(tx: TenantTx): Promise<Map<string, FamilyFacts>> {
+  const rows = await tx.productFamily.findMany({
+    select: { id: true, parentId: true, minMarginRate: true },
+  });
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { parentId: row.parentId, minMarginRate: row.minMarginRate?.toFixed(4) ?? null },
+    ]),
+  );
+}
+
+// Prices ------------------------------------------------------------------------------
+
+const itemParts = { packaging: { select: { id: true, baseQuantity: true } } } as const;
+export type PriceItemRow = Prisma.PriceListItemGetPayload<{ include: typeof itemParts }>;
+export interface PriceListRows {
+  readonly id: string;
+  readonly kind: 'TIER' | 'CLIENT';
+  readonly tierId: string | null;
+  readonly items: readonly PriceItemRow[];
+}
+
+const validOn = (date: string) => {
+  const day = dateColumn(date);
+  return { validFrom: { lte: day }, OR: [{ validTo: null }, { validTo: { gte: day } }] };
+};
+
+/** Lists that apply on a date, newest first, with their rows for these products. */
+export async function applicableLists(
+  tx: TenantTx,
+  filter: {
+    readonly date: string;
+    readonly clientId: string | null;
+    readonly tierIds: readonly string[];
+    readonly productIds: readonly string[];
+  },
+): Promise<PriceListRows[]> {
+  const lists = await tx.priceList.findMany({
+    where: {
+      isActive: true,
+      AND: [
+        validOn(filter.date),
+        {
+          OR: [
+            { kind: 'TIER', tierId: { in: [...filter.tierIds] } },
+            ...(filter.clientId ? [{ kind: 'CLIENT' as const, partnerId: filter.clientId }] : []),
+          ],
+        },
+      ],
+    },
+    select: {
+      id: true,
+      kind: true,
+      tierId: true,
+      priceListItems: {
+        where: { productId: { in: [...new Set(filter.productIds)] } },
+        include: itemParts,
+      },
+    },
+    orderBy: [{ validFrom: 'desc' }, { id: 'desc' }],
+  });
+  return lists.map(({ priceListItems, ...list }) => ({ ...list, items: priceListItems }));
+}
+
+const promotionParts = {
+  promotionRules: { orderBy: { id: 'asc' } },
+} satisfies Prisma.PromotionInclude;
+export type PromotionRow = Prisma.PromotionGetPayload<{ include: typeof promotionParts }>;
+export const findPromotion = (tx: TenantTx, id: string): Promise<PromotionRow | null> =>
+  tx.promotion.findFirst({ where: { id }, include: promotionParts });
+export const listPromotions = (
+  tx: TenantTx,
+  page: { after: string | null; take: number; text: string | undefined; freeUnits: boolean },
+): Promise<PromotionRow[]> =>
+  tx.promotion.findMany({
+    where: {
+      ...(page.after === null ? {} : { code: { gt: page.after } }),
+      // Behind a closed flag these do not exist.
+      ...(page.freeUnits ? {} : { kind: { not: 'FREE_UNITS' as const } }),
+      ...(page.text
+        ? {
+            OR: [
+              { code: { contains: page.text, mode: 'insensitive' as const } },
+              { nameFr: { contains: page.text, mode: 'insensitive' as const } },
+              { nameAr: { contains: page.text } },
+            ],
+          }
+        : {}),
+    },
+    include: promotionParts,
+    orderBy: { code: 'asc' },
+    take: page.take,
+  });
+
+export async function applicablePromotions(
+  tx: TenantTx,
+  filter: { date: string; clientId: string | null; tierId: string | null },
+): Promise<PromotionRow[]> {
+  const day = dateColumn(filter.date);
+  return tx.promotion.findMany({
+    where: {
+      isActive: true,
+      startsOn: { lte: day },
+      AND: [
+        { OR: [{ endsOn: null }, { endsOn: { gte: day } }] },
+        { OR: [{ tierId: null }, ...(filter.tierId ? [{ tierId: filter.tierId }] : [])] },
+        { OR: [{ partnerId: null }, ...(filter.clientId ? [{ partnerId: filter.clientId }] : [])] },
+      ],
+    },
+    include: promotionParts,
+    orderBy: { id: 'asc' },
+  });
+}
+
+export const findPackagings = (tx: TenantTx, ids: readonly string[]) =>
+  tx.productPackaging.findMany({ where: { id: { in: [...new Set(ids)] } } });
