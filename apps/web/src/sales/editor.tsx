@@ -7,29 +7,29 @@ import {
   EntryGrid,
   ErrorNotice,
   Figure,
-  Kbd,
   NetPanel,
   Notice,
   problemOf,
   useCellFocus,
-  useScanner,
   useShortcuts,
   useToast,
   Workspace,
   type Shortcut,
 } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
-import { formatAmount, formatQuantity } from '@zaki/i18n';
+import { formatAmount } from '@zaki/i18n';
 import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { call, useApi } from '../api.js';
 import { compare } from '../decimal.js';
+import { ClientPicker, GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ApprovalDialog, approvableBy } from '../shared/approval.js';
 import { ChoiceDialog } from '../shared/choice-dialog.js';
+import { useAutosave } from '../shared/autosave.js';
 import { useNames } from '../shared/names.js';
 import {
   CreditBox,
@@ -48,7 +48,6 @@ import { DraftStore, newKey, oneMore, sameGoods, type DraftLine } from './draft.
 import { ChainStrip, ClientBlock, HeadFacts, SheetHead } from './head.js';
 import { toneOf, useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
-import { ClientPicker, ProductPicker } from './pickers.js';
 
 export type Receipt = NonNullable<
   import('@zaki/contracts').ResponseOf<typeof api.salesDocuments.validate>['receipt']
@@ -107,13 +106,7 @@ export function DraftEditor({
       created.current(document);
     });
   });
-  useEffect(
-    () => () => {
-      store.close();
-    },
-    [store],
-  );
-  const state = useSyncExternalStore(store.subscribe, store.snapshot);
+  const state = useAutosave(store);
   const { document, client, header, lines, figures, pending } = state;
 
   // The client file and the "new client" form come back here with the client already chosen.
@@ -170,23 +163,19 @@ export function DraftEditor({
     // A promotion that cannot be read now is not lost: the server has the last word on prices.
     if (promotions && can(api.pricing.quote)) void followBonus(call, store, key).catch(() => null);
   };
-  const add = (hit: api.ProductHit, packagingId?: string, scanned = false) => {
+  /** Returns the new quantity when a scan added to a line that was already there. */
+  const add = (hit: api.ProductHit, packagingId?: string, scanned = false): string | undefined => {
     const pack =
       hit.packagings.find(({ id }) => id === (packagingId ?? hit.price?.packagingId)) ??
       hit.packagings.find(({ isSalesDefault }) => isSalesDefault) ??
       hit.packagings[0];
-    if (!pack) return;
+    if (!pack) return undefined;
     const twin = scanned ? sameGoods(store.snapshot().lines, hit.id, pack.id) : undefined;
     if (twin) {
-      store.update(twin.key, { quantity: oneMore(twin) });
+      const quantity = oneMore(twin);
+      store.update(twin.key, { quantity });
       bonus(twin.key);
-      toast(
-        t('scan.again', {
-          product: name(hit.nameFr, hit.nameAr),
-          quantity: formatQuantity(oneMore(twin)),
-        }),
-      );
-      return;
+      return quantity;
     }
     const key = newKey();
     store.insert({
@@ -203,6 +192,7 @@ export function DraftEditor({
     });
     bonus(key);
     if (!scanned) focusCell(key, 'quantity');
+    return undefined;
   };
   const addText = (text: string) => {
     const key = newKey();
@@ -222,33 +212,9 @@ export function DraftEditor({
     focusCell(key, 'price');
   };
 
-  useScanner((code) => {
-    if (credit) return;
-    cache
-      .fetchQuery({
-        queryKey: keyOf(api.barcodes.lookup, {
-          params: { code },
-          query: client ? { clientId: client.id } : {},
-        }),
-        queryFn: () =>
-          call(api.barcodes.lookup, {
-            params: { code },
-            query: client ? { clientId: client.id } : {},
-          }),
-      })
-      .then(
-        ({ product, packagingId }) => {
-          add(product, packagingId, true);
-        },
-        (error: unknown) => {
-          toast(
-            problemOf(error).code === 'resource.not_found'
-              ? t('scan.unknown', { code })
-              : t('scan.failed'),
-            'bad',
-          );
-        },
-      );
+  useGoodsScan((product, packagingId) => add(product, packagingId, true), {
+    clientId: client?.id,
+    enabled: !credit,
   });
 
   const nextUnit = (line: DraftLine) => {
@@ -601,26 +567,17 @@ export function DraftEditor({
           minWidth={900}
           entry={
             !credit && (
-              <div
-                className="flex h-10 items-center gap-3 ps-5 pe-3"
-                onKeyDown={(event) => {
-                  // Up from an empty line goes back to the last one.
+              <GoodsEntry
+                count={lines.length}
+                clientId={client?.id}
+                inputRef={entry}
+                onChoose={add}
+                onFreeText={addText}
+                onUp={() => {
                   const last = lines.at(-1);
-                  if (event.key === 'ArrowUp' && entry.current?.value === '' && last) {
-                    event.preventDefault();
-                    focusCell(last.key, 'quantity');
-                  }
+                  if (last) focusCell(last.key, 'quantity');
                 }}
-              >
-                <Figure className="w-6 text-ink3">{lines.length + 1}</Figure>
-                <Kbd combo="F2" />
-                <ProductPicker
-                  clientId={client?.id}
-                  inputRef={entry}
-                  onChoose={add}
-                  onFreeText={addText}
-                />
-              </div>
+              />
             )
           }
         />

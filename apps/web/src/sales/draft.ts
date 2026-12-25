@@ -1,5 +1,6 @@
-import { ApiError, api, type ApiClient, type BodyOf } from '@zaki/contracts';
+import { api, type ApiClient, type BodyOf } from '@zaki/contracts';
 import { add, isZero } from '../decimal.js';
+import { AutosaveStore, type Saved } from '../shared/autosave.js';
 import type { DocumentType, SalesDocument, SalesLine } from './documents.js';
 
 /**
@@ -41,19 +42,14 @@ export interface DraftClient {
   nameAr: string | null;
 }
 
-export interface DraftState {
+export interface DraftState extends Saved<SalesDocument> {
   readonly type: DocumentType;
   readonly client: DraftClient | null;
   /** Typed since the last save. */
   readonly header: HeaderChange;
   readonly lines: readonly DraftLine[];
-  /** The last answer of the server. */
-  readonly document: SalesDocument | null;
   /** What the server worked out for each line, by the key of the line. */
   readonly figures: ReadonlyMap<string, SalesLine>;
-  /** Changes not yet confirmed by the server: the figures on screen are the previous ones. */
-  readonly pending: boolean;
-  readonly error: unknown;
 }
 
 let counter = 0;
@@ -141,86 +137,50 @@ const figuresOf = (lines: readonly DraftLine[], document: SalesDocument) =>
     }),
   );
 
-const SAVE_AFTER_MS = 200;
-const RETRY_AFTER_MS = 5000;
+const blank = (type: DocumentType): DraftState => ({
+  type,
+  client: null,
+  header: {},
+  lines: [],
+  document: null,
+  figures: new Map(),
+  pending: false,
+  error: null,
+});
+function opened(document: SalesDocument): DraftState {
+  const lines = linesFrom(document);
+  return {
+    ...blank(document.type),
+    client: { id: document.clientId, name: document.clientName, nameAr: document.clientNameAr },
+    lines,
+    document,
+    figures: figuresOf(lines, document),
+  };
+}
 
-export class DraftStore {
-  #state: DraftState;
+export class DraftStore extends AutosaveStore<SalesDocument, DraftState> {
   readonly #call: ApiClient;
   readonly #onSaved: (document: SalesDocument) => void;
-  readonly #listeners = new Set<() => void>();
-  #timer: ReturnType<typeof setTimeout> | undefined;
-  #running: Promise<void> | null = null;
-  /** Counts changes, so an answer to an older text does not pass for the current one. */
-  #revision = 0;
-  #closed = false;
 
   constructor(
     call: ApiClient,
     start: DocumentType | SalesDocument,
     onSaved: (document: SalesDocument) => void,
   ) {
+    super(typeof start === 'string' ? blank(start) : opened(start));
     this.#call = call;
     this.#onSaved = onSaved;
-    if (typeof start === 'string') {
-      this.#state = {
-        type: start,
-        client: null,
-        header: {},
-        lines: [],
-        document: null,
-        figures: new Map(),
-        pending: false,
-        error: null,
-      };
-      return;
-    }
-    const lines = linesFrom(start);
-    this.#state = {
-      type: start.type,
-      client: { id: start.clientId, name: start.clientName, nameAr: start.clientNameAr },
-      header: {},
-      lines,
-      document: start,
-      figures: figuresOf(lines, start),
-      pending: false,
-      error: null,
-    };
-  }
-
-  subscribe = (listener: () => void) => {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
-  };
-  snapshot = (): DraftState => this.#state;
-
-  #set(change: Partial<DraftState>) {
-    this.#state = { ...this.#state, ...change };
-    for (const listener of this.#listeners) listener();
-  }
-
-  #touch(change: Partial<DraftState>) {
-    this.#revision += 1;
-    this.#set({ ...change, pending: true, error: null });
-    this.#schedule(SAVE_AFTER_MS);
-  }
-  #schedule(delay: number) {
-    clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => {
-      // Its error is in the state, where the screen shows it.
-      void this.flush().catch(() => undefined);
-    }, delay);
   }
 
   setHeader(change: HeaderChange) {
-    this.#touch({ header: { ...this.#state.header, ...change } });
+    this.touch({ header: { ...this.snapshot().header, ...change } });
   }
   /** Another client has other terms and other prices: the typed ones no longer mean anything. */
   setClient(client: DraftClient) {
-    const { document, header, lines } = this.#state;
+    const { document, header, lines } = this.snapshot();
     const kept: HeaderChange = { ...header };
     if (document) Object.assign(kept, { dueDate: undefined, paymentTerms: undefined });
-    this.#touch({
+    this.touch({
       client,
       header: kept,
       lines: lines.map((line) =>
@@ -229,84 +189,59 @@ export class DraftStore {
     });
   }
   insert(line: DraftLine, after?: string) {
-    const { lines } = this.#state;
+    const { lines } = this.snapshot();
     const at = after === undefined ? -1 : lines.findIndex((other) => other.key === after);
-    this.#touch({
+    this.touch({
       lines: at < 0 ? [...lines, line] : [...lines.slice(0, at + 1), line, ...lines.slice(at + 1)],
     });
   }
   update(key: string, change: Partial<Omit<DraftLine, 'key'>>) {
-    this.#touch({
-      lines: this.#state.lines.map((line) => (line.key === key ? { ...line, ...change } : line)),
+    this.touch({
+      lines: this.snapshot().lines.map((line) =>
+        line.key === key ? { ...line, ...change } : line,
+      ),
     });
   }
   /** Free goods leave with the line that earned them. */
   remove(key: string) {
-    this.#touch({
-      lines: this.#state.lines.filter((line) => line.key !== key && line.bonusOf !== key),
+    this.touch({
+      lines: this.snapshot().lines.filter((line) => line.key !== key && line.bonusOf !== key),
     });
   }
 
-  /** Sends what is not saved yet and returns the document as the server has it. */
-  async flush(): Promise<SalesDocument | null> {
-    clearTimeout(this.#timer);
-    while (this.#state.pending && this.#state.client) {
-      this.#running ??= this.#save().finally(() => {
-        this.#running = null;
-      });
-      await this.#running;
-    }
-    return this.#state.document;
+  protected ready({ client }: DraftState): boolean {
+    return client !== null;
+  }
+  protected saved(document: SalesDocument) {
+    this.#onSaved(document);
+  }
+  protected absorb(answer: SalesDocument, sent: DraftState, current: boolean) {
+    return {
+      // Kept while something newer was typed meanwhile: it goes with the next save.
+      ...(current ? { header: {} } : {}),
+      figures: figuresOf(sent.lines, answer),
+    };
   }
 
-  async #save(): Promise<void> {
-    const { client, document, header, lines, type } = this.#state;
-    if (!client) return;
-    const revision = this.#revision;
+  protected send({ client, document, header, lines, type }: DraftState): Promise<SalesDocument> {
     const body = {
       ...(document ? headerFrom(document) : {}),
       ...header,
       // A new way of discounting replaces the other one.
       ...('globalDiscountRate' in header ? { globalDiscountAmount: undefined } : {}),
       ...('globalDiscountAmount' in header ? { globalDiscountRate: undefined } : {}),
-      clientId: client.id,
+      clientId: client?.id ?? '',
       lines: lines.map(toInput),
     };
-    try {
-      let answer: SalesDocument;
-      if (document) {
-        answer = await this.#call(api.salesDocuments.save, {
-          params: { id: document.id },
-          body: { ...body, version: document.version },
-        });
-      } else if (type === 'AVOIR') {
-        throw new Error('An avoir starts from its invoice');
-      } else {
-        answer = await this.#call(api.salesDocuments.create, { body: { ...body, type } });
-      }
-      const current = this.#revision === revision;
-      this.#set({
-        document: answer,
-        // Kept while something newer was typed meanwhile: it goes with the next save.
-        header: current ? {} : this.#state.header,
-        figures: figuresOf(lines, answer),
-        pending: !current,
-        error: null,
+    if (document) {
+      return this.#call(api.salesDocuments.save, {
+        params: { id: document.id },
+        body: { ...body, version: document.version },
       });
-      this.#onSaved(answer);
-    } catch (error) {
-      this.#set({ error });
-      const reachable = error instanceof ApiError && error.problem.code !== 'server.unavailable';
-      if (!reachable && !this.#closed) this.#schedule(RETRY_AFTER_MS);
-      throw error;
     }
-  }
-
-  /** The screen is leaving: send the last keystrokes, then stop. */
-  close() {
-    this.#closed = true;
-    if (this.#state.pending) void this.flush().catch(() => undefined);
-    clearTimeout(this.#timer);
+    // An avoir starts from its invoice, never from a blank paper.
+    if (type === 'AVOIR') throw new Error('An avoir starts from its invoice');
+    return this.#call(api.salesDocuments.create, { body: { ...body, type } });
   }
 }
 
