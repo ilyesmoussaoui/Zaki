@@ -1,5 +1,5 @@
 import type { DENOMINATIONS } from '@zaki/contracts';
-import { D, type Decimal } from '@zaki/fiscal-engine';
+import { D, ZERO, type Decimal } from '@zaki/fiscal-engine';
 
 export interface CashMovement {
   readonly kind: string;
@@ -27,10 +27,10 @@ export interface CashDay {
 /** fiscal-dz.md, section 8. `opening` is what was counted at the last closing. */
 export function cashDayTotals(opening: Decimal, movements: readonly CashMovement[]): CashDay {
   const byKind = new Map<string, { kind: string; count: number; in: Decimal; out: Decimal }>();
-  let [totalIn, totalOut, stampDuty] = [D(0), D(0), D(0)];
+  let [totalIn, totalOut, stampDuty] = [ZERO, ZERO, ZERO];
   let stampCount = 0;
   for (const m of movements) {
-    const line = byKind.get(m.kind) ?? { kind: m.kind, count: 0, in: D(0), out: D(0) };
+    const line = byKind.get(m.kind) ?? { kind: m.kind, count: 0, in: ZERO, out: ZERO };
     byKind.set(m.kind, line);
     line.count += 1;
     if (m.direction === 'IN') {
@@ -57,4 +57,4 @@ export function cashDayTotals(opening: Decimal, movements: readonly CashMovement
 export type Counts = Partial<Record<(typeof DENOMINATIONS)[number], number>>;
 
 export const countedTotal = (counts: Counts): Decimal =>
-  Object.entries(counts).reduce((sum, [value, number]) => sum.plus(D(value).mul(number)), D(0));
+  Object.entries(counts).reduce((sum, [value, number]) => sum.plus(D(value).mul(number)), ZERO);
