@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { accounting } from './accounting/index.js';
 import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
 import { payroll } from './payroll/index.js';
@@ -29,4 +30,5 @@ export const SCREENS: Partial<AreaScreens> = {
   ...purchases,
   ...stock,
   ...clients,
+  ...accounting,
 };

@@ -17,7 +17,7 @@ import {
   type Shortcut,
 } from '@zaki/ui';
 import { api, type BodyOf, type ResponseOf } from '@zaki/contracts';
-import { formatAmount, formatQuantity } from '@zaki/i18n';
+import { formatAmount } from '@zaki/i18n';
 import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';

@@ -269,6 +269,50 @@ describe('posting', () => {
     expect(stockPlan('REVERSAL', '5', 'INVENTORY_COUNT')).toEqual({ '30': '5', '6571': '-5' });
     expect(stockPlan('TRANSFER_OUT', '-100')).toEqual({});
   });
+  it('gives the cost of a van movement to the account of that movement', () => {
+    const cost = (valuedType: string, value: string) =>
+      posted(
+        'STOCK_OPERATION',
+        planOf('inventory.operation.validated.v1', {
+          date: '2027-01-05',
+          number: 'S1',
+          label: 'x',
+          operationType: 'COST_ASSIGNMENT',
+          reversedType: null,
+          valuedType,
+          value,
+          soldValue: '0',
+        }),
+      );
+    expect(cost('SALE_ISSUE', '-60')).toEqual({ '30': '-60', '600': '60' });
+    expect(cost('LOSS', '-5')).toEqual({ '30': '-5', '6571': '5' });
+    expect(cost('INVENTORY_COUNT', '3')).toEqual({ '30': '3', '7571': '-3' });
+  });
+  it('clears the TVA on equipment apart when the G50 is filed', () => {
+    const plan = planOf('fiscal.g50.filed.v1', {
+      date: '2027-02-15',
+      number: 'G1',
+      label: 'x',
+      period: '2027-01',
+      tvaCollected: '190',
+      tvaDeductible: '100',
+      tvaDeductibleCapitalGoods: '30',
+      tvaRegularisation: '0',
+      creditBroughtForward: '0',
+      creditCarriedForward: '0',
+      tvaPayable: '90',
+      stampDuty: '0',
+      irgSalaries: '0',
+      otherPayable: '0',
+      totalPayable: '90',
+    });
+    expect(posted('TAX_FILING', plan)).toEqual({
+      '44571': '190',
+      '44566': '-70',
+      '44562': '-30',
+      '4455': '-90',
+    });
+  });
   it('posts a payroll run', () => {
     const plan = planOf('payroll.run.validated.v1', {
       date: '2027-01-31',
@@ -285,11 +329,17 @@ describe('posting', () => {
         { accountCode: null, amount: '90000' },
         { accountCode: '638', amount: '10000' },
       ],
-      otherChargesByAccount: [],
+      otherChargesByAccount: [
+        { accountCode: null, amount: '700' },
+        { accountCode: '636', amount: '300' },
+      ],
     });
     expect(posted('PAYROLL_RUN', plan)).toEqual({
       '631': '90000',
       '638': '10000',
+      '637': '700',
+      '636': '300',
+      '428': '-1000',
       '6351': '26000',
       '421': '-74000',
       '425': '-5000',

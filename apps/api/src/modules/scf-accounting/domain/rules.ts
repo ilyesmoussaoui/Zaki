@@ -98,6 +98,7 @@ export const DEFAULT_RULES: readonly DefaultRule[] = [
     ['OTHER_DEDUCTIONS', '421', '425'],
     ['EMPLOYER_CNAS', '6351', '431'],
     ['EMPLOYER_CACOBATPH', '6355', '432'],
+    ['OTHER_CHARGE', '637', '428', 'DEBIT'],
   ]),
   ...group('TAX_FILING', 'OD', [
     ['TVA_COLLECTED', '44571', '4455'],

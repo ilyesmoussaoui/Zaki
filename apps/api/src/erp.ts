@@ -53,7 +53,11 @@ import {
   salesPrintSources,
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
-import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
+import {
+  accountingPreflight,
+  createScfAccounting,
+  periodLockSerializer,
+} from './modules/scf-accounting/index.js';
 import { createReportsExports } from './modules/reports-exports/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
@@ -77,6 +81,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
   checkPortfolioPreflight,
   payrollPreflight,
+  accountingPreflight,
 ];
 
 /** What a new company starts with. */
