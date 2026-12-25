@@ -94,11 +94,11 @@ const AREAS: readonly MockArea[] = [
   catalog,
   clients,
   reports,
-  company,
-  sales,
-  salesReps,
   customFields,
   printTemplates,
+  sales,
+  company,
+  salesReps,
   prints,
   purchasing,
   imports,
@@ -108,12 +108,12 @@ const AREAS: readonly MockArea[] = [
   treasury,
   fiscal,
   tours,
-  // After `company`, whose answers come first.
-  payroll,
   accounting,
   server,
   commissions,
   owner,
+  // After `company`, whose answers come first.
+  payroll,
 ];
 
 export function createState(): MockState {

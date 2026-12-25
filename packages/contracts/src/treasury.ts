@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { endpoint } from './endpoint.js';
+import { fileAnswer } from './files.js';
 import { gated } from './gating.js';
 import {
   decimalString,
@@ -848,6 +849,16 @@ export const expenses = {
     access: readExpenses,
     params: idParams,
     response: expense,
+  }),
+  /** The photo or scan added with the expense. */
+  receipt: endpoint({
+    id: 'expenses.receipt',
+    method: 'GET',
+    path: '/api/v1/expenses/:id/receipt',
+    access: readExpenses,
+    params: idParams,
+    response: fileAnswer,
+    download: true,
   }),
   /** Recorded and paid at once. Reverse its payment to undo it. */
   create: endpoint({
