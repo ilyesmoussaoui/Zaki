@@ -122,6 +122,9 @@ function priced(doc: Doc, input: Input): Doc {
       tvaCode,
       tvaRate: TVA[tvaCode] ?? '0',
       sourceLineId: line.sourceLineId ?? null,
+      lotNumber: line.lotNumber ?? null,
+      productionDate: line.productionDate ?? null,
+      expiryDate: line.expiryDate ?? null,
       remainingQuantity: quantity,
     };
   });
@@ -235,6 +238,8 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   returnsGoods: false,
   notes: null,
   lines: [],
+  packagingDeposits: [],
+  packagingDepositTotal: '0',
   taxes: [],
   links: [],
   warnings: [],

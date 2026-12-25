@@ -138,6 +138,50 @@ const fr = {
   'tab.history': 'Historique',
   'tab.profile': 'Fiche',
 
+  'tab.server': 'Serveur',
+  'server.title': 'Serveur du client',
+  'server.hint':
+    'Un client peut travailler sur sa propre machine. Le cloud garde alors une copie en lecture seule, toujours prête à la remplacer.',
+  'server.prepare': 'Préparer un serveur',
+  'server.replace': 'Remplacer le serveur',
+  'server.none': 'Ce client travaille dans le cloud',
+  'server.noneHint': 'Installez Zaki sur sa machine, puis donnez-lui le code créé ici.',
+  'server.name': 'Nom de la machine',
+  'server.nameHint': 'Pour la reconnaître : « Dépôt de Blida ».',
+  'server.prepareText':
+    'À l’activation, le travail de ce client passe sur sa machine. Ici, sa société devient une copie en lecture seule.',
+  'server.replaceText':
+    'La machine actuelle perd le droit de valider dès que la nouvelle est activée. La nouvelle ouvre sa propre série de numéros jusqu’à la fin de l’année.',
+  'server.validDays': 'Durée de la licence, en jours',
+  'server.graceDays': 'Délai de grâce, en jours',
+  'server.code': 'Code d’activation',
+  'server.codeText': 'Donnez ce code au client. Il ne sera plus affiché.',
+  'server.codeUntil': 'Valable jusqu’au {date}',
+  'server.renew': 'Nouveau code',
+  'server.status.PENDING': 'En attente',
+  'server.status.ACTIVE': 'En service',
+  'server.status.QUARANTINED': 'Isolé',
+  'server.status.RETIRED': 'Remplacé',
+  'server.series': 'Série',
+  'server.contact': 'Dernier contact',
+  'server.never': 'Jamais',
+  'server.version': 'Version installée',
+  'server.waiting': 'Changements à recevoir',
+  'server.license': 'Licence valable jusqu’au',
+  'server.backup': 'Dernière sauvegarde',
+  'server.backupFailed': 'La dernière sauvegarde a échoué chez le client.',
+  'server.disk': 'Disque libre',
+  'server.gigabytes': '{size} Go',
+  'server.unknown': 'Inconnu',
+  'server.updateFile': 'Fichier de mise à jour, pour clé USB',
+  'server.usb': 'Machine sans Internet',
+  'server.usbHint':
+    'Ouvrez la demande envoyée par le client. Vous obtenez le fichier d’activation à lui renvoyer.',
+  'server.openRequest': 'Ouvrir une demande',
+  'server.fileReady': 'Fichier d’activation enregistré',
+  'server.history': 'Toutes ses machines',
+  'server.activated': 'Activée le',
+
   'modules.preset': 'Formule',
   'modules.presetHint':
     'Un clic applique la formule entière. Les exceptions du client sont gardées.',
@@ -198,6 +242,11 @@ const fr = {
     one: '{count} tournée n’est pas clôturée.',
     other: '{count} tournées ne sont pas clôturées.',
   },
+  'preflight.import_d10.open_file': {
+    one: '{count} dossier d’importation n’est pas clôturé. Ses frais à venir ne seront plus reportés au stock.',
+    other:
+      '{count} dossiers d’importation ne sont pas clôturés. Leurs frais à venir ne seront plus reportés au stock.',
+  },
   'preflight.enable_check_portfolio.checks_waiting': {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
@@ -205,6 +254,10 @@ const fr = {
   'preflight.scf_accounting.open_period': {
     one: '{count} mois comptable n’est pas verrouillé.',
     other: '{count} mois comptables ne sont pas verrouillés.',
+  },
+  'preflight.sales_commissions.unpaid': {
+    one: '{count} commission validée n’est pas encore payée.',
+    other: '{count} commissions validées ne sont pas encore payées.',
   },
   'preflight.batch_fefo.blocked_lots_in_stock': {
     one: '{count} lot bloqué ou rappelé est encore en stock. Sans le module, il redeviendrait vendable.',
@@ -218,10 +271,6 @@ const fr = {
   'preflight.packaging_deposits.balances_open': {
     one: '{count} client ou fournisseur a encore des emballages en cours.',
     other: '{count} clients ou fournisseurs ont encore des emballages en cours.',
-  },
-  'preflight.sales_commissions.unpaid': {
-    one: '{count} commission validée n’est pas encore payée.',
-    other: '{count} commissions validées ne sont pas encore payées.',
   },
   'preflight.not_checked':
     'Aucune vérification automatique pour ce module : assurez-vous que le client n’a rien en cours.',
@@ -726,6 +775,49 @@ const app: Catalogs<typeof fr> = {
     'tab.history': 'السجل',
     'tab.profile': 'البطاقة',
 
+    'tab.server': 'الخادم',
+    'server.title': 'خادم الزبون',
+    'server.hint':
+      'يمكن للزبون العمل على جهازه الخاص. تحتفظ السحابة عندئذ بنسخة للقراءة فقط جاهزة دائما لتعويضه.',
+    'server.prepare': 'تحضير خادم',
+    'server.replace': 'تعويض الخادم',
+    'server.none': 'هذا الزبون يعمل في السحابة',
+    'server.noneHint': 'ثبّت زكي على جهازه ثم أعطه الرمز المنشأ هنا.',
+    'server.name': 'اسم الجهاز',
+    'server.nameHint': 'للتعرف عليه: «مستودع البليدة».',
+    'server.prepareText':
+      'عند التفعيل ينتقل عمل هذا الزبون إلى جهازه، وتصبح شركته هنا نسخة للقراءة فقط.',
+    'server.replaceText':
+      'يفقد الجهاز الحالي حق المصادقة فور تفعيل الجهاز الجديد، ويفتح الجديد سلسلة أرقام خاصة به إلى نهاية السنة.',
+    'server.validDays': 'مدة الرخصة بالأيام',
+    'server.graceDays': 'مهلة السماح بالأيام',
+    'server.code': 'رمز التفعيل',
+    'server.codeText': 'أعط هذا الرمز للزبون. لن يُعرض مرة أخرى.',
+    'server.codeUntil': 'صالح إلى غاية {date}',
+    'server.renew': 'رمز جديد',
+    'server.status.PENDING': 'في الانتظار',
+    'server.status.ACTIVE': 'في الخدمة',
+    'server.status.QUARANTINED': 'معزول',
+    'server.status.RETIRED': 'مُعوَّض',
+    'server.series': 'السلسلة',
+    'server.contact': 'آخر اتصال',
+    'server.never': 'أبدا',
+    'server.version': 'الإصدار المثبت',
+    'server.waiting': 'تغييرات في انتظار الاستلام',
+    'server.license': 'الرخصة صالحة إلى غاية',
+    'server.backup': 'آخر نسخة احتياطية',
+    'server.backupFailed': 'فشلت آخر نسخة احتياطية عند الزبون.',
+    'server.disk': 'المساحة الحرة',
+    'server.gigabytes': '{size} جيغابايت',
+    'server.unknown': 'غير معروف',
+    'server.updateFile': 'ملف تحديث لمفتاح USB',
+    'server.usb': 'جهاز بلا إنترنت',
+    'server.usbHint': 'افتح الطلب الذي أرسله الزبون لتحصل على ملف التفعيل الذي تعيده إليه.',
+    'server.openRequest': 'فتح طلب',
+    'server.fileReady': 'حُفظ ملف التفعيل',
+    'server.history': 'كل أجهزته',
+    'server.activated': 'تاريخ التفعيل',
+
     'modules.preset': 'الصيغة',
     'modules.presetHint': 'نقرة واحدة تطبق الصيغة كاملة. تبقى استثناءات الزبون كما هي.',
     'modules.title': 'الوحدات',
@@ -798,6 +890,13 @@ const app: Catalogs<typeof fr> = {
       few: '{count} جولات لم تُقفل.',
       many: '{count} جولة لم تُقفل.',
       other: '{count} جولة لم تُقفل.',
+    },
+    'preflight.import_d10.open_file': {
+      one: 'ملف استيراد واحد لم يُقفل. مصاريفه القادمة لن تُرحّل إلى المخزون.',
+      two: 'ملفا استيراد لم يُقفلا. مصاريفهما القادمة لن تُرحّل إلى المخزون.',
+      few: '{count} ملفات استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+      many: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
+      other: '{count} ملف استيراد لم تُقفل. مصاريفها القادمة لن تُرحّل إلى المخزون.',
     },
     'preflight.sales_commissions.unpaid': {
       one: 'عمولة واحدة مصادق عليها لم تُدفع بعد.',
@@ -1419,9 +1518,10 @@ export const useT = createUseT(messages);
 export const preflightKeys = [
   'preflight.cash_van_dsd.open_tour',
   'preflight.enable_check_portfolio.checks_waiting',
+  'preflight.import_d10.open_file',
   'preflight.scf_accounting.open_period',
+  'preflight.sales_commissions.unpaid',
   'preflight.batch_fefo.blocked_lots_in_stock',
   'preflight.batch_fefo.lots_hidden',
   'preflight.packaging_deposits.balances_open',
-  'preflight.sales_commissions.unpaid',
 ] as const;

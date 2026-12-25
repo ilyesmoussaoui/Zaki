@@ -1,3 +1,4 @@
+import type { CustomFieldValues } from '@zaki/contracts';
 import type { $Enums, TenantTx } from '../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
 
@@ -113,6 +114,8 @@ export interface PartnerInput {
   readonly whatsapp?: Optional<string>;
   readonly email?: Optional<string>;
   readonly notes?: Optional<string>;
+  /** Fields the customer added. A key left out keeps its value. */
+  readonly customFields?: CustomFieldValues | undefined;
   /** Replaces the whole list. */
   readonly contacts?: readonly PartnerContactInput[] | undefined;
 }

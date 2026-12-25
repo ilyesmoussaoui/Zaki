@@ -15,10 +15,12 @@ import { payroll } from './payroll.js';
 import { company } from './company.js';
 import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
+import { imports } from './imports.js';
 import { printTemplates } from './print-templates.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
 import { salesReps } from './sales-reps.js';
+import { server } from './server.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -87,12 +89,14 @@ const AREAS: readonly MockArea[] = [
   customFields,
   printTemplates,
   purchasing,
+  imports,
   stock,
   treasury,
   fiscal,
   commissions,
   payroll,
   accounting,
+  server,
 ];
 
 export function createState(): MockState {

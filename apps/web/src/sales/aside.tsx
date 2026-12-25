@@ -1,14 +1,4 @@
-import {
-  Amount,
-  AmountField,
-  Box,
-  Button,
-  cx,
-  DateField,
-  Line,
-  Rate,
-  TextField,
-} from '@zaki/ui';
+import { Amount, AmountField, Box, Button, cx, DateField, Line, Rate, TextField } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
 import { algiersDate, parseDecimalInput } from '@zaki/i18n';
 import { useId, type ReactNode, type Ref } from 'react';

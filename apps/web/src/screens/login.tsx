@@ -9,11 +9,13 @@ import { Liasse } from './liasse.js';
 
 const TENANT_KEY = 'zaki.tenant';
 
-export function LoginScreen() {
+/** On a customer's own server the company is known, so nobody types its code. */
+export function LoginScreen({ company }: { company: { slug: string; name: string } | null }) {
   const t = useT();
   const client = useQueryClient();
-  const [tenant, setTenant] = useState(() => localStorage.getItem(TENANT_KEY) ?? '');
-  const [known, setKnown] = useState(tenant !== '');
+  const [typed, setTenant] = useState(() => localStorage.getItem(TENANT_KEY) ?? '');
+  const [known, setKnown] = useState(typed !== '');
+  const tenant = company?.slug ?? typed;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const form = useFormCheck(session.login.body, { tenant, username, password });
@@ -40,7 +42,11 @@ export function LoginScreen() {
       >
         <h1 className="text-title">{t('login.title')}</h1>
         {login.error && <LoginError error={login.error} />}
-        {known ? (
+        {company ? (
+          <p className="border-y border-rule py-2.5 text-lead font-semibold">
+            <bdi>{company.name}</bdi>
+          </p>
+        ) : known ? (
           <p className="flex items-baseline justify-between gap-4 border-y border-rule py-2.5">
             <span>
               <span className="text-ink2">{t('login.tenant')}</span>{' '}
@@ -80,7 +86,7 @@ export function LoginScreen() {
           name="username"
           autoComplete="username"
           autoCapitalize="none"
-          autoFocus={known}
+          autoFocus={known || company !== null}
           spellCheck={false}
           value={username}
           error={form.errors.username}

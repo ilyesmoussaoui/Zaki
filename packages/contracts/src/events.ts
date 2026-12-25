@@ -52,6 +52,13 @@ export const EVENTS = {
     packagingDeposit: decimalString,
     ttc: decimalString,
   }),
+  /** The bank paid a foreign supplier at a rate other than the one the invoice was recorded at. */
+  'import.exchange.settled.v1': z.object({
+    ...header,
+    ...partner,
+    /** Signed: positive is a loss, negative a gain. */
+    amount: decimalString,
+  }),
   'inventory.operation.validated.v1': z.object({
     ...header,
     operationType: z.string(),

@@ -59,6 +59,7 @@ export function move(
   const movement: Movement = {
     id: uuid(),
     ...refOf(product),
+    lot: null,
     operationId: uuid(),
     type,
     reference,
@@ -208,6 +209,7 @@ const transferLines = (lines: TransferLines): api.StockTransfer['lines'] =>
       id: uuid(),
       lineNo: index + 1,
       ...refOf(product),
+      lot: null,
       packagingId: pack.id,
       packagingNameFr: pack.nameFr,
       packagingNameAr: pack.nameAr,
@@ -216,7 +218,6 @@ const transferLines = (lines: TransferLines): api.StockTransfer['lines'] =>
       quantity: multiply(line.quantity, pack.baseQuantity),
       receivedQuantity: '0',
       discrepancyReason: null,
-      lot: null,
     };
   });
 const newTransfer = (

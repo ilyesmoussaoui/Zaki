@@ -16,7 +16,7 @@ const everything = {
   salesDocumentLines: {
     orderBy: { lineNo: 'asc' },
     include: {
-      product: { select: { sku: true, kind: true } },
+      product: { select: { sku: true, kind: true, customFields: true } },
       packaging: { select: { nameAr: true } },
       salesLineLots: {
         include: { lot: { select: { lotNumber: true, expiryDate: true, status: true } } },

@@ -138,7 +138,7 @@ export function SheetHead({
 }) {
   return (
     <div className="px-5 pt-4 pb-3">
-      <div className="grid gap-x-8 gap-y-3 md:grid-cols-[minmax(170px,230px)_minmax(190px,1fr)_minmax(0,330px)]">
+      <div className="grid gap-x-8 gap-y-3 md:grid-cols-[minmax(150px,190px)_minmax(0,1fr)_minmax(0,250px)] lg:grid-cols-[minmax(170px,230px)_minmax(0,1fr)_minmax(0,330px)]">
         <div className="min-w-0">
           <h1 className="text-title">{title}</h1>
           <div className="mt-1 text-[13px] text-ink2">{state}</div>

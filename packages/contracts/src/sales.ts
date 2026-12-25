@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { exposure } from './clients.js';
+import { documentDeposit, documentDepositInput } from './deposits.js';
 import { customFieldsInput, customFieldsOutput } from './custom-fields.js';
 import { endpoint } from './endpoint.js';
 import { gated } from './gating.js';
@@ -54,6 +55,7 @@ export const paymentTerms = z.enum([
   'MIXED',
 ]);
 
+const withDeposits = { module: 'packaging_deposits' } as const;
 const strictlyPositive = positiveDecimalString.refine((v) => /[1-9]/.test(v), 'positive');
 const percentage = rateString.refine((v) => /^(\d{1,2}(\.\d+)?|100(\.0+)?)$/.test(v), 'percentage');
 
@@ -116,6 +118,11 @@ const headerInput = z.object({
   /** Printed on a BL that replaces an invoice (decree 05-468, art. 15). */
   driverIdNumber: z.string().trim().max(40).nullable().optional(),
   notes: z.string().trim().max(4000).nullable().optional(),
+  /**
+   * Left out: the packaging counted on the earlier documents when they are taken over whole, else
+   * what the packagings of the lines call for.
+   */
+  packagingDeposits: gated(documentDepositInput.optional(), withDeposits),
   internalNotes: z.string().trim().max(4000).nullable().optional(),
   lines: z.array(lineInput).max(500),
 });
@@ -191,6 +198,7 @@ export const documentTotals = z.object({
   ttc: decimalString,
   /** Only when cash was taken at validation. */
   stampDuty: decimalString,
+  /** TTC, stamp duty and packaging deposits. */
   netPayable: decimalString,
 });
 
@@ -246,6 +254,9 @@ export const salesDocumentSummary = z.object({
   channel: salesChannel,
   totalHt: decimalString,
   totalTtc: decimalString,
+  /** TTC plus packaging deposits: what goes on the client's account. */
+  owedAmount: decimalString,
+  /** Of `owedAmount`, by payments and by avoirs. The rest is still to be paid. */
   settledAmount: decimalString,
   creditedAmount: decimalString,
   settlementStatus,
@@ -278,6 +289,9 @@ export const salesDocument = salesDocumentSummary.extend({
   lines: z.array(salesLine),
   taxes: z.array(taxLine),
   totals: documentTotals,
+  /** Returnable packaging. Outside HT and TVA, inside `netPayable`. */
+  packagingDeposits: gated(z.array(documentDeposit), withDeposits),
+  packagingDepositTotal: gated(decimalString, withDeposits),
   amountInWords: z.object({ fr: z.string(), ar: z.string() }).nullable(),
   chain: z.array(chainStep),
   /** Null once validated. */
@@ -507,6 +521,8 @@ export const salesDocuments = {
         .min(1)
         .max(500)
         .optional(),
+      /** Crates that come back. Left out: those of the goods, as far as the client holds them. */
+      packagingDeposits: gated(documentDepositInput.optional(), withDeposits),
     }),
     response: salesDocument,
     status: 201,

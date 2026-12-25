@@ -225,6 +225,7 @@ function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
     },
     totalHt: ht,
     totalTtc: ttc,
+    owedAmount: ttc,
     costTotal: cost,
     marginTotal: subtract(ht, cost),
     credit: {
@@ -271,6 +272,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     channel: 'OFFICE',
     totalHt: '0',
     totalTtc: '0',
+    owedAmount: '0',
     settledAmount: '0',
     creditedAmount: '0',
     settlementStatus: 'UNPAID',
@@ -294,6 +296,8 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     notes: null,
     internalNotes: null,
     lines: [],
+    packagingDeposits: [],
+    packagingDepositTotal: '0',
     taxes: [],
     totals: {
       grossHt: '0',

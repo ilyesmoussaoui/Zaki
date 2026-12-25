@@ -12,6 +12,8 @@ const fr = {
     'Ligne {lineNo} : l’avoir dépasse ce qui reste sur la facture ({remaining} DA HT).',
   'errors.purchasing.supplier_tva_mismatch':
     'La TVA {tvaCode} saisie s’écarte de plus de 1 DA du calcul ({expected} DA).',
+  'errors.purchasing.belongs_to_import':
+    'Cette facture appartient à un dossier d’importation. Annulez-la depuis ce dossier.',
 } as const;
 
 export const purchasingErrorMessages: Catalogs<typeof fr> = {
@@ -27,5 +29,6 @@ export const purchasingErrorMessages: Catalogs<typeof fr> = {
       'السطر {lineNo}: الإشعار الدائن يتجاوز المتبقي في الفاتورة ({remaining} دج خارج الرسم).',
     'errors.purchasing.supplier_tva_mismatch':
       'الرسم {tvaCode} المدخل يختلف عن الحساب بأكثر من 1 دج ({expected} دج).',
+    'errors.purchasing.belongs_to_import': 'هذه الفاتورة تابعة لملف استيراد. ألغها من داخل الملف.',
   },
 };

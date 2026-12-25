@@ -3,6 +3,7 @@ import { toAmount, type SalesDocumentRecord, type SalesPartyRecord } from '@zaki
 import { z } from 'zod';
 import type { TenantTx } from '../../../platform/database/index.js';
 import type { ValidationScope } from '../../../platform/kernel/index.js';
+import { freezeCustomFields } from '../../custom-fields/index.js';
 import type { ChainStamp } from '../../audit-isca/index.js';
 import type { SaleAnomaly, VanSales } from '../contract.js';
 import { toDbDate } from '../domain/calendar.js';
@@ -11,7 +12,7 @@ import { D, sum, text4, ZERO } from '../domain/money.js';
 import type { SalesDeps } from '../ports.js';
 import { findClient, termsOf } from '../repository/clients.js';
 import { requireDocument } from '../repository/documents.js';
-import { postingUseCases } from './posting.js';
+import { postingUseCases, printedFields } from './posting.js';
 
 const paymentModes = z.enum([...api.paymentMethod.options, 'ON_CREDIT', 'MIXED']);
 const day = (date: string | null) => (date === null ? null : toDbDate(date));
@@ -205,6 +206,15 @@ export function createVanSales(deps: SalesDeps): VanSales {
 
       await storeRows(tx, v, record);
       const draft = await requireDocument(tx, v.dossierId, record.id);
+      await tx.salesDocument.updateMany({
+        where: { id: draft.id, dossierId: v.dossierId },
+        data: {
+          customFields: await freezeCustomFields(tx, v, {
+            ...printedFields(draft, draft.partner.customFields),
+            allowMissing: true,
+          }),
+        },
+      });
       const taxes = record.taxes.map((tax) => ({
         tvaCode: tax.tvaCode,
         tvaRate: D(toAmount(tax.tvaRate)),
