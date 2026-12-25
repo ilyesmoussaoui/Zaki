@@ -6167,6 +6167,7 @@ model SalaryAdvance {
   payslipLines PayslipLine[]
 
   @@id([tenantId, id])
+  @@unique([tenantId, dossierId, id])
   @@index([tenantId, dossierId, employeeId])
   @@index([tenantId, dossierId, paymentId])
   @@map("salary_advances")
@@ -6283,11 +6284,11 @@ model PayslipLine {
   payslip Payslip  @relation(fields: [tenantId, dossierId, payslipId], references: [tenantId, dossierId, id], onDelete: Cascade, onUpdate: Restrict)
   payItem PayItem? @relation(fields: [tenantId, dossierId, payItemId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  salaryAdvance SalaryAdvance? @relation(fields: [tenantId, salaryAdvanceId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  salaryAdvance SalaryAdvance? @relation(fields: [tenantId, dossierId, salaryAdvanceId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([tenantId, id])
   @@unique([tenantId, payslipId, lineNo])
-  @@index([tenantId, salaryAdvanceId])
+  @@index([tenantId, dossierId, salaryAdvanceId])
   @@index([tenantId, dossierId, payslipId])
   @@index([tenantId, dossierId, payItemId])
   @@map("payslip_lines")
