@@ -1,7 +1,7 @@
 import type { TourClient } from '@zaki/contracts';
 import { D, sum } from '@zaki/fiscal-engine';
-import { algiersDate, formatAmount, formatCount, formatLongDate } from '@zaki/i18n';
-import { Chip, cx, Figure, useLocale } from '@zaki/ui';
+import { algiersDate, formatAmount, formatCount, formatDate } from '@zaki/i18n';
+import { Chip, cx, Figure } from '@zaki/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useVan } from '../day.js';
@@ -46,7 +46,6 @@ export function RouteScreen() {
   const { day } = useVan();
   const t = useT();
   const name = useName();
-  const { locale } = useLocale();
   const [, go] = useLocation();
   const { start, busy } = useVisit();
   const { tour } = day.sections;
@@ -69,8 +68,8 @@ export function RouteScreen() {
       title={tour.route ? t('tour.title', { route: tour.route.name }) : t('tour.titlePlain')}
       below={
         <>
-          <bdi>{tour.vehicle.label ?? tour.vehicle.plate}</bdi>, <bdi>{tour.driver.fullName}</bdi>.{' '}
-          <span className="first-letter:uppercase">{formatLongDate(tour.tourDate, locale)}</span>
+          <bdi>{tour.vehicle.label ?? tour.vehicle.plate}</bdi> · <bdi>{tour.driver.fullName}</bdi>{' '}
+          · {formatDate(tour.tourDate)}
         </>
       }
       end={<MenuButton />}

@@ -10,6 +10,7 @@ import {
 import {
   ancestry,
   D,
+  dateOrNull,
   familyTree,
   given,
   invalidField,
@@ -162,6 +163,9 @@ interface MovementRow {
   type: Movement['type'];
   reference: string | null;
   warehouse_id: string;
+  lot_id: string | null;
+  lot_number: string | null;
+  expiry_date: Date | null;
   packaging_id: string | null;
   packaging_quantity: Prisma.Decimal | null;
   quantity: Prisma.Decimal;
@@ -183,13 +187,14 @@ export async function movementRows(
   return tx.$queryRaw<MovementRow[]>`
     SELECT m.id, m.product_id, p.sku, p.name_fr, p.name_ar, u.code AS unit_code, m.operation_id,
            o.type, coalesce(o.number, sd.number, pd.number, st.number, ic.number) AS reference,
-           m.warehouse_id, m.packaging_id, m.packaging_quantity, m.quantity, m.quantity_after,
+           m.warehouse_id, m.lot_id, b.lot_number, b.expiry_date, m.packaging_id, m.packaging_quantity, m.quantity, m.quantity_after,
            m.unit_cost, m.value, m.pmp_after, m.occurred_at, m.line_no
       FROM stock_movements m
       JOIN stock_operations o ON o.tenant_id = m.tenant_id AND o.id = m.operation_id
       JOIN products p ON p.tenant_id = m.tenant_id AND p.id = m.product_id
       JOIN units u ON u.tenant_id = p.tenant_id AND u.id = p.base_unit_id
       JOIN warehouses w ON w.tenant_id = m.tenant_id AND w.id = m.warehouse_id
+      LEFT JOIN product_lots b ON b.tenant_id = m.tenant_id AND b.id = m.lot_id
       LEFT JOIN sales_documents sd ON sd.tenant_id = o.tenant_id AND sd.id = o.sales_document_id
       LEFT JOIN purchase_documents pd ON pd.tenant_id = o.tenant_id AND pd.id = o.purchase_document_id
       LEFT JOIN stock_transfers st ON st.tenant_id = o.tenant_id AND st.id = o.transfer_id
@@ -198,6 +203,15 @@ export async function movementRows(
      ORDER BY m.occurred_at DESC, m.operation_id DESC, m.line_no DESC LIMIT ${limit}`;
 }
 
+export const lotRefOf = (
+  lotId: string | null,
+  lotNumber: string | null,
+  expiryDate: Date | null,
+) =>
+  lotId !== null && lotNumber !== null
+    ? { lotId, lotNumber, expiryDate: dateOrNull(expiryDate) }
+    : null;
+
 export const presentMovement = (row: MovementRow, seesCost: boolean): Movement => ({
   ...productRef({ ...row, id: row.product_id }),
   id: row.id,
@@ -205,6 +219,7 @@ export const presentMovement = (row: MovementRow, seesCost: boolean): Movement =
   type: row.type,
   reference: row.reference,
   warehouseId: row.warehouse_id,
+  lot: lotRefOf(row.lot_id, row.lot_number, row.expiry_date),
   packagingId: row.packaging_id,
   packagingQuantity: row.packaging_quantity?.toFixed(4) ?? null,
   quantity: row.quantity.toFixed(4),

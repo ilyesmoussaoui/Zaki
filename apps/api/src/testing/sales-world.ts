@@ -36,6 +36,7 @@ import {
   provisionInventory,
   type InventoryModule,
 } from '../modules/inventory/index.js';
+import type { NewLot } from '../modules/inventory/contract.js';
 import { createPartners } from '../modules/partners/index.js';
 import { createTreasury, type Treasury } from '../modules/treasury/index.js';
 import {
@@ -295,9 +296,21 @@ export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () 
 
       /** A product sold by the piece or by the carton of 24, with a price and some stock. */
       async product(
-        facts: { price?: string; cost?: string; stock?: string; [key: string]: unknown } = {},
+        facts: {
+          price?: string;
+          cost?: string;
+          stock?: string;
+          lots?: readonly NewLot[];
+          [key: string]: unknown;
+        } = {},
       ) {
-        const { price = '100.0000', cost = '60.0000', stock: quantity = '10000', ...body } = facts;
+        const {
+          price = '100.0000',
+          cost = '60.0000',
+          stock: quantity = '10000',
+          lots,
+          ...body
+        } = facts;
         const product = ok(
           await owner.call(api.products.create, {
             body: {
@@ -318,7 +331,7 @@ export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () 
         const cartonId = product.packagings.find((p) => p.level === 'CARTON')?.id ?? '';
         await setPrice(product.id, packagingId, price);
         if (body.kind !== 'SERVICE' && Number(quantity) > 0) {
-          await receive(product.id, packagingId, quantity, cost);
+          await receive(product.id, packagingId, quantity, cost, lots);
         }
         return { id: product.id, packagingId, cartonId };
       },
@@ -390,7 +403,13 @@ export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () 
       },
     };
 
-    async function receive(productId: string, packagingId: string, quantity: string, cost: string) {
+    async function receive(
+      productId: string,
+      packagingId: string,
+      quantity: string,
+      cost: string,
+      lots?: readonly NewLot[],
+    ) {
       const where = { tenant_id: tenantId, dossier_id: dossierId };
       const supplierId = randomUUID();
       await t.insert('partners', {
@@ -437,6 +456,7 @@ export async function createWorld(more: (parts: WorldParts) => ApiModule[] = () 
               packagingId,
               packagingQuantity: quantity,
               unitCost: cost,
+              ...(lots ? { lots } : {}),
             },
           ],
         }),

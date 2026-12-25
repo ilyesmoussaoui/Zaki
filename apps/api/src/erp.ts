@@ -18,10 +18,14 @@ import {
 } from './modules/fiscal-dz/index.js';
 import {
   createInventory,
+  createPackagingDeposits,
+  depositsPreflight,
+  lotsPreflight,
   multiWarehousePreflight,
   provisionInventory,
   stockOperationSerializer,
   stockTransferPrint,
+  stockValueOn,
 } from './modules/inventory/index.js';
 import { createPartners } from './modules/partners/index.js';
 import {
@@ -78,6 +82,8 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 /** What has to be finished before a module or an option may be switched off. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
+  lotsPreflight,
+  depositsPreflight,
   checkPortfolioPreflight,
   payrollPreflight,
   cashVanPreflight,
@@ -108,17 +114,25 @@ export function createErp(parts: {
   readonly cache: Cache;
   readonly files: Files;
   readonly snapshots: SnapshotProvider;
+  /** Every customer this server works for, for the jobs. */
+  readonly tenants: () => Promise<readonly string[]>;
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
 }): ApiModule[] {
-  const { db, cache, files, snapshots, auditIsca, rendererUrl } = parts;
+  const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl } = parts;
   const audit = auditIsca.calls;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
   });
-  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const stock = createInventory({
+    db,
+    audit,
+    fiscal: fiscalDz,
+    watch: { tenants, snapshots },
+  });
+  const packaging = createPackagingDeposits({ db, audit, partners });
   const catalog = createCatalog({
     db,
     stock: stock.stock,
@@ -131,6 +145,7 @@ export function createErp(parts: {
     partners,
     fiscal: fiscalDz,
     inventory: stock.inventory,
+    deposits: packaging.deposits,
   });
   const treasury = createTreasury({
     db,
@@ -166,6 +181,7 @@ export function createErp(parts: {
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
     catalog.module,
     stock.module,
+    packaging.module,
     purchasing.module,
     createSales(salesDeps),
     treasury.module,
@@ -182,7 +198,13 @@ export function createErp(parts: {
       catalog: catalog.catalog,
     }),
     createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
-    createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
+    createScfAccounting({
+      db,
+      snapshots,
+      auditIsca: audit,
+      partners,
+      subLedgers: { stockValue: stockValueOn },
+    }),
     createCustomFields({
       db,
       company: companyPrintSource(files),

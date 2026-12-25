@@ -1,7 +1,7 @@
 import { api, type Endpoint } from '@zaki/contracts';
 import { D } from '@zaki/fiscal-engine';
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Company, World } from '../../api/src/testing/sales-world.js';
 import { addStop, sell, startTour } from '../../mobile-van/src/engine/index.js';
 import type { Van } from '../../mobile-van/src/van.js';
@@ -74,6 +74,8 @@ it('stops a phone whose records were changed, and takes them once they are right
   await sellCans(road, van, '10');
   await sellCans(road, van, '5');
 
+  // The phone tries by itself after each sale. Let that attempt end before touching its storage.
+  await vi.waitUntil(() => van.link().sync.phase === 'WAITING');
   const { db } = van.engine;
   const row = (await db.outbox.toArray()).find((o) => o.envelope.type === 'van.sale.v1');
   if (!row) throw new Error('No sale to change');
@@ -219,6 +221,45 @@ it('works a second tour on a day whose cash is closed', async () => {
   expect(await tourOf(road, second.id)).toMatchObject({ status: 'RETURNED' });
   expect((await reconcile(company, fleet, second.id)).status).toBe('RECONCILED');
   expect(await codes(road)).toEqual([]);
+});
+
+it('sells the lot that expires first, and counts each lot by itself', async () => {
+  setTime(world, '2026-06-15T07:00:00.000Z');
+  const company = await world.company({ flags: {}, modules: { batch_fefo: true } });
+  const fleet = await createFleet(world, company);
+  const lot = (number: string, expiresOn: string, quantity: string) => ({
+    ...{ number, expiresOn, quantity },
+    manufacturedOn: null,
+  });
+  const can = await company.product({
+    tracksLots: true,
+    stock: '90',
+    lots: [lot('TARD', '2027-05-01', '60'), lot('TOT', '2026-09-01', '30')],
+  });
+  const client = await company.client({ isRegular: true });
+  const van = await pair(company, fleet.vehicle);
+  const tour = await loadVan(company, fleet, {
+    float: '2000',
+    lines: [{ productId: can.id, packagingId: can.packagingId, quantity: '50' }],
+  });
+  await van.pull();
+  network.isUp = false;
+  await startTour(van.engine, { checks: [], openingCash: '2000', odometer: null });
+  const road = { company, fleet, can, client, van, tour };
+  await sellCans(road, van, '35');
+  const left = await van.engine.db.stock.toArray();
+  expect(Object.fromEntries(left.map((s) => [s.lotNumber, s.onHand]))).toEqual({
+    TOT: '0.0000',
+    TARD: '15.0000',
+  });
+  await closeRight(van);
+  network.isUp = true;
+  await sendAll(van);
+  expect(await deviceOf(road)).toMatchObject({ status: 'ACTIVE', quarantine: null });
+  expect(await codes(road)).toEqual([]);
+  expect((await tourOf(road, tour.id)).reconciliation?.lines).toHaveLength(2);
+  expect((await reconcile(company, fleet, tour.id)).status).toBe('RECONCILED');
+  expect(await held(company, fleet)).toEqual({ goods: [] });
 });
 
 it('takes two vans of one company that come back at the same moment', async () => {
