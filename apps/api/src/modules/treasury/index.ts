@@ -3,14 +3,16 @@ import type { ApiModule } from '../../platform/kernel/index.js';
 import type { ChainSerializer } from '../audit-isca/index.js';
 import type { PrintSources } from '../custom-fields/index.js';
 import type { PreflightCheck } from '../entitlements/index.js';
-import type { Treasury } from './contract.js';
+import type { Collections, Treasury } from './contract.js';
 import type { TreasuryDeps } from './ports.js';
 import { portfolioAccount } from './repository/accounts.js';
 import { closingPayloads } from './repository/closings.js';
+import { collections } from './repository/collections.js';
 import { printSources } from './repository/prints.js';
 import { transactionPayloads } from './repository/transactions.js';
 import { treasuryRoutes } from './routes.js';
 import { collect, quoteStamp } from './use-cases/collect.js';
+import { createExpense } from './use-cases/expenses.js';
 import { importClosing, importTransaction } from './use-cases/import-van.js';
 import { transferMoney } from './use-cases/transfer.js';
 
@@ -33,6 +35,7 @@ export const checkPortfolioPreflight: PreflightCheck = {
 export interface TreasuryModule {
   readonly module: ApiModule;
   readonly calls: Treasury;
+  readonly collections: Collections;
   /** Registered with the verifier of the hash chain. */
   readonly serializers: readonly ChainSerializer[];
   /** Given to the printing module. */
@@ -57,6 +60,13 @@ export function createTreasury(deps: TreasuryDeps): TreasuryModule {
       importTransaction: (tx, device, record, stamp, details) =>
         importTransaction(deps, tx, device, record, stamp, details),
       importClosing: (tx, device, record, stamp) => importClosing(tx, device, record, stamp),
+    },
+    collections: {
+      ...collections,
+      payExpense: async (tx, ctx, expense) => {
+        const { payment } = await createExpense(deps, tx, ctx, expense);
+        return { paymentId: payment.id };
+      },
     },
     prints: printSources(deps.partners),
     serializers: [

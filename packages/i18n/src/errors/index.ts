@@ -4,6 +4,7 @@ import { inventoryErrorMessages } from './inventory.js';
 import { purchasingErrorMessages } from './purchasing.js';
 import { salesErrorMessages } from './sales.js';
 import { treasuryErrorMessages } from './treasury.js';
+import { commissionErrorMessages } from './commissions.js';
 import { fiscalErrorMessages } from './fiscal.js';
 import { printingErrorMessages } from './printing.js';
 import { payrollErrorMessages } from './payroll.js';
@@ -19,6 +20,7 @@ export const errorsFr = {
   ...purchasingErrorMessages.fr,
   ...salesErrorMessages.fr,
   ...treasuryErrorMessages.fr,
+  ...commissionErrorMessages.fr,
   ...fiscalErrorMessages.fr,
   ...printingErrorMessages.fr,
   ...payrollErrorMessages.fr,
@@ -33,6 +35,7 @@ export const errorsAr = {
   ...purchasingErrorMessages.ar,
   ...salesErrorMessages.ar,
   ...treasuryErrorMessages.ar,
+  ...commissionErrorMessages.ar,
   ...fiscalErrorMessages.ar,
   ...printingErrorMessages.ar,
   ...payrollErrorMessages.ar,

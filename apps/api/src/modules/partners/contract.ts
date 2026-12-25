@@ -234,6 +234,20 @@ export interface PartnerLedger {
     ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
     request: { readonly paymentIds: readonly string[] },
   ): Promise<readonly PaymentEntry[]>;
+  /**
+   * What clients settled between two dates, and what was undone, oldest first. With
+   * `paymentIds`, also every match of those payments, whatever its date. The match between an
+   * entry and the one that reverses it is left out.
+   */
+  customerMatches(
+    tx: TenantTx,
+    ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
+    request: {
+      readonly from: string;
+      readonly to: string;
+      readonly paymentIds: readonly string[];
+    },
+  ): Promise<readonly CustomerMatch[]>;
   /** The account between two dates, both included. */
   statement(
     tx: TenantTx,
@@ -270,6 +284,24 @@ export interface PaymentMatch {
   readonly at: Date;
   /** Undone later, for example because the check bounced. */
   readonly released: boolean;
+}
+export interface CustomerMatch {
+  readonly id: string;
+  readonly date: string;
+  /** Negative when this row undoes another one. */
+  readonly amount: string;
+  readonly reversesId: string | null;
+  /** Undone later. */
+  readonly released: boolean;
+  /** The debt, for example a facture or a refund. */
+  readonly debit: MatchSide;
+  /** What settled it: a payment or an avoir. */
+  readonly credit: MatchSide;
+}
+export interface MatchSide {
+  readonly kind: LedgerKind;
+  readonly salesDocumentId: string | null;
+  readonly paymentId: string | null;
 }
 export interface StatementEntry {
   readonly id: string;

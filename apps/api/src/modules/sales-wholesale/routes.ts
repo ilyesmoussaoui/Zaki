@@ -13,6 +13,7 @@ import { listClients, readClient } from './repository/clients.js';
 import type { AuditIsca } from '../audit-isca/index.js';
 import type { Partners } from '../partners/index.js';
 import { clientUseCases } from './use-cases/clients.js';
+import { createRep, listReps, readRep, updateRep } from './use-cases/reps.js';
 import { receivableUseCases } from './use-cases/receivables.js';
 
 const clientCursor = z.tuple([z.string(), z.uuid()]);
@@ -29,6 +30,12 @@ export function salesRoutes(deps: SalesDeps): Route[] {
   const within = <T>(ctx: TenantContext, work: (tx: TenantTx) => Promise<T>) =>
     deps.db.withTenant(ctx, work);
   return [
+    route(api.salesReps.list, ({ query }, ctx) => within(ctx, (tx) => listReps(tx, ctx, query))),
+    route(api.salesReps.get, ({ params }, ctx) => within(ctx, (tx) => readRep(tx, ctx, params.id))),
+    routeOnce(api.salesReps.create, ({ body }, ctx, tx) => createRep(tx, ctx, body)),
+    route(api.salesReps.update, ({ params, body }, ctx) =>
+      within(ctx, (tx) => updateRep(tx, ctx, params.id, body)),
+    ),
     route(api.clients.list, ({ query: { cursor, ...filter } }, ctx) =>
       within(ctx, (tx) =>
         listClients(tx, inDossier(ctx), {
