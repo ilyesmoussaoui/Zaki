@@ -12,3 +12,6 @@ backups/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 .data/
+
+# A Redis started for tests from this folder
+dump.rdb
