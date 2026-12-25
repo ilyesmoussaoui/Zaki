@@ -13,10 +13,12 @@ import { commissions } from './commissions.js';
 import { clients } from './clients.js';
 import { imports } from './imports.js';
 import { owner } from './owner.js';
+import { deposits } from './deposits.js';
+import { fiscal } from './fiscal.js';
+import { lots } from './lots.js';
 import { payroll } from './payroll.js';
 import { customFields } from './custom-fields.js';
 import { company } from './company.js';
-import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
@@ -89,16 +91,18 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
-  customFields,
-  printTemplates,
   sales,
   company,
   salesReps,
   purchasing,
   imports,
   stock,
+  lots,
+  deposits,
   treasury,
   fiscal,
+  customFields,
+  printTemplates,
   tours,
   payroll,
   accounting,

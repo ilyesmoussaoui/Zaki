@@ -12,7 +12,9 @@ import {
   sum,
 } from '../src/decimal.js';
 import { packOf, productOf } from './catalog.js';
+import { depositsFor, kindOf, moveCrates } from './crates.js';
 import { found, matches, page, uuid, type MockArea } from './kit.js';
+import { moveLot } from './lots.js';
 import { move } from './stock.js';
 import { at, day, DEPOT_A, PRODUCTS, TODAY, TVA } from './world.js';
 
@@ -121,10 +123,11 @@ function priced(doc: Doc, input: Input): Doc {
       tvaCode,
       tvaRate: TVA[tvaCode] ?? '0',
       sourceLineId: line.sourceLineId ?? null,
-      lotNumber: line.lotNumber ?? null,
+      remainingQuantity: quantity,
+      tracksLots: product?.tracksLots ?? false,
+      lotNumber: line.lotNumber?.toUpperCase() ?? null,
       productionDate: line.productionDate ?? null,
       expiryDate: line.expiryDate ?? null,
-      remainingQuantity: quantity,
     };
   });
   const net = sum(lines.map(({ lineHt }) => lineHt));
@@ -163,6 +166,9 @@ function priced(doc: Doc, input: Input): Doc {
   const totalHt = sum(taxes.map(({ baseHt }) => baseHt));
   const totalTva = sum(taxes.map(({ tvaAmount }) => tvaAmount));
   const invoice = doc.type === 'FACTURE_FOURNISSEUR';
+  const receives = invoice || doc.type === 'BON_RECEPTION';
+  const packagingDeposits = depositsFor(input.lines, input.packagingDeposits);
+  const packagingDepositTotal = sum(packagingDeposits.map(({ amount }) => amount));
   return {
     ...doc,
     supplierId: partner.id,
@@ -182,23 +188,31 @@ function priced(doc: Doc, input: Input): Doc {
     totalHt,
     totalTva,
     totalTtc: add(totalHt, totalTva),
-    netPayable: add(totalHt, totalTva),
+    packagingDeposits,
+    packagingDepositsTyped: input.packagingDeposits !== undefined,
+    packagingDepositTotal,
+    netPayable: sum([totalHt, totalTva, packagingDepositTotal]),
     warnings: [
       ...(invoice && partner.missingForTva.length > 0
         ? [{ code: 'supplier_identity_incomplete', params: { missing: 'nif' } }]
         : []),
       ...lines.flatMap((line) => {
         const product = line.productId ? productOf(line.productId) : null;
+        const lineNo = String(line.lineNo);
+        const ends = line.expiryDate ?? null;
         const usual =
           product && multiply(product.pmp, packOf(product, line.packagingId ?? '').baseQuantity);
-        return usual && doc.type !== 'AVOIR_FOURNISSEUR' && compare(line.unitPriceHt, usual) > 0
-          ? [
-              {
-                code: 'price_changed',
-                params: { lineNo: String(line.lineNo), lastPriceHt: round(usual, 2) },
-              },
-            ]
-          : [];
+        return [
+          ...(receives && product?.tracksLots && !line.lotNumber
+            ? [{ code: 'lot_missing', params: { lineNo } }]
+            : []),
+          ...(receives && ends !== null && ends <= day(90)
+            ? [{ code: 'lot_expires_soon', params: { lineNo, expiryDate: ends } }]
+            : []),
+          ...(usual && doc.type !== 'AVOIR_FOURNISSEUR' && compare(line.unitPriceHt, usual) > 0
+            ? [{ code: 'price_changed', params: { lineNo, lastPriceHt: round(usual, 2) } }]
+            : []),
+        ];
       }),
     ],
     version: doc.version + 1,
@@ -223,9 +237,10 @@ const blank = (type: api.PurchaseDocumentType): Doc => ({
   totalTva: '0',
   totalTtc: '0',
   netPayable: '0',
-  settledAmount: '0',
   packagingDeposits: [],
+  packagingDepositsTyped: false,
   packagingDepositTotal: '0',
+  settledAmount: '0',
   settlementStatus: 'UNPAID',
   fulfilmentStatus: type === 'BON_COMMANDE' || type === 'BON_RECEPTION' ? 'OPEN' : 'NOT_APPLICABLE',
   cancellationStatus: 'NONE',
@@ -342,7 +357,7 @@ function seed() {
   );
   for (const doc of [old, recent]) {
     const partner = supplierOf(doc.supplierId);
-    partner.balance = add(partner.balance, subtract(doc.totalTtc, doc.settledAmount));
+    partner.balance = add(partner.balance, subtract(doc.netPayable, doc.settledAmount));
   }
 }
 seed();
@@ -416,7 +431,7 @@ export const purchasing: MockArea = () => [
       .toSorted((a, b) => a.issueDate.localeCompare(b.issueDate))
       .flatMap((doc) => {
         const credit = doc.type === 'AVOIR_FOURNISSEUR';
-        const amount = credit ? negate(doc.totalTtc) : doc.totalTtc;
+        const amount = credit ? negate(doc.netPayable) : doc.netPayable;
         const entry = {
           id: uuid(),
           entryDate: doc.issueDate,
@@ -488,6 +503,9 @@ export const purchasing: MockArea = () => [
           discountRate: line.discountRate,
           tvaCode: line.tvaCode,
           sourceLineId: line.id,
+          lotNumber: line.lotNumber,
+          productionDate: line.productionDate,
+          expiryDate: line.expiryDate,
         })),
       ),
     });
@@ -518,6 +536,27 @@ export const purchasing: MockArea = () => [
     const enters =
       doc.type === 'BON_RECEPTION' || (doc.type === 'FACTURE_FOURNISSEUR' && !received);
     const leaves = doc.type === 'AVOIR_FOURNISSEUR' && doc.returnsGoods;
+    if (enters || leaves) {
+      const bare = doc.lines.find(
+        (line) => line.productId && productOf(line.productId).tracksLots && !line.lotNumber,
+      );
+      if (enters && bare) {
+        throw new MockProblem('inventory.lot_required', { params: { sku: bare.sku ?? '' } });
+      }
+      for (const item of doc.packagingDeposits ?? []) {
+        moveCrates(
+          partner,
+          kindOf(item.returnableId),
+          leaves ? 'RETURNED_TO_PARTNER' : 'IN_FROM_PARTNER',
+          leaves ? item.quantity : negate(item.quantity),
+          {
+            unitDeposit: item.unitDeposit,
+            reference: done.number,
+            purchaseDocumentId: doc.id,
+          },
+        );
+      }
+    }
     for (const line of doc.lines) {
       if (!line.productId || !(enters || leaves)) continue;
       move(
@@ -527,10 +566,16 @@ export const purchasing: MockArea = () => [
         leaves ? 'PURCHASE_RETURN' : 'PURCHASE_RECEIPT',
         done.number ?? '',
       );
+      moveLot(productOf(line.productId), line, {
+        warehouseId: doc.warehouseId ?? DEPOT_A.id,
+        supplierName: partner.legalName,
+        quantity: leaves ? negate(line.quantity) : line.quantity,
+        number: done.number ?? '',
+      });
     }
-    if (doc.type === 'FACTURE_FOURNISSEUR') partner.balance = add(partner.balance, doc.totalTtc);
+    if (doc.type === 'FACTURE_FOURNISSEUR') partner.balance = add(partner.balance, doc.netPayable);
     if (doc.type === 'AVOIR_FOURNISSEUR') {
-      partner.balance = subtract(partner.balance, doc.totalTtc);
+      partner.balance = subtract(partner.balance, doc.netPayable);
     }
     for (const item of doc.links) {
       const source = documentOf(item.id);

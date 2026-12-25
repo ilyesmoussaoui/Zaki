@@ -1,8 +1,9 @@
 import { Amount, Figure, Quantity, Rate, type EntryColumn, type RowTone } from '@zaki/ui';
 import { formatAmount, formatQuantity, parseDecimalInput } from '@zaki/i18n';
 import { compare, isNegative, isPositive, isZero, multiply, typing } from '../decimal.js';
+import { useLotColumns } from '../lots/columns.js';
 import { useNames } from '../shared/names.js';
-import type { Purchase } from './documents.js';
+import type { Purchase, PurchaseType } from './documents.js';
 import type { PurchaseDraftLine } from './draft.js';
 import { useT } from './messages.js';
 
@@ -19,13 +20,30 @@ export interface PurchaseActions {
   update: (key: string, change: Partial<Omit<PurchaseDraftLine, 'key'>>) => void;
   nextUnit: (line: PurchaseDraftLine) => void;
   chooseTva: (line: PurchaseDraftLine) => void;
+  /** The number of a lot was typed. Its dates may already be known. */
+  nameLot: (line: PurchaseDraftLine, lotNumber: string | null) => void;
 }
 
 /** The columns of the grid. Without `actions` the paper is only read. */
-export function usePurchaseColumns(actions?: PurchaseActions): EntryColumn<PurchaseRow>[] {
+export function usePurchaseColumns(
+  type: PurchaseType,
+  actions?: PurchaseActions,
+): EntryColumn<PurchaseRow>[] {
   const t = useT();
-  const name = useNames();
   const what = (row: PurchaseRow) => row.sku ?? row.name;
+  // Nobody knows the lot of goods that are only ordered.
+  const lotColumns = useLotColumns<PurchaseRow>(
+    actions && {
+      nameOf: what,
+      enabled: (row) => row.tracksLots,
+      onLot: actions.nameLot,
+      onExpiry: (row, expiryDate) => {
+        actions.update(row.key, { expiryDate });
+      },
+    },
+  );
+  const lots = type === 'BON_COMMANDE' ? [] : lotColumns;
+  const name = useNames();
   const note = (row: PurchaseRow) => {
     const [first] = row.warnings;
     if (!first) return null;
@@ -36,7 +54,11 @@ export function usePurchaseColumns(actions?: PurchaseActions): EntryColumn<Purch
           ? t('line.lastPrice', { price: formatAmount(lastPriceHt) })
           : first.code === 'more_than_ordered' && remaining
             ? t('line.ordered', { quantity: formatQuantity(remaining) })
-            : null}
+            : first.code === 'lot_missing'
+              ? t('line.lotMissing')
+              : first.code === 'lot_expires_soon'
+                ? t('line.expiresSoon')
+                : null}
       </b>
     );
   };
@@ -65,7 +87,7 @@ export function usePurchaseColumns(actions?: PurchaseActions): EntryColumn<Purch
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.65,
+      share: 0.75,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
@@ -88,7 +110,7 @@ export function usePurchaseColumns(actions?: PurchaseActions): EntryColumn<Purch
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.35,
+      share: 1.5,
       cell: (row) =>
         row.packFr && (
           <span className="flex gap-1">
@@ -121,16 +143,22 @@ export function usePurchaseColumns(actions?: PurchaseActions): EntryColumn<Purch
         (quantity) => ({ quantity }),
       ),
     },
-    {
-      key: 'pieces',
-      header: t('line.pieces'),
-      share: 0.9,
-      figure: true,
-      cell: (row) =>
-        row.productId !== null && (
-          <Quantity value={multiply(row.quantity, row.packQuantity)} className="text-ink2" />
-        ),
-    },
+    // The lot and its date take this room. Quantity and unit still tell the pieces.
+    ...(lots.length > 0
+      ? []
+      : [
+          {
+            key: 'pieces',
+            header: t('line.pieces'),
+            share: 0.9,
+            figure: true,
+            cell: (row: PurchaseRow) =>
+              row.productId !== null && (
+                <Quantity value={multiply(row.quantity, row.packQuantity)} className="text-ink2" />
+              ),
+          },
+        ]),
+    ...lots,
     {
       key: 'price',
       header: t('column.price'),

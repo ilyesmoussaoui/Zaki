@@ -91,8 +91,8 @@ function debtsOf(partnerId: string, side: Side): Debt[] {
           date: doc.issueDate,
           dueDate: doc.dueDate,
           overdueDays: daysLate(doc.dueDate),
-          total: doc.totalTtc,
-          left: subtract(doc.totalTtc, doc.settledAmount),
+          total: doc.netPayable,
+          left: subtract(doc.netPayable, doc.settledAmount),
         }));
   return debts
     .map((debt) => ({ ...debt, left: subtract(debt.left, SETTLED.get(debt.entryId) ?? '0') }))
