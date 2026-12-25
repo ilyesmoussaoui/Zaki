@@ -1,14 +1,15 @@
 import { cx, ErrorNotice, Figure, Link, LoadingLine, PAPER_CLASS, useShortcuts } from '@zaki/ui';
 import { api } from '@zaki/contracts';
 import { useEffect, useState } from 'react';
-import { useLocation, useRoute } from 'wouter';
+import { Redirect, useLocation, useRoute } from 'wouter';
 import { useApi } from '../api.js';
 import { useSession } from '../session.js';
 import { hrefOf, KINDS, type DocumentType } from './documents.js';
-import { DraftEditor, type Receipt } from './editor.js';
+import { DraftEditor } from './editor.js';
 import { DocumentList } from './list.js';
 import { useT } from './messages.js';
 import { useOpenDocuments, type OpenDocument } from './open-documents.js';
+import type { Receipt } from './validation.js';
 import { DocumentView } from './view.js';
 
 /** One kind of paper: its list, and under it each document. */
@@ -57,10 +58,14 @@ function DocumentDesk({ type, id }: { type: DocumentType; id: string }) {
   };
   useShortcuts(mayWrite ? [{ combo: 'F3', label: t('tabs.new'), run: newPaper }] : []);
 
+  // An avoir and a monthly invoice repeat other papers: they are validated or thrown away.
+  const fixed = type === 'AVOIR' || document?.invoiceKind === 'RECAPITULATIVE';
   const editable =
-    isNew || born.has(id)
+    !fixed &&
+    (isNew || born.has(id)
       ? document?.status !== 'VALIDATED'
-      : document?.status === 'DRAFT' && can(api.salesDocuments.save);
+      : document?.status === 'DRAFT' && can(api.salesDocuments.save));
+  if (isNew && type === 'AVOIR') return <Redirect to={KINDS.FACTURE.path} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Tabs items={items} current={id} blank={isNew ? type : null} />

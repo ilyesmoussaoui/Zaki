@@ -25,7 +25,7 @@ export interface AuditIscaModule {
 export function createAuditIsca(given: Deps): AuditIscaModule {
   const deps: Deps = {
     ...given,
-    // Read when used: modules that need this one add their serializers after it exists.
+    // Read at each check: the modules that bring them need this one first, so they join later.
     get serializers() {
       return [chainEvents, ...given.serializers];
     },

@@ -1,0 +1,192 @@
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
+import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
+import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
+import { companyPrintSource, createCompany } from './modules/company/index.js';
+import { createCustomFields } from './modules/custom-fields/index.js';
+import {
+  consumeQuota,
+  recordQuota,
+  type PreflightCheck,
+  type QuotaRequest,
+} from './modules/entitlements/index.js';
+import {
+  createFiscalDz,
+  fiscalDz,
+  g50Serializer,
+  type DeclarationProbe,
+} from './modules/fiscal-dz/index.js';
+import {
+  createInventory,
+  multiWarehousePreflight,
+  provisionInventory,
+  stockOperationSerializer,
+  stockTransferPrint,
+} from './modules/inventory/index.js';
+import { createPartners } from './modules/partners/index.js';
+import {
+  createPayrollHr,
+  payrollPreflight,
+  payrollRunSerializer,
+} from './modules/payroll-hr/index.js';
+import {
+  countInvoicesInDraft,
+  createPurchasing,
+  purchaseDocumentPrint,
+  purchaseDocumentSerializer,
+  purchaseReader,
+  supplierSettlements,
+} from './modules/purchasing/index.js';
+import {
+  checkPortfolioPreflight,
+  closingSerializer,
+  createTreasury,
+  transactionSerializer,
+} from './modules/treasury/index.js';
+import {
+  clientDirectory,
+  clientTerms,
+  createSales,
+  createSalesSettlement,
+  sales,
+  salesDocumentSerializer,
+  salesPrintSources,
+  uninvoicedDeliveries,
+} from './modules/sales-wholesale/index.js';
+import { createReportsExports } from './modules/reports-exports/index.js';
+import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
+import type { ProvisionCompany } from './modules/super-admin/index.js';
+import type { Database } from './platform/database/index.js';
+import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
+import type { Files } from './platform/storage/index.js';
+
+/** How the verifier rebuilds each kind of record from its rows. One per table that is hashed. */
+export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
+  stockOperationSerializer,
+  purchaseDocumentSerializer,
+  salesDocumentSerializer,
+  transactionSerializer,
+  closingSerializer,
+  g50Serializer,
+  payrollRunSerializer,
+  periodLockSerializer,
+];
+
+/** What has to be finished before a module or an option may be switched off. */
+export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
+  multiWarehousePreflight,
+  checkPortfolioPreflight,
+  payrollPreflight,
+];
+
+/** What a new company starts with. */
+export const provisionCompany: ProvisionCompany = async (tx, company) => {
+  await provisionCatalog(tx, company);
+  await provisionInventory(tx, company);
+};
+
+const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
+  snapshot: ctx.entitlements,
+  key: 'max_monthly_invoices',
+  fiscalDate,
+});
+
+const purchasesNotEntered: DeclarationProbe = async (tx, scope) => {
+  const count = await countInvoicesInDraft(tx, scope);
+  return count === 0
+    ? []
+    : [{ code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count, params: {} }];
+};
+
+/** The business modules, the same in the cloud and on a customer's server. */
+export function createErp(parts: {
+  readonly db: Database;
+  readonly files: Files;
+  readonly snapshots: SnapshotProvider;
+  readonly auditIsca: AuditIscaModule;
+  /** The PDF service, or null when documents print from the browser. */
+  readonly rendererUrl: string | null;
+  /** Of the running software, printed in the export pack. */
+  readonly version: string;
+}): ApiModule[] {
+  const { db, files, snapshots, auditIsca, rendererUrl, version } = parts;
+  const audit = auditIsca.calls;
+  const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
+  const partners = createPartners({
+    CUSTOMER: createSalesSettlement(fiscalDz),
+    SUPPLIER: supplierSettlements,
+  });
+  const stock = createInventory({ db, audit, fiscal: fiscalDz });
+  const catalog = createCatalog({
+    db,
+    stock: stock.stock,
+    clients: clientTerms,
+    tva: tvaRatesFrom(fiscalDz),
+  });
+  const purchasing = createPurchasing({
+    db,
+    audit,
+    partners,
+    fiscal: fiscalDz,
+    inventory: stock.inventory,
+  });
+  const treasury = createTreasury({
+    db,
+    partners,
+    fiscalDz,
+    auditIsca: audit,
+    sales,
+    purchases: purchaseReader,
+  });
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [
+    auditIsca.declarationCheck,
+    uninvoicedDeliveries,
+    purchasesNotEntered,
+  ];
+  return [
+    createCompany({ db, files }),
+    auditIsca.module,
+    createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
+    catalog.module,
+    stock.module,
+    purchasing.module,
+    createSales({
+      db,
+      audit,
+      partners,
+      catalog: catalog.catalog,
+      inventory: stock.inventory,
+      fiscal: fiscalDz,
+      quota: {
+        take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+        record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+      },
+      settlement: treasury.calls,
+    }),
+    treasury.module,
+    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    createScfAccounting({ db, snapshots, auditIsca: audit, partners, subLedgers: {} }),
+    createCustomFields({
+      db,
+      company: companyPrintSource(files),
+      sources: {
+        ...treasury.prints,
+        ...salesPrintSources({ partners }),
+        stockTransfer: stockTransferPrint,
+        purchaseDocument: purchaseDocumentPrint,
+      },
+      renderer,
+    }),
+  ];
+}

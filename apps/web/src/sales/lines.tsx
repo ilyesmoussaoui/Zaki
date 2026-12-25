@@ -9,7 +9,7 @@ import {
   type RowTone,
 } from '@zaki/ui';
 import { formatDate, parseDecimalInput } from '@zaki/i18n';
-import { compare, isPositive, isZero } from '../decimal.js';
+import { compare, isPositive, isZero, typing } from '../decimal.js';
 import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import type { SalesLine } from './documents.js';
@@ -27,19 +27,7 @@ export interface LineActions {
   update: (key: string, change: Partial<Omit<DraftLine, 'key'>>) => void;
   nextUnit: (line: DraftLine) => void;
   chooseWarehouse: (line: DraftLine) => void;
-  /** Goods of an avoir keep the price of their invoice. */
-  priceEditable: boolean;
-  unitEditable: boolean;
 }
-
-/** The figures as a person would type them: a comma, no trailing zeros. */
-const typing = (value: string | undefined): string =>
-  value === undefined
-    ? ''
-    : value
-        .replace(/(\.\d*?)0+$/, '$1')
-        .replace(/\.$/, '')
-        .replace('.', ',');
 
 export function toneOf(row: LineRow): RowTone | undefined {
   const warnings = row.figures?.warnings ?? [];
@@ -52,12 +40,12 @@ export function toneOf(row: LineRow): RowTone | undefined {
 export function useLineColumns({
   warehouses,
   actions,
-  credit = false,
+  shortages,
 }: {
   warehouses: ReadonlyMap<string, string>;
   actions?: LineActions;
-  /** An avoir moves goods back: a short stock means nothing there. */
-  credit?: boolean;
+  /** Products that the server refused for lack of stock. */
+  shortages?: ReadonlySet<string>;
 }): EntryColumn<LineRow>[] {
   const t = useT();
   const name = useNames();
@@ -70,6 +58,8 @@ export function useLineColumns({
     if (row.isFreeGoods) return <b className="font-semibold text-ok">{t('line.free')}</b>;
     // Warnings are for whoever can still act on them.
     if (!actions) return null;
+    if (row.productId !== null && shortages?.has(row.productId))
+      return <b className="font-semibold text-stamp">{t('line.stockShort')}</b>;
     const warnings = row.figures?.warnings ?? [];
     if (warnings.includes('LOT_EXPIRED'))
       return <b className="font-semibold text-stamp">{t('line.lotExpired')}</b>;
@@ -83,7 +73,7 @@ export function useLineColumns({
         </b>
       );
     }
-    if (warnings.includes('STOCK_SHORT') && !credit)
+    if (warnings.includes('STOCK_SHORT'))
       return <b className="font-semibold text-warn">{t('line.stockShort')}</b>;
     if (warnings.includes('PRICE_OVERRIDDEN'))
       return <span className="text-ink2">{t('line.priceChanged')}</span>;
@@ -96,19 +86,19 @@ export function useLineColumns({
     {
       key: 'number',
       header: t('line.number'),
-      share: 0.6,
+      share: 0.65,
       cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
     },
     {
       key: 'reference',
       header: t('column.reference'),
-      share: 1.3,
+      share: 1.25,
       cell: (row) => <Figure className="text-ink2">{row.sku ?? '–'}</Figure>,
     },
     {
       key: 'name',
       header: t('column.name'),
-      share: 3.3,
+      share: 3.35,
       cell: (row) => (
         <span className="flex gap-2.5">
           <span className="truncate">{name(row.name, row.nameAr)}</span>
@@ -121,7 +111,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 1.75,
+            share: 2.0,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -143,7 +133,7 @@ export function useLineColumns({
           {
             key: 'warehouse',
             header: t('column.warehouse'),
-            share: 0.95,
+            share: 0.8,
             cell: (row: LineRow) => (
               <bdi>{warehouses.get(row.warehouseId ?? row.figures?.warehouseId ?? '')}</bdi>
             ),
@@ -162,7 +152,7 @@ export function useLineColumns({
     {
       key: 'unit',
       header: t('column.unit'),
-      share: 1.45,
+      share: 1.35,
       cell: (row) =>
         row.packagingLabel && (
           <span className="flex gap-1">
@@ -172,7 +162,7 @@ export function useLineColumns({
             )}
           </span>
         ),
-      ...(actions?.unitEditable
+      ...(actions
         ? {
             pick: {
               label: (row: LineRow) => t('line.unitOf', { product: what(row) }),
@@ -208,7 +198,7 @@ export function useLineColumns({
     {
       key: 'pieces',
       header: t('line.pieces'),
-      share: 0.8,
+      share: 0.9,
       figure: true,
       cell: (row) =>
         row.figures &&
@@ -225,7 +215,7 @@ export function useLineColumns({
         const price = row.unitPriceHt ?? row.figures?.unitPriceHt;
         return price !== undefined && <Amount value={price} />;
       },
-      ...(actions?.priceEditable
+      ...(actions
         ? {
             edit: {
               label: (row: LineRow) => t('line.priceOf', { product: what(row) }),
@@ -256,7 +246,7 @@ export function useLineColumns({
         const rate = row.isFreeGoods ? '100' : (row.discountRate ?? row.figures?.discountRate);
         return rate !== undefined && !isZero(rate) && <Rate value={rate} />;
       },
-      ...(actions?.priceEditable
+      ...(actions
         ? {
             edit: {
               label: (row: LineRow) => t('line.discountOf', { product: what(row) }),
@@ -288,14 +278,14 @@ export function useLineColumns({
     {
       key: 'vat',
       header: t('column.vat'),
-      share: 0.9,
+      share: 0.85,
       figure: true,
       cell: (row) => row.figures && <Rate value={row.figures.tvaRate} className="text-ink2" />,
     },
     {
       key: 'amount',
       header: t('line.amount'),
-      share: 1.9,
+      share: 1.75,
       figure: true,
       cell: (row) => row.figures && <Amount value={row.figures.lineHt} className={stale(row)} />,
     },

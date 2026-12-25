@@ -1,4 +1,13 @@
-import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { cx } from './cx.js';
 import { useCommonT } from './locale.js';
 
@@ -81,9 +90,24 @@ interface Toast {
 const ToastContext = createContext<((text: string, tone?: Toast['tone']) => void) | null>(null);
 
 /** Confirms an action whose result is not visible where the person is looking. */
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  /** Where the messages stand, when it is not the bottom corner. */
+  className?: string;
+}) {
   const [toasts, setToasts] = useState<readonly Toast[]>([]);
   const nextId = useRef(1);
+  const stack = useRef<HTMLDivElement>(null);
+  // An open dialog is above everything that is not in the browser's top layer, and the last one
+  // to enter that layer is in front.
+  useEffect(() => {
+    if (toasts.length === 0) return;
+    stack.current?.hidePopover?.();
+    stack.current?.showPopover?.();
+  }, [toasts]);
   const show = useCallback((text: string, tone: Toast['tone'] = 'ok') => {
     const id = nextId.current++;
     setToasts((current) => [...current.slice(-2), { id, tone, text }]);
@@ -95,10 +119,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={value}>
       {children}
-      <div aria-live="polite" className="fixed end-4 bottom-16 z-50 grid justify-items-end gap-2">
+      <div
+        ref={stack}
+        popover="manual"
+        className={cx(
+          'fixed inset-auto end-4 z-50 m-0 justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 open:grid',
+          className ?? 'bottom-16',
+        )}
+      >
         {toasts.map((toast) => (
           <p
             key={toast.id}
+            role={toast.tone === 'ok' ? 'status' : 'alert'}
             className={cx(
               'max-w-[380px] rounded-paper px-4 py-3 font-medium text-sheet shadow-list',
               toast.tone === 'ok' ? 'bg-ink' : 'bg-stamp',

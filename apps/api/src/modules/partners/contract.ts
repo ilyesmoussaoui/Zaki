@@ -220,6 +220,8 @@ export interface PartnerLedger {
       readonly side: $Enums.LedgerSide;
       readonly entryIds?: readonly string[];
       readonly documentIds?: readonly string[];
+      /** What was open at the end of that day, whatever was settled since. */
+      readonly asOf?: string;
     },
   ): Promise<readonly OpenItem[]>;
   /** Every open item of one side, for aging lists. Oldest due date first. */

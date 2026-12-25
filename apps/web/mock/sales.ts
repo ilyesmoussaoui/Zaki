@@ -96,6 +96,7 @@ function linesOf(inputs: readonly LineInput[], clientId: string, warehouseId: st
         warnings: [],
         unitCost: null,
         marginRate: null,
+        promotionId: null,
       };
     }
     const product = productOf(input.productId);
@@ -158,6 +159,7 @@ function linesOf(inputs: readonly LineInput[], clientId: string, warehouseId: st
       warnings,
       unitCost: multiply(product.pmp, pack.baseQuantity),
       marginRate: margin?.rate ?? null,
+      promotionId: input.promotionId ?? null,
     };
   });
 }
@@ -258,6 +260,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     avoirKind: null,
     issueDate: TODAY,
     dueDate: type === 'FACTURE' ? day(client.paymentTermDays) : null,
+    salesRepId: null,
     clientId,
     clientCode: client.code,
     clientName: client.legalName,
@@ -611,14 +614,15 @@ export const sales: MockArea = () => [
         params: { expected: body.expectedTotalTtc, actual: doc.totalTtc },
       });
     }
-    if (doc.credit?.isExceeded && !body.payment && !approval) {
+    if (doc.type !== 'AVOIR' && doc.credit?.isExceeded && !body.payment && !approval) {
       throw new MockProblem('sales.credit_limit_exceeded', {
         params: { limit: doc.credit.before.limit, exposureAfter: doc.credit.exposureAfter },
         approvable: 'sales.credit_limit.override',
       });
     }
-    const paid = body.payment ? (body.payment.amount ?? doc.totalTtc) : '0';
-    const stampDuty = body.payment?.mode === 'CASH' ? sampleStamp(paid) : '0';
+    const part = body.payment?.parts[0];
+    const paid = part ? (part.amount ?? doc.totalTtc) : '0';
+    const stampDuty = part?.mode === 'CASH' ? sampleStamp(paid) : '0';
     const done = validated(doc);
     done.settledAmount = paid;
     done.settlementStatus = isZero(paid)
@@ -661,19 +665,22 @@ export const sales: MockArea = () => [
         }
       }
     }
-    if (body.payment?.mode === 'CASH') CASH.balance = add(CASH.balance, add(paid, stampDuty));
+    if (part?.mode === 'CASH') CASH.balance = add(CASH.balance, add(paid, stampDuty));
     return {
       document: replace(done),
-      receipt: body.payment
-        ? {
-            paymentId: uuid(),
-            number: `RC-${TODAY.slice(0, 4)}-${String(218 + last.FACTURE).padStart(6, '0')}`,
-            mode: body.payment.mode,
-            amount: paid,
-            stampDuty,
-            cashDue: add(paid, stampDuty),
-          }
-        : null,
+      receipts: part
+        ? [
+            {
+              paymentId: uuid(),
+              number: `RC-${TODAY.slice(0, 4)}-${String(218 + last.FACTURE).padStart(6, '0')}`,
+              mode: part.mode,
+              amount: paid,
+              stampDuty,
+              cashDue: add(paid, stampDuty),
+              change: '0',
+            },
+          ]
+        : [],
     };
   }),
   route(api.salesDocuments.convert, ({ params, body }) => follow(documentOf(params.id), body.to)),
@@ -685,8 +692,20 @@ export const sales: MockArea = () => [
   route(api.salesDocuments.creditNote, ({ params, body }) => {
     const source = documentOf(params.id);
     if (source.cancellationStatus === 'CANCELLED') throw new MockProblem('resource.invalid_state');
-    return follow(source, 'AVOIR', {
-      avoirKind: 'FULL',
+    const { lines } = body;
+    const credited: Doc = lines
+      ? {
+          ...source,
+          lines: lines.map((wish) => {
+            const line = found(source.lines.find(({ id }) => id === wish.lineId));
+            return 'amountHt' in wish
+              ? { ...line, packagingId: null, quantity: '1', unitPriceHt: wish.amountHt }
+              : { ...line, quantity: wish.quantity };
+          }),
+        }
+      : source;
+    return follow(credited, 'AVOIR', {
+      avoirKind: lines ? 'PARTIAL' : 'FULL',
       avoirReason: body.reason,
       correctsId: source.id,
       notes: body.note ?? null,

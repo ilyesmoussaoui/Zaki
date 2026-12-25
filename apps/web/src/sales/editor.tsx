@@ -1,36 +1,33 @@
 import {
-  Amount,
   allows,
   Box,
   Button,
-  Dialog,
   EntryGrid,
   ErrorNotice,
   Figure,
-  Kbd,
   NetPanel,
-  Notice,
-  problemOf,
   useCellFocus,
-  useScanner,
   useShortcuts,
   useToast,
   Workspace,
   type Shortcut,
 } from '@zaki/ui';
-import { api, type BodyOf } from '@zaki/contracts';
-import { formatAmount, formatQuantity } from '@zaki/i18n';
+import { api } from '@zaki/contracts';
+import { formatAmount } from '@zaki/i18n';
 import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { call, useApi } from '../api.js';
 import { compare } from '../decimal.js';
+import { ClientPicker, GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { useSession } from '../session.js';
+import { useNextUnit } from '../shared/units.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { ApprovalDialog, approvableBy } from '../shared/approval.js';
 import { ChoiceDialog } from '../shared/choice-dialog.js';
+import { useAutosave } from '../shared/autosave.js';
 import { useNames } from '../shared/names.js';
+import { ChoiceFact, SheetHead } from '../shared/sheet.js';
 import {
   CreditBox,
   modeOf,
@@ -45,28 +42,20 @@ import { followBonus } from './bonus.js';
 import { DetailsDialog } from './details-dialog.js';
 import { KINDS, type DocumentType, type SalesDocument } from './documents.js';
 import { DraftStore, newKey, oneMore, sameGoods, type DraftLine } from './draft.js';
-import { ChainStrip, ClientBlock, HeadFacts, SheetHead } from './head.js';
+import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { toneOf, useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
-import { ClientPicker, ProductPicker } from './pickers.js';
+import {
+  Blockers,
+  DiscardDialog,
+  RefusalApproval,
+  RefusalNotice,
+  useValidation,
+  type Receipt,
+} from './validation.js';
 
-export type Receipt = NonNullable<
-  import('@zaki/contracts').ResponseOf<typeof api.salesDocuments.validate>['receipt']
-> & { change: string | null };
-
-type ValidateBody = BodyOf<typeof api.salesDocuments.validate>;
-
-/** Everything else that shows sales figures, to be asked again after a validation. */
-const TOUCHED = [
-  api.salesDocuments.list,
-  api.salesDocuments.get,
-  api.clients.list,
-  api.clients.get,
-  api.products.search,
-  api.stock.levels,
-  api.treasuryAccounts.list,
-  api.receivables.aging,
-];
+/** An avoir is made from its invoice, never written. */
+export type DraftType = Exclude<DocumentType, 'AVOIR'>;
 
 /**
  * A document being written, without a mouse: F4 the client, F2 the goods, Enter from cell to
@@ -79,7 +68,7 @@ export function DraftEditor({
   onValidated,
   onLeave,
 }: {
-  type: DocumentType;
+  type: DraftType;
   /** An existing draft. Without it the paper is blank. */
   start?: SalesDocument;
   onCreated: (document: SalesDocument) => void;
@@ -92,7 +81,6 @@ export function DraftEditor({
   const cache = useQueryClient();
   const { access, can, me } = useSession();
   const [location, navigate] = useLocation();
-  const credit = type === 'AVOIR';
 
   const created = useRef(onCreated);
   useEffect(() => {
@@ -107,14 +95,25 @@ export function DraftEditor({
       created.current(document);
     });
   });
-  useEffect(
-    () => () => {
-      store.close();
-    },
-    [store],
-  );
-  const state = useSyncExternalStore(store.subscribe, store.snapshot);
+  const state = useAutosave(store);
   const { document, client, header, lines, figures, pending } = state;
+
+  // The client file and the "new client" form come back here with the client already chosen.
+  const [given] = useState(() =>
+    start ? null : new URLSearchParams(window.location.search).get('client'),
+  );
+  const arriving = useApi(
+    api.clients.get,
+    { params: { id: given ?? '' } },
+    { enabled: given !== null && client === null && can(api.clients.get) },
+  );
+  useEffect(() => {
+    const found = arriving.data;
+    if (!found || store.snapshot().client) return;
+    store.setClient({ id: found.id, name: found.legalName, nameAr: found.legalNameAr });
+    setChoosingClient(false);
+    entry.current?.focus();
+  }, [arriving.data, store]);
 
   const { container, focusCell } = useCellFocus();
   const entry = useRef<HTMLInputElement>(null);
@@ -125,7 +124,6 @@ export function DraftEditor({
   const [depotOf, setDepotOf] = useState<string | null>(null);
   const [payment, setPayment] = useState(NO_PAYMENT);
   const [missing, setMissing] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<{ error: unknown; body: ValidateBody } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const warehouses = useApi(api.warehouses.list, {});
@@ -139,12 +137,19 @@ export function DraftEditor({
     () => new Map(warehouses.data?.items.map((item) => [item.id, item.code])),
     [warehouses.data],
   );
-  const promotions = allows({ flag: 'enable_promo_free_units' }, access) && !credit;
+  const promotions = allows({ flag: 'enable_promo_free_units' }, access);
   const severalDepots =
     allows({ module: 'multi_warehouse' }, access) && (warehouses.data?.items.length ?? 0) > 1;
 
   const mode: Mode = modeOf(header.paymentTerms ?? document?.paymentTerms ?? null);
   const paying = usePayment(type === 'FACTURE' ? document : null, mode, payment);
+  const validation = useValidation(({ document: done, receipts: [receipt] }) => {
+    onValidated(
+      done,
+      // The change is for the counter only: the cash put down is not sent.
+      receipt ? { ...receipt, change: paying.change ?? receipt.change } : null,
+    );
+  });
 
   const toEntry = () => {
     entry.current?.focus();
@@ -153,23 +158,19 @@ export function DraftEditor({
     // A promotion that cannot be read now is not lost: the server has the last word on prices.
     if (promotions && can(api.pricing.quote)) void followBonus(call, store, key).catch(() => null);
   };
-  const add = (hit: api.ProductHit, packagingId?: string, scanned = false) => {
+  /** Returns the new quantity when a scan added to a line that was already there. */
+  const add = (hit: api.ProductHit, packagingId?: string, scanned = false): string | undefined => {
     const pack =
       hit.packagings.find(({ id }) => id === (packagingId ?? hit.price?.packagingId)) ??
       hit.packagings.find(({ isSalesDefault }) => isSalesDefault) ??
       hit.packagings[0];
-    if (!pack) return;
+    if (!pack) return undefined;
     const twin = scanned ? sameGoods(store.snapshot().lines, hit.id, pack.id) : undefined;
     if (twin) {
-      store.update(twin.key, { quantity: oneMore(twin) });
+      const quantity = oneMore(twin);
+      store.update(twin.key, { quantity });
       bonus(twin.key);
-      toast(
-        t('scan.again', {
-          product: name(hit.nameFr, hit.nameAr),
-          quantity: formatQuantity(oneMore(twin)),
-        }),
-      );
-      return;
+      return quantity;
     }
     const key = newKey();
     store.insert({
@@ -186,6 +187,7 @@ export function DraftEditor({
     });
     bonus(key);
     if (!scanned) focusCell(key, 'quantity');
+    return undefined;
   };
   const addText = (text: string) => {
     const key = newKey();
@@ -205,57 +207,25 @@ export function DraftEditor({
     focusCell(key, 'price');
   };
 
-  useScanner((code) => {
-    if (credit) return;
-    cache
-      .fetchQuery({
-        queryKey: keyOf(api.barcodes.lookup, {
-          params: { code },
-          query: client ? { clientId: client.id } : {},
-        }),
-        queryFn: () =>
-          call(api.barcodes.lookup, {
-            params: { code },
-            query: client ? { clientId: client.id } : {},
-          }),
-      })
-      .then(
-        ({ product, packagingId }) => {
-          add(product, packagingId, true);
-        },
-        (error: unknown) => {
-          toast(
-            problemOf(error).code === 'resource.not_found'
-              ? t('scan.unknown', { code })
-              : t('scan.failed'),
-            'bad',
-          );
-        },
-      );
+  useGoodsScan((product, packagingId) => add(product, packagingId, true), {
+    clientId: client?.id,
   });
 
+  const unitAfter = useNextUnit();
   const nextUnit = (line: DraftLine) => {
     const { productId } = line;
     if (productId === null || line.isFreeGoods) return;
-    void cache
-      .fetchQuery({
-        queryKey: keyOf(api.products.get, { params: { id: productId } }),
-        queryFn: () => call(api.products.get, { params: { id: productId } }),
-        staleTime: 60_000,
-      })
-      .then(({ packagings }) => {
-        const at = packagings.findIndex(({ id }) => id === line.packagingId);
-        const pack = packagings[(at + 1) % packagings.length];
-        if (!pack || pack.id === line.packagingId) return;
-        store.update(line.key, {
-          packagingId: pack.id,
-          packagingLabel: name(pack.nameFr, pack.nameAr),
-          unitFactor: pack.baseQuantity,
-          // The typed price was for the other unit.
-          unitPriceHt: undefined,
-        });
-        bonus(line.key);
+    void unitAfter(productId, line.packagingId).then((pack) => {
+      if (!pack) return;
+      store.update(line.key, {
+        packagingId: pack.id,
+        packagingLabel: name(pack.nameFr, pack.nameAr),
+        unitFactor: pack.baseQuantity,
+        // The typed price was for the other unit.
+        unitPriceHt: undefined,
       });
+      bonus(line.key);
+    });
   };
 
   const rows: LineRow[] = lines.map((line) => ({
@@ -265,7 +235,7 @@ export function DraftEditor({
   }));
   const columns = useLineColumns({
     warehouses: depots,
-    credit,
+    shortages: validation.shortages,
     actions: {
       update: (key, change) => {
         store.update(key, change);
@@ -275,14 +245,11 @@ export function DraftEditor({
       chooseWarehouse: (line) => {
         setDepotOf(line.key);
       },
-      priceEditable:
-        !credit || ['PRICE_CORRECTION', 'DISCOUNT', 'OTHER'].includes(document?.avoirReason ?? ''),
-      unitEditable: !credit,
     },
   });
   const currentLine = lines.find(({ key }) => key === current) ?? lines.at(-1);
 
-  const validate = async (approval?: string, again?: ValidateBody) => {
+  const validate = async () => {
     if (busy) return;
     // The cell being typed counts too. When it refuses its text, it keeps the cursor and says so.
     if (globalThis.document.activeElement instanceof HTMLElement) {
@@ -309,43 +276,19 @@ export function DraftEditor({
         toast(t('validate.newTotal', { total: formatAmount(saved.totals.ttc) }));
         return;
       }
-      let body = again;
-      if (!body) {
-        const paid = type === 'FACTURE' ? paymentBody(mode, payment, paying) : { body: undefined };
-        if ('missing' in paid) {
-          setMissing(paid.missing);
-          setTimeout(() => {
-            globalThis.document.querySelector<HTMLElement>('aside [aria-invalid="true"]')?.focus();
-          });
-          return;
-        }
-        body = {
-          version: saved.version,
-          expectedTotalTtc: saved.totals.ttc,
-          ...(paid.body ? { payment: paid.body } : {}),
-        };
+      const paid = type === 'FACTURE' ? paymentBody(mode, payment, paying) : { body: undefined };
+      if ('missing' in paid) {
+        setMissing(paid.missing);
+        setTimeout(() => {
+          globalThis.document.querySelector<HTMLElement>('aside [aria-invalid="true"]')?.focus();
+        });
+        return;
       }
-      try {
-        const answer = await call(
-          api.salesDocuments.validate,
-          { params: { id: saved.id }, body },
-          { idempotencyKey: crypto.randomUUID(), ...(approval ? { approval } : {}) },
-        );
-        setRefusal(null);
-        onValidated(
-          answer.document,
-          answer.receipt && { ...answer.receipt, change: paying.change },
-        );
-        cache.setQueryData(
-          keyOf(api.salesDocuments.get, { params: { id: saved.id } }),
-          answer.document,
-        );
-        for (const endpoint of TOUCHED) {
-          void cache.invalidateQueries({ queryKey: keyOf(endpoint) });
-        }
-      } catch (error) {
-        setRefusal({ error, body });
-      }
+      await validation.run(saved.id, {
+        version: saved.version,
+        expectedTotalTtc: saved.totals.ttc,
+        ...(paid.body ? { payment: paid.body } : {}),
+      });
     } catch {
       // The save failed; its notice is already on the screen.
     } finally {
@@ -354,32 +297,27 @@ export function DraftEditor({
   };
 
   const keys: Shortcut[] = [
-    ...(credit
-      ? []
-      : [
-          { combo: 'F2', label: t('key.product'), run: toEntry },
-          {
-            combo: 'F4',
-            label: t('key.client'),
-            run: () => {
-              setChoosingClient(true);
-            },
-          },
-          {
-            combo: 'F6',
-            label: t('key.unit'),
-            run: () => {
-              if (currentLine) nextUnit(currentLine);
-            },
-          },
-          {
-            combo: 'F8',
-            label: t('key.discount'),
-            run: () => {
-              if (currentLine) focusCell(currentLine.key, 'discount');
-            },
-          },
-        ]),
+    {
+      combo: 'F4',
+      label: t('key.client'),
+      run: () => {
+        setChoosingClient(true);
+      },
+    },
+    {
+      combo: 'F6',
+      label: t('key.unit'),
+      run: () => {
+        if (currentLine) nextUnit(currentLine);
+      },
+    },
+    {
+      combo: 'F8',
+      label: t('key.discount'),
+      run: () => {
+        if (currentLine) focusCell(currentLine.key, 'discount');
+      },
+    },
     ...(type === 'FACTURE'
       ? [
           {
@@ -405,7 +343,6 @@ export function DraftEditor({
   useShortcuts(keys);
 
   const paid = type === 'FACTURE' && paying.settles;
-  const refused = refusal && problemOf(refusal.error);
   const depotName = (id: string | null | undefined) => {
     const depot = warehouses.data?.items.find((item) => item.id === id);
     return depot ? name(depot.name, depot.nameAr) : null;
@@ -419,7 +356,7 @@ export function DraftEditor({
         aside={
           document && (
             <>
-              {document.credit && !credit && <CreditBox credit={document.credit} paid={paid} />}
+              {document.credit && <CreditBox credit={document.credit} paid={paid} />}
               {type === 'FACTURE' ? (
                 <PaymentBox
                   mode={mode}
@@ -444,7 +381,7 @@ export function DraftEditor({
                 </Box>
               )}
               <NetPanel
-                label={t(credit ? 'net.credit' : 'net.title')}
+                label={t('net.title')}
                 below={t(paying.active && mode === 'CASH' ? 'net.withStamp' : 'net.currency')}
               >
                 {formatAmount(paying.active ? paying.due : total)}
@@ -465,7 +402,7 @@ export function DraftEditor({
               {t(state.error ? 'draft.unsaved' : pending && client ? 'draft.saving' : 'draft.hint')}
             </>
           }
-          client={
+          party={
             choosingClient ? (
               <ClientPicker
                 onChoose={(chosen) => {
@@ -475,7 +412,7 @@ export function DraftEditor({
                     nameAr: chosen.legalNameAr,
                   });
                   setChoosingClient(false);
-                  setRefusal(null);
+                  validation.clear();
                   toEntry();
                 }}
                 {...(client
@@ -499,7 +436,7 @@ export function DraftEditor({
             ) : (
               client && (
                 <ClientBlock
-                  withKey={!credit}
+                  withKey
                   client={record.data}
                   fallback={client}
                   tier={
@@ -528,24 +465,18 @@ export function DraftEditor({
               }}
               warehouseControl={
                 severalDepots && (
-                  <label className="grid grid-cols-[84px_1fr] items-baseline gap-2">
-                    <span className="text-[13px] text-ink2">{t('head.warehouse')}</span>
-                    <select
-                      className="w-full min-w-0 border-b border-rule bg-transparent py-[3px] font-medium"
-                      value={depotId ?? warehouses.data?.items.find((item) => item.isDefault)?.id}
-                      onChange={(event) => {
-                        store.setHeader({ warehouseId: event.target.value });
-                      }}
-                    >
-                      {warehouses.data?.items
-                        .filter((item) => !item.isArchived && item.canIssue)
-                        .map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {name(item.name, item.nameAr)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                  <ChoiceFact
+                    label={t('head.warehouse')}
+                    value={
+                      depotId ?? warehouses.data?.items.find((item) => item.isDefault)?.id ?? ''
+                    }
+                    options={(warehouses.data?.items ?? [])
+                      .filter((item) => !item.isArchived && item.canIssue)
+                      .map((item) => ({ value: item.id, label: name(item.name, item.nameAr) }))}
+                    onChange={(warehouseId) => {
+                      store.setHeader({ warehouseId });
+                    }}
+                  />
                 )
               }
             />
@@ -560,8 +491,8 @@ export function DraftEditor({
             }}
           />
         )}
-        {refusal && refused && !refused.approvable && <ErrorNotice error={refusal.error} />}
-        {!refusal && document && client && (
+        <RefusalNotice validation={validation} />
+        {!validation.refusal && document && client && (
           <Blockers
             blockers={document.blockers.filter((item) => item !== 'NO_LINES')}
             clientId={client.id}
@@ -583,28 +514,17 @@ export function DraftEditor({
           onEnd={toEntry}
           minWidth={900}
           entry={
-            !credit && (
-              <div
-                className="flex h-10 items-center gap-3 ps-5 pe-3"
-                onKeyDown={(event) => {
-                  // Up from an empty line goes back to the last one.
-                  const last = lines.at(-1);
-                  if (event.key === 'ArrowUp' && entry.current?.value === '' && last) {
-                    event.preventDefault();
-                    focusCell(last.key, 'quantity');
-                  }
-                }}
-              >
-                <Figure className="w-6 text-ink3">{lines.length + 1}</Figure>
-                <Kbd combo="F2" />
-                <ProductPicker
-                  clientId={client?.id}
-                  inputRef={entry}
-                  onChoose={add}
-                  onFreeText={addText}
-                />
-              </div>
-            )
+            <GoodsEntry
+              count={lines.length}
+              clientId={client?.id}
+              inputRef={entry}
+              onChoose={add}
+              onFreeText={addText}
+              onUp={() => {
+                const last = lines.at(-1);
+                if (last) focusCell(last.key, 'quantity');
+              }}
+            />
           }
         />
         <div className="mt-auto flex flex-wrap items-center gap-x-5 px-5 py-2 text-[13px]">
@@ -653,21 +573,12 @@ export function DraftEditor({
       )}
       {open === 'discard' && document && (
         <DiscardDialog
-          title={t('draft.discard')}
+          current={async () => (await store.flush()) ?? document}
+          onDone={() => {
+            navigate(KINDS[type].path);
+          }}
           onClose={() => {
             setOpen(null);
-          }}
-          onConfirm={async () => {
-            const saved = (await store.flush()) ?? document;
-            await call(api.salesDocuments.discard, {
-              params: { id: saved.id },
-              body: { version: saved.version },
-            });
-            void cache.invalidateQueries({ queryKey: keyOf(api.salesDocuments.list) });
-            cache.removeQueries({
-              queryKey: keyOf(api.salesDocuments.get, { params: { id: saved.id } }),
-            });
-            navigate(KINDS[type].path);
           }}
         />
       )}
@@ -692,102 +603,7 @@ export function DraftEditor({
           }}
         />
       )}
-      {refusal && refused && approvableBy(refusal.error) && document && (
-        <ApprovalDialog
-          subject={{
-            error: refusal.error,
-            type: 'sales_document',
-            id: document.id,
-            figures: refused.code === 'sales.credit_limit_exceeded' &&
-              typeof refused.params?.exposureAfter === 'string' &&
-              typeof refused.params.limit === 'string' && (
-                <>
-                  {t('credit.after')} <Amount value={refused.params.exposureAfter} unit />.{' '}
-                  {t('credit.limit')} <Amount value={refused.params.limit} unit />.
-                </>
-              ),
-          }}
-          onClose={() => {
-            setRefusal(null);
-          }}
-          onApproved={(token) => {
-            void validate(token, refusal.body);
-          }}
-        />
-      )}
+      <RefusalApproval validation={validation} />
     </>
-  );
-}
-
-/** What the server will refuse, said while there is still time to fix it. */
-function Blockers({
-  blockers,
-  clientId,
-}: {
-  blockers: SalesDocument['blockers'];
-  clientId: string;
-}) {
-  const t = useT();
-  const [first] = blockers;
-  const [, navigate] = useLocation();
-  if (!first) return null;
-  const aboutClient = first.startsWith('CLIENT_');
-  return (
-    <Notice
-      tone="warn"
-      action={
-        aboutClient && (
-          <Button
-            onClick={() => {
-              navigate(`/clients/directory/${clientId}`);
-            }}
-          >
-            {t('blocker.openClient')}
-          </Button>
-        )
-      }
-    >
-      {blockers.map((item) => (
-        <p key={item}>{t(`blocker.${item}`)}</p>
-      ))}
-    </Notice>
-  );
-}
-
-function DiscardDialog({
-  title,
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  onConfirm: () => Promise<void>;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <Dialog
-      title={title}
-      onClose={onClose}
-      onSubmit={() => {
-        setBusy(true);
-        onConfirm().catch((reason: unknown) => {
-          setError(reason);
-          setBusy(false);
-        });
-      }}
-      footer={
-        <>
-          <Button onClick={onClose}>{t('action.cancel')}</Button>
-          <Button type="submit" variant="danger" busy={busy}>
-            {title}
-          </Button>
-        </>
-      }
-    >
-      {Boolean(error) && <ErrorNotice error={error} />}
-      <p>{t('draft.discardText')}</p>
-    </Dialog>
   );
 }
