@@ -24,4 +24,5 @@ export {
   type RulesetHeader,
 } from './ruleset.js';
 export * from './stamp.js';
+export * from './words.js';
 export * from './payloads/stock.js';

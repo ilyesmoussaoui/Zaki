@@ -15,6 +15,7 @@ import {
   uuid,
   version,
 } from './primitives.js';
+import { receiptPart } from './treasury.js';
 
 /**
  * The document chain Devis, BC, BL, Facture, Avoir. docs/spec/contracts.md, section 6.
@@ -75,6 +76,11 @@ export const lineInput = z.object({
   discountRate: percentage.optional(),
   /** Bonus goods: normal price, 100 % discount. */
   isFreeGoods: gated(z.boolean().optional(), { flag: 'enable_promo_free_units' }),
+  /**
+   * Set on a bonus line that a promotion gave. Those lines are worked out again on every save,
+   * so sending them back or leaving them out gives the same draft.
+   */
+  promotionId: gated(uuid.nullable().optional(), { flag: 'enable_promo_free_units' }),
   /** Defaults to the product's code. `FRANCHISE` needs a valid certificate of the client. */
   tvaCode: z.string().max(20).optional(),
   /** Defaults to the document's depot. */
@@ -136,6 +142,7 @@ export const salesLine = z.object({
   discountAmount: decimalString,
   globalDiscountShare: decimalString,
   isFreeGoods: z.boolean(),
+  promotionId: uuid.nullable(),
   tvaCode: z.string(),
   tvaRate: rateString,
   /** Final net HT, after both discounts. */
@@ -279,28 +286,17 @@ export const salesDocument = salesDocumentSummary.extend({
 });
 export type SalesDocument = z.infer<typeof salesDocument>;
 
-/** Money taken with F9. The debt it settles is the document's TTC, stamp duty comes on top. */
-export const paymentAtValidation = z.object({
-  mode: z.enum(['CASH', 'CHECK', 'DRAFT', 'BANK_TRANSFER', 'CARD', 'CASH_BANK_DEPOSIT']),
-  /** Cashbox or bank account that receives it. */
-  accountId: uuid,
-  /** Towards the debt, without stamp duty. Defaults to the whole TTC. */
-  amount: strictlyPositive.optional(),
-  /** Required for every mode except cash: cheque number, transfer or authorisation reference. */
-  reference: z.string().trim().min(1).max(120).optional(),
-  bankName: z.string().trim().max(160).optional(),
-  /** Cheques and drafts. */
-  dueDate: fiscalDate.optional(),
-});
-
+/** One receipt for each way the client paid at validation. */
 export const receipt = z.object({
   paymentId: uuid,
   number: z.string(),
-  mode: paymentAtValidation.shape.mode,
+  mode: paymentTerms,
+  /** Taken off the debt. */
   amount: decimalString,
   stampDuty: decimalString,
   /** `amount + stampDuty`: what the cashier must receive. */
   cashDue: decimalString,
+  change: decimalString,
 });
 
 const read = { audience: 'tenant', permission: 'sales.document.read' } as const;
@@ -374,7 +370,8 @@ export const salesDocuments = {
   /**
    * F9. Takes the number, moves the stock, records debt, taxes and proof, all or nothing.
    * A refusal with `approvable` can be retried with a supervisor's PIN: subject type
-   * `sales_document`, subject the document's id, and the refusal's `params` as facts.
+   * `sales_document`, subject the document's id, and the refusal's `params` as facts. When
+   * several rules refuse one after the other, send the approvals together, comma-separated.
    */
   validate: endpoint({
     id: 'salesDocuments.validate',
@@ -386,10 +383,13 @@ export const salesDocuments = {
       version,
       /** What the screen showed. A different server total is refused, never replaced silently. */
       expectedTotalTtc: decimalString,
-      /** Factures only. */
-      payment: paymentAtValidation.optional(),
+      /**
+       * Money taken with F9, for a Facture or a BL. Cash bears stamp duty on top. Also needs
+       * `treasury.receipt.create`.
+       */
+      payment: z.strictObject({ parts: z.array(receiptPart).min(1).max(10) }).optional(),
     }),
-    response: z.object({ document: salesDocument, receipt: receipt.nullable() }),
+    response: z.object({ document: salesDocument, receipts: z.array(receipt) }),
     idempotent: true,
   }),
   /**
@@ -486,9 +486,17 @@ export const salesDocuments = {
       note: z.string().trim().max(1000).optional(),
       /** False when the goods stay with the client: a price correction moves no stock. */
       returnsGoods: z.boolean(),
-      /** Quantities in the invoice line's own unit. Without `lines`, all that remains. */
+      /**
+       * `quantity`, in the invoice line's own unit. `PRICE_CORRECTION` and `DISCOUNT` take
+       * `amountHt` instead: what comes off the line. Without `lines`, all that remains.
+       */
       lines: z
-        .array(z.object({ lineId: uuid, quantity: strictlyPositive }))
+        .array(
+          z.union([
+            z.strictObject({ lineId: uuid, quantity: strictlyPositive }),
+            z.strictObject({ lineId: uuid, amountHt: strictlyPositive }),
+          ]),
+        )
         .min(1)
         .max(500)
         .optional(),

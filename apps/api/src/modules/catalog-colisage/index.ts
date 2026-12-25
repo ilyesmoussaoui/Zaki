@@ -7,7 +7,7 @@ import { sharedCalls } from './use-cases/shared-calls.js';
 export type * from './contract.js';
 export type * from './ports.js';
 export * from './domain/decimal.js';
-export { ancestry } from './domain/margin.js';
+export { ancestry, marginOf } from './domain/margin.js';
 export { toBaseQuantity } from './domain/packaging.js';
 export { familyTree, findProducts, matchesText, type ProductRow } from './repository.js';
 export { provisionCatalog } from './use-cases/provision.js';
