@@ -1,6 +1,6 @@
 import type { ResponseOf, Endpoint } from '@zaki/contracts';
 import { MockProblem, type MockRoute } from '@zaki/ui/testing';
-import type { MockState } from './install.js';
+import type { MockState } from './state.js';
 
 /** What every area of the sample company uses. */
 

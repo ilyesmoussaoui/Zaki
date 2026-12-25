@@ -29,6 +29,9 @@ const settings = z.object({
   DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().int().default(6379),
+  /** Files on this disk, or on a volume mounted there. The backup job copies it. */
+  STORAGE_DRIVER: z.enum(['disk']).default('disk'),
+  STORAGE_PATH: z.string().default('./.data/files'),
 });
 
 export type KeyPurpose = 'pin' | 'totp' | 'approval' | 'preview' | 'idempotency';
@@ -44,6 +47,7 @@ export interface Config {
   readonly logLevel: string;
   readonly trustedProxies: string[];
   readonly database: { app: string; platform?: string; readonly?: string; poolSize: number };
+  readonly storagePath: string;
   readonly redis: { host: string; port: number; password?: string };
   /** A 32-byte key for one purpose, derived from SESSION_SECRET. */
   key(purpose: KeyPurpose): Buffer;
@@ -119,6 +123,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ...(readonly ? { readonly } : {}),
       poolSize: s.DB_POOL_SIZE,
     },
+    storagePath: s.STORAGE_PATH,
     redis: {
       host: s.REDIS_HOST,
       port: s.REDIS_PORT,

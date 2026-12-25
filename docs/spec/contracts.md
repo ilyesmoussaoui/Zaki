@@ -212,10 +212,11 @@ Data is kept and hidden. Before the switch, the owning module runs a preflight a
 
 ## 10. API modules
 
-The 15 modules from the brief, plus two additions:
+The 15 modules from the brief, plus three additions:
 
 - **`purchasing`** (suppliers, purchase orders, goods receipts, supplier invoices). The brief needs these for PMP, deductible TVA and the cash supplier threshold, but lists no module that owns them.
 - **`partners`** (clients and suppliers as legal persons, and the ledger of what each owes). One firm can be both client and supplier, and bounced checks, allocations and balances work the same in both directions. Without it, sales and purchasing would each write the same ledger.
+- **`company`** (the settings a customer changes itself: contacts, delivery-note authorisation, employer numbers, logo).
 
 A module may call only modules in a lower layer, through the other module's `index.ts`. It never reads or writes another module's tables.
 
@@ -229,7 +230,7 @@ One exception, agreed in Phase 1: `super-admin` writes the vendor's configuratio
 | 3 | `sales-wholesale` (owns client terms, sales documents, commissions), `purchasing` (owns supplier terms, purchase documents) |
 | 2 | `inventory` (stock ledger, PMP, lots, deposits) |
 | 1 | `catalog-colisage`, `partners` (owns partners, ledger, allocations, balances) |
-| 0 | `entitlements`, `auth-rbac`, `custom-fields`, `fiscal-dz`, `audit-isca` |
+| 0 | `company` (its own settings), `entitlements`, `auth-rbac`, `custom-fields`, `fiscal-dz`, `audit-isca` |
 | Kernel | `apps/api/src/platform`: database, tenancy, outbox, jobs, sync, storage, HTTP |
 
 Each module states what others may call in its `contract.ts`.

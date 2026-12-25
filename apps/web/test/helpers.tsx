@@ -1,7 +1,8 @@
 import { createMockFetch } from '@zaki/ui/testing';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
-import { createRoutes, createState, type MockState } from '../mock/install.js';
+import { createRoutes, createState } from '../mock/install.js';
+import type { MockState } from '../mock/state.js';
 import { App } from '../src/app.js';
 
 // jsdom has no modal dialogs and no scrolling. Opening one moves the focus into it.
