@@ -6,11 +6,11 @@ import {
   useShortcuts,
   visibleSections,
   type Shortcut,
-  type SurfacePage,
 } from '@zaki/ui';
-import { lazy, Suspense, useState, type ComponentType } from 'react';
+import { Suspense, useState } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
 import { useAction, session as sessionApi } from '../api.js';
+import { SCREENS } from '../areas.js';
 import { useT } from '../messages.js';
 import { HomeScreen } from '../screens/home.js';
 import { NotFound, PlannedPage, SectionScreen } from '../screens/section.js';
@@ -19,22 +19,6 @@ import { Banners } from './banners.js';
 import { Header } from './header.js';
 import { KeyboardHelp } from './keyboard-help.js';
 import { Palette } from './palette.js';
-
-/** Built screens, by path. A page of the surface list without one says when it comes. */
-const SCREENS: Partial<Record<string, ComponentType>> = {
-  '/settings/account': lazy(async () => ({
-    default: (await import('../screens/account.js')).AccountScreen,
-  })),
-  '/settings/workstation': lazy(async () => ({
-    default: (await import('../screens/workstation.js')).WorkstationScreen,
-  })),
-  '/settings/users': lazy(async () => ({
-    default: (await import('../screens/users.js')).UsersScreen,
-  })),
-  '/settings/roles': lazy(async () => ({
-    default: (await import('../screens/roles.js')).RolesScreen,
-  })),
-};
 
 export function Shell() {
   const t = useT();
@@ -89,10 +73,6 @@ export function Shell() {
     })),
   ]);
 
-  const screenOf = (page: SurfacePage) => {
-    const Screen = SCREENS[page.path];
-    return Screen ? <Screen /> : <PlannedPage page={page} />;
-  };
   return (
     <div className="flex min-h-dvh flex-col bg-desk">
       <Header
@@ -112,11 +92,19 @@ export function Shell() {
               <Route key={section.key} path={`/${section.key}`}>
                 <SectionScreen section={section} />
               </Route>,
-              ...section.pages.map((page) => (
-                <Route key={page.path} path={page.path}>
-                  {screenOf(page)}
-                </Route>
-              )),
+              ...section.pages.map((page) => {
+                const Screen = SCREENS[page.path];
+                return Screen ? (
+                  // A screen owns the addresses under its page: one document, one client.
+                  <Route key={page.path} path={`${page.path}/*?`}>
+                    <Screen />
+                  </Route>
+                ) : (
+                  <Route key={page.path} path={page.path}>
+                    <PlannedPage page={page} />
+                  </Route>
+                );
+              }),
             ])}
             <Route>
               <NotFound />

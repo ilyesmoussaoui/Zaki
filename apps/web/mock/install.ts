@@ -7,11 +7,10 @@ import {
 import { omit } from '@zaki/ui';
 import { roles, session, users, type Me, type Role, type User } from '../src/api.js';
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
+import { found, nothing, uuid, type MockArea } from './kit.js';
 
 /** Sample company for design work. Every name is invented. */
 
-let counter = 100;
-const uuid = () => `01940000-0000-7000-8000-${String(counter++).padStart(12, '0')}`;
 const params = new URLSearchParams(globalThis.location?.search);
 const keep = (key: string, fallback: string) => {
   const value = params.get(key) ?? sessionStorage.getItem(`zaki.mock.${key}`) ?? fallback;
@@ -50,6 +49,9 @@ const PLANS: Record<string, EntitlementSnapshot> = {
   }),
 };
 
+/** One line per area, from `mock/<area>.ts`. */
+const AREAS: readonly MockArea[] = [];
+
 export interface MockState {
   me: Me | null;
   rights: EntitlementSnapshot;
@@ -69,6 +71,7 @@ export function createState(): MockState {
     version: 1,
   }));
   const roleId = (code: string) => system.find((role) => role.code === code)?.id ?? '';
+  let hours = 0;
   const person = (
     fullName: string,
     fullNameAr: string,
@@ -87,7 +90,7 @@ export function createState(): MockState {
     isTenantOwner: false,
     hasPin: false,
     roles: [{ roleId: roleId(code), dossierId: null }],
-    lastLoginAt: new Date(Date.now() - 3_600_000 * counter).toISOString(),
+    lastLoginAt: new Date(Date.now() - 3_600_000 * (100 + (hours += 7))).toISOString(),
     version: 1,
     ...extra,
   });
@@ -152,12 +155,6 @@ export function createState(): MockState {
     users: everyone,
   };
 }
-
-const found = <Item>(item: Item | undefined): Item => {
-  if (!item) throw new MockProblem('resource.not_found');
-  return item;
-};
-const nothing = null as never;
 
 export function createRoutes(state: MockState, signIn: () => Me) {
   const me = () => {
@@ -282,6 +279,7 @@ export function createRoutes(state: MockState, signIn: () => Me) {
       state.roles = state.roles.filter((role) => role.id !== id);
       return nothing;
     }),
+    ...AREAS.flatMap((area) => area(state)),
   ];
 }
 

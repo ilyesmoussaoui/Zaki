@@ -6,3 +6,5 @@ export * from './inventory.js';
 export * from './purchasing.js';
 export * from './sales.js';
 export * from './treasury.js';
+/** Declared by clients and by treasury. The payment screens need this one. */
+export { openItem } from './treasury.js';
