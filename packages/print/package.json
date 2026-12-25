@@ -20,6 +20,10 @@
     "./samples": {
       "types": "./dist/samples/index.d.ts",
       "default": "./dist/samples/index.js"
+    },
+    "./thermal": {
+      "types": "./dist/thermal/index.d.ts",
+      "default": "./dist/thermal/index.js"
     }
   },
   "scripts": {
