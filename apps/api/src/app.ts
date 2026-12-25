@@ -169,7 +169,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
   };
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [auditIsca.declarationCheck, uninvoicedDeliveries];
-  const taxReturns = createFiscalDz({ db, chain: audit, probes, clients: clientDirectory });
+  const returns = createFiscalDz({ db, chain: audit, probes, clients: clientDirectory });
   serializers.push(
     ...stock.serializers,
     ...treasury.serializers,
@@ -188,7 +188,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       stock.module,
       createSales(salesDeps),
       treasury.module,
-      taxReturns,
+      returns,
       createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
       createCustomFields({
         db,

@@ -13,22 +13,22 @@ import {
 } from '@zaki/contracts';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { createMemoryCache } from '../../../platform/cache/index.js';
-import type { TenantTx } from '../../../platform/database/index.js';
-import { buildServer } from '../../../platform/http/index.js';
+import { createMemoryCache } from '../platform/cache/index.js';
+import type { TenantTx } from '../platform/database/index.js';
+import { buildServer } from '../platform/http/index.js';
+import { AppError, type TenantIdentity, type ValidationScope } from '../platform/kernel/index.js';
+import { createTenant, createTestDatabase } from './index.js';
+import { dossierContext, giveHomeNode, publishLegalRulesets } from './legal.js';
+import { createAuditIsca, type ChainSerializer } from '../modules/audit-isca/index.js';
 import {
-  AppError,
-  type TenantIdentity,
-  type ValidationScope,
-} from '../../../platform/kernel/index.js';
-import { createTenant, createTestDatabase } from '../../../testing/index.js';
-import { dossierContext, giveHomeNode, publishLegalRulesets } from '../../../testing/legal.js';
-import { createAuditIsca, type ChainSerializer } from '../../audit-isca/index.js';
-import { createCatalog, provisionCatalog, tvaRatesFrom } from '../../catalog-colisage/index.js';
-import { fiscalDz, rulesetDefects } from '../../fiscal-dz/index.js';
-import { createInventory, provisionInventory } from '../../inventory/index.js';
-import { createPartners } from '../../partners/index.js';
-import { createTreasury } from '../../treasury/index.js';
+  createCatalog,
+  provisionCatalog,
+  tvaRatesFrom,
+} from '../modules/catalog-colisage/index.js';
+import { fiscalDz, rulesetDefects } from '../modules/fiscal-dz/index.js';
+import { createInventory, provisionInventory } from '../modules/inventory/index.js';
+import { createPartners } from '../modules/partners/index.js';
+import { createTreasury } from '../modules/treasury/index.js';
 import {
   clientTerms,
   createSales,
@@ -36,7 +36,7 @@ import {
   sales,
   salesDocumentSerializer,
   type SalesDeps,
-} from '../index.js';
+} from '../modules/sales-wholesale/index.js';
 
 type Rights = {
   readonly modules?: Partial<Record<ModuleKey, boolean>>;

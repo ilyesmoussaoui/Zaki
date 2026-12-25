@@ -1,7 +1,7 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sales } from '../index.js';
-import { createWorld, ok, type Company, type World } from '../testing/world.js';
+import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
 
 let w: World;
 let c: Company;

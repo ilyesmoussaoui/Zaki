@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fiscalDz } from '../../fiscal-dz/index.js';
 import { createVanSales, salesDocumentSerializer } from '../index.js';
 import { findDocuments } from '../repository/documents.js';
-import { createWorld, ok, type Company, type World } from '../testing/world.js';
+import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
 import { recordOf } from '../use-cases/record.js';
 
 let w: World;

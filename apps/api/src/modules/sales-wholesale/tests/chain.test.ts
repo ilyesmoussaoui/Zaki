@@ -3,7 +3,7 @@ import { canonicalize, sha256Hex } from '@zaki/fiscal-engine';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { salesDocumentSerializer } from '../index.js';
-import { createWorld, ok, type Company, type World } from '../testing/world.js';
+import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
 
 let w: World;
 let c: Company;

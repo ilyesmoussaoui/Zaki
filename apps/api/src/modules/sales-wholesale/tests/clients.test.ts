@@ -1,7 +1,7 @@
 import { api } from '@zaki/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createWorld, ok, type Company, type World } from '../testing/world.js';
+import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
 
 let w: World;
 beforeAll(async () => void (w = await createWorld()));

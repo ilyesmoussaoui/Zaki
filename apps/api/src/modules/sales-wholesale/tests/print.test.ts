@@ -2,7 +2,7 @@ import { api } from '@zaki/contracts';
 import { customerStatementPrint, salesDocumentPrint } from '@zaki/print';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientDirectory, salesPrintSources, uninvoicedDeliveries } from '../index.js';
-import { createWorld, ok, type Company, type World } from '../testing/world.js';
+import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
 
 let w: World;
 beforeAll(async () => void (w = await createWorld()));
