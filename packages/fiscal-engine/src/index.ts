@@ -10,6 +10,7 @@ export * from './document.js';
 export * from './g50.js';
 export * from './identifiers.js';
 export * from './numbering.js';
+export * from './pricing.js';
 export * from './payloads/treasury.js';
 export * from './payroll.js';
 export * as ruleset from './ruleset.js';
