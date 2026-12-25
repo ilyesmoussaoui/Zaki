@@ -18,6 +18,11 @@ export interface Move extends repo.Place {
   readonly purchaseLineId?: string;
   /** The order line whose reservation these goods use up. */
   readonly reservedLineId?: string | null;
+  /**
+   * Values a movement that a device wrote without costs. The goods already moved, so only the
+   * company's quantity, value and PMP change here.
+   */
+  readonly costOfId?: string;
 }
 export interface Operation {
   readonly type: $Enums.StockOperationType;
@@ -31,6 +36,13 @@ export interface Operation {
     readonly inventoryCountId?: string;
   };
   readonly reverses?: { readonly id: string; readonly type: $Enums.StockOperationType };
+  /**
+   * `FREE` by default: goods promised to an order cannot leave. `ON_HAND` records a fact, such as
+   * a breakage, which is true even when the goods were promised.
+   */
+  readonly limit?: 'FREE' | 'ON_HAND';
+  /** COST_ASSIGNMENT only: the type of the device operation it values. */
+  readonly values?: $Enums.StockOperationType;
 }
 export interface Posted {
   readonly operationId: string;
@@ -67,15 +79,16 @@ export async function post(
     expensed = expensed.plus(result.expensed);
   }
 
-  const consumed = await consumeReservations(tx, v, moves);
+  const physical = moves.filter((move) => move.costOfId === undefined);
+  const consumed = await consumeReservations(tx, v, physical);
   await repo.changeLevels(
     tx,
     v,
-    [...moves.map((m) => ({ ...m, onHand: m.quantity, reserved: ZERO })), ...consumed],
+    [...physical.map((m) => ({ ...m, onHand: m.quantity, reserved: ZERO })), ...consumed],
     v.now,
   );
-  const outgoing = moves.filter((move) => move.quantity.lt(0));
-  await refuseShortage(tx, v, outgoing);
+  const outgoing = physical.filter((move) => move.quantity.lt(0));
+  await refuseShortage(tx, v, outgoing, operation.limit);
 
   const receipt = operation.type === 'PURCHASE_RECEIPT';
   await repo.saveCosts(
@@ -98,9 +111,10 @@ export async function refuseShortage(
   tx: TenantTx,
   v: ValidationScope,
   places: readonly Pick<repo.Place, 'warehouseId' | 'productId'>[],
+  limit: 'FREE' | 'ON_HAND' = 'FREE',
 ): Promise<void> {
   if (isOpen({ flag: 'allow_negative_stock' }, v.entitlements)) return;
-  const shortages = await repo.findShortages(tx, v, places);
+  const shortages = await repo.findShortages(tx, v, places, limit);
   const [first] = shortages;
   if (!first) return;
   throw new AppError('inventory.insufficient_stock', {
@@ -193,7 +207,8 @@ async function write(
         lotId: move.lotId,
         packagingId: move.packagingId ?? null,
         packagingQuantity: move.packagingQuantity ?? null,
-        quantity: text4(move.quantity),
+        quantity: text4(move.costOfId === undefined ? move.quantity : ZERO),
+        costOfId: move.costOfId ?? null,
         unitCost: text4(step.unitCost),
         value: text4(step.value),
         quantityAfter: text4(step.after.quantity),
@@ -245,6 +260,7 @@ async function write(
       label: operation.reason ?? type,
       operationType: type,
       reversedType: reverses?.type ?? null,
+      valuedType: operation.values ?? null,
       value: text4(steps.reduce((sum, step) => sum.plus(step.value), ZERO)),
       soldValue: text4(expensed),
     },

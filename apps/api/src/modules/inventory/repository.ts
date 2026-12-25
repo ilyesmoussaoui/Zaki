@@ -143,6 +143,7 @@ export async function findShortages(
   tx: TenantTx,
   at: Company,
   places: readonly Pick<Place, 'warehouseId' | 'productId'>[],
+  limit: 'FREE' | 'ON_HAND' = 'FREE',
 ): Promise<Shortage[]> {
   if (places.length === 0) return [];
   const rows = await tx.$queryRaw<
@@ -160,7 +161,7 @@ export async function findShortages(
              AS t (warehouse_id, product_id)),
     free AS (
       SELECT l.warehouse_id, l.product_id,
-             sum(l.quantity_on_hand - l.quantity_reserved) AS total,
+             sum(l.quantity_on_hand - CASE WHEN ${limit === 'FREE'} THEN l.quantity_reserved ELSE 0 END) AS total,
              min(l.quantity_on_hand) FILTER (WHERE l.lot_id IS NOT NULL) AS worst_lot
         FROM stock_levels l JOIN touched USING (warehouse_id, product_id)
        WHERE l.tenant_id = ${at.tenantId}::uuid AND l.dossier_id = ${at.dossierId}::uuid

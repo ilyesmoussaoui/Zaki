@@ -151,6 +151,16 @@ async function begin(
   const quota = { snapshot: effectiveSnapshot(snapshot, ctx.now), fiscalDate: ctx.fiscalDate };
   await consumeQuota(tx, { ...quota, key: 'max_dossiers' });
   await recordQuota(tx, { ...quota, key: 'max_users' });
+  const company = await tx.dossier.findFirstOrThrow({
+    where: { tenantId, isDefault: true },
+    select: { id: true },
+  });
+  await deps.provisionCompany(tx, {
+    tenantId,
+    dossierId: company.id,
+    snapshot: quota.snapshot,
+    now: ctx.now,
+  });
   afterCommit(announce);
 }
 

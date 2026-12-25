@@ -103,6 +103,7 @@ export async function ensureTemplate(): Promise<void> {
         }
       }
       await syncReferenceData(db);
+      await db.query('SELECT zaki_install_replication()');
     });
     // Renamed last, so a template that exists is always complete.
     await server.query(`ALTER DATABASE ${draft} RENAME TO ${name}`);

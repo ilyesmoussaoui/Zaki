@@ -1,4 +1,4 @@
-import { formatCount } from './format.js';
+import { formatCount, formatDate, formatInstant, formatQuantity } from './format.js';
 import { DEFAULT_LOCALE, type Locale } from './locale.js';
 
 /** `one`/`other` in French; Arabic also needs `zero`, `two`, `few` and `many`. */
@@ -33,6 +33,14 @@ type PlainKey<Source extends Catalog> = {
 export interface Translator<Source extends Catalog> {
   <Key extends keyof Source & string>(key: Key, ...params: ParamsOf<Source[Key]>): string;
   readonly locale: Locale;
+  /**
+   * For a key and values that arrive from the server. A value the sentence needs and the server
+   * did not send shows as "…", never as a placeholder.
+   */
+  readonly fromServer: (
+    key: keyof Source & string,
+    params?: Readonly<Record<string, ParamValue | null>>,
+  ) => string;
   /** For keys built from data, such as an action code the catalog may not know yet. */
   readonly has: (key: string) => key is PlainKey<Source>;
 }
@@ -45,6 +53,16 @@ const RTL = /[\u0590-\u08ff\ufb1d-\ufefc]/;
  */
 const isolate = (value: string, locale: Locale) =>
   locale === 'ar' || RTL.test(value) ? `\u2068${value}\u2069` : value;
+
+/** Amounts, dates and instants travel in one fixed shape each, so the shape says how to show them. */
+function readable(value: ParamValue | null): ParamValue {
+  if (value === null) return '…';
+  if (typeof value === 'number') return value;
+  if (/^-?\d+\.\d{4}$/.test(value)) return formatQuantity(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
+  if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)) return formatInstant(value);
+  return value;
+}
 
 const pluralRules = new Map<Locale, Intl.PluralRules>();
 function pluralRule(locale: Locale, count: number): Intl.LDMLPluralRule {
@@ -91,6 +109,11 @@ export function createTranslator<const Source extends Catalog>(
   };
   return Object.assign(translate, {
     locale,
+    fromServer: (key: string, params: Readonly<Record<string, ParamValue | null>> = {}) =>
+      translate(
+        key,
+        Object.fromEntries(Object.entries(params).map(([name, value]) => [name, readable(value)])),
+      ).replace(/\{\w+\}/g, '…'),
     has: (key: string) => Object.hasOwn(catalogs.fr, key),
   }) as unknown as Translator<Source>;
 }

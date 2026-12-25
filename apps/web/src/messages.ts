@@ -71,6 +71,10 @@ const fr = {
   'account.savePin': 'Enregistrer le code',
   'account.pinSaved': 'Code PIN enregistré.',
 
+  'approval.title': 'Accord d’un responsable',
+  'approval.who': 'Identifiant du responsable',
+  'approval.allow': 'Autoriser',
+
   'station.keys': 'Touches de fonction',
   'station.keysHint': 'Appuyez sur chacune. Sur un portable, il faut parfois tenir Fn.',
   'station.F2': 'Chercher un article',
@@ -186,6 +190,10 @@ const ar: Catalogs<typeof fr>['ar'] = {
   'account.newPin': 'رمز جديد من 6 أرقام',
   'account.savePin': 'حفظ الرمز',
   'account.pinSaved': 'حُفظ رمز PIN.',
+
+  'approval.title': 'موافقة مسؤول',
+  'approval.who': 'اسم مستخدم المسؤول',
+  'approval.allow': 'السماح',
 
   'station.keys': 'مفاتيح الوظائف',
   'station.keysHint': 'اضغط كل مفتاح. في الحاسوب المحمول يلزم أحيانا الضغط على Fn.',
