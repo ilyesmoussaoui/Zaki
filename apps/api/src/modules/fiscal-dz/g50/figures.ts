@@ -46,7 +46,7 @@ export async function entryGroups(
 ): Promise<EntryGroup[]> {
   const rows = await tx.$queryRaw<GroupRow[]>`
     SELECT declared_period AS month, kind::text AS kind, rate, is_late, is_deductible,
-           (is_capital_good AND NOT is_late) AS is_capital, non_deductible_reason::text AS reason,
+           is_capital_good AS is_capital, non_deductible_reason::text AS reason,
            (base_ht < 0 OR tax_amount < 0) AS is_negative,
            sum(base_ht) AS base,
            sum(CASE WHEN kind = 'TVA_DEDUCTIBLE' AND is_deductible AND prorata_rate IS NOT NULL

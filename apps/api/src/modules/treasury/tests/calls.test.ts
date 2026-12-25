@@ -37,6 +37,8 @@ describe('collecting at the counter', () => {
         number: '55',
         bankName: 'BEA',
         drawerName: null,
+        drawerRib: null,
+        scanFileId: null,
         issuedOn: '2027-03-10',
         dueDate: '2027-03-20',
       },

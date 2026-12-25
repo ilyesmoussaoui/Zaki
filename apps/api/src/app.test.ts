@@ -40,15 +40,6 @@ function declared(value: unknown): Endpoint[] {
  */
 const NOT_BUILT_YET: readonly (keyof typeof api)[] = [
   ...(['suppliers', 'purchaseDocuments'] as const),
-  ...(['salesDocuments'] as const),
-  ...([
-    'treasuryAccounts',
-    'treasuryMovements',
-    'treasuryTransfers',
-    'payments',
-    'checks',
-  ] as const),
-  ...(['expenseCategories', 'expenses', 'paymentSchedules', 'dailyClosings'] as const),
   'auditPacks',
 ];
 

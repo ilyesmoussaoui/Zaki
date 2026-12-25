@@ -1,6 +1,7 @@
 import {
   consumeQuota,
   createEntitlements,
+  recordQuota,
   releaseQuota,
   type QuotaRequest,
 } from './modules/entitlements/index.js';
@@ -9,7 +10,22 @@ import { createSuperAdmin, impersonationPort } from './modules/super-admin/index
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { createInventory, provisionInventory } from './modules/inventory/index.js';
 import { createPartners } from './modules/partners/index.js';
-import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
+import {
+  clientDirectory,
+  clientTerms,
+  createSales,
+  createSalesSettlement,
+  sales,
+  salesDocumentSerializer,
+  salesPrintSources,
+  uninvoicedDeliveries,
+  type SalesDeps,
+} from './modules/sales-wholesale/index.js';
+import {
+  checkPortfolioPreflight,
+  createTreasury,
+  openCashDaysProbe,
+} from './modules/treasury/index.js';
 import {
   createAuditIsca,
   type AuditIsca,
@@ -30,10 +46,10 @@ import {
 import { companyPrintSource, createCompany } from './modules/company/index.js';
 import { createCustomFields } from './modules/custom-fields/index.js';
 import { createPdfRenderer } from '@zaki/print/node';
-import { openCashDaysProbe } from './modules/treasury/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
   ApiModule,
+  DossierContext,
   SessionReader,
   SnapshotProvider,
   TenantContext,
@@ -59,7 +75,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     config,
     db,
     cache,
-    preflightChecks: [payrollPreflight],
+    preflightChecks: [payrollPreflight, checkPortfolioPreflight],
   });
   if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
   const seat = (ctx: TenantContext): QuotaRequest => ({
@@ -120,6 +136,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     clock: () => new Date(),
   });
   const audit = auditIsca.calls;
+  const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });
   const products = createCatalog({
     db,
@@ -127,18 +144,46 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     clients: clientTerms,
     tva: tvaRatesFrom(fiscalDz),
   });
-  const sales = createSales({ db, audit, partners: createPartners({}) });
-  serializers.push(...stock.serializers, payrollRunSerializer);
-  /** What each module knows that matters before a return is filed. */
-  const probes: DeclarationProbe[] = [auditIsca.declarationCheck, openCashDaysProbe];
-  const taxes = createFiscalDz({
+  const treasury = createTreasury({
     db,
-    chain: auditIsca.calls,
-    probes,
-    // Without the client directory a statement uses the identity printed on the last invoice,
-    // and says that it was never verified.
-    clients: () => Promise.resolve(new Map()),
+    partners,
+    fiscalDz,
+    auditIsca: audit,
+    sales,
+    // Until purchasing joins there is no supplier invoice, so none has an avoir or a number.
+    purchases: { avoirsOf: async () => [], references: async () => new Map() },
   });
+  const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
+    snapshot: ctx.entitlements,
+    key: 'max_monthly_invoices',
+    fiscalDate,
+  });
+  const salesDeps: SalesDeps = {
+    db,
+    partners,
+    catalog: products.catalog,
+    inventory: stock.inventory,
+    fiscal: fiscalDz,
+    audit,
+    quota: {
+      take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
+      record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
+    },
+    settlement: treasury.calls,
+  };
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [
+    auditIsca.declarationCheck,
+    openCashDaysProbe,
+    uninvoicedDeliveries,
+  ];
+  const returns = createFiscalDz({ db, chain: audit, probes, clients: clientDirectory });
+  serializers.push(
+    ...stock.serializers,
+    ...treasury.serializers,
+    salesDocumentSerializer,
+    payrollRunSerializer,
+  );
   return {
     modules: [
       entitlements.module,
@@ -149,16 +194,17 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       auditIsca.module,
       products.module,
       stock.module,
-      sales.module,
+      createSales(salesDeps),
+      treasury.module,
+      returns,
       createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
       createCustomFields({
         db,
         company: companyPrintSource(files),
         // Each module that owns a document adds its source here.
-        sources: {},
+        sources: { ...treasury.prints, ...salesPrintSources({ partners }) },
         renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
       }),
-      taxes,
     ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,
