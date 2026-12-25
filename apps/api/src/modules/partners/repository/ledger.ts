@@ -114,6 +114,8 @@ export interface EntryFilter {
   readonly documentIds?: readonly string[] | undefined;
   readonly paymentIds?: readonly string[];
   readonly onlyOpen?: boolean;
+  /** Leaves out entries and allocations of later days. */
+  readonly asOf?: IsoDate | undefined;
 }
 
 interface EntryRow {
@@ -140,16 +142,19 @@ export async function findEntries(tx: TenantTx, c: Company, filter: EntryFilter)
   const ids = list(filter.ids);
   const documentIds = list(filter.documentIds);
   const paymentIds = list(filter.paymentIds);
+  const asOf = filter.asOf ?? null;
   const rows = await tx.$queryRaw<EntryRow[]>`
     WITH entries AS (
       SELECT e.*,
              e.amount - sign(e.amount) * coalesce((
                SELECT sum(a.amount) FROM settlement_allocations a
                 WHERE a.tenant_id = e.tenant_id AND a.dossier_id = e.dossier_id
+                  AND (${asOf}::date IS NULL OR a.allocated_on <= ${asOf}::date)
                   AND ((e.amount > 0 AND a.debit_entry_id = e.id)
                     OR (e.amount < 0 AND a.credit_entry_id = e.id))), 0) AS remaining
         FROM partner_ledger_entries e
        WHERE e.tenant_id = ${c.tenantId}::uuid AND e.dossier_id = ${c.dossierId}::uuid
+         AND (${asOf}::date IS NULL OR e.entry_date <= ${asOf}::date)
          AND (${side}::ledger_side IS NULL OR e.side = ${side}::ledger_side)
          AND (${partnerId}::uuid IS NULL OR e.partner_id = ${partnerId}::uuid)
          AND (${ids}::uuid[] IS NULL OR e.id = ANY (${ids}::uuid[]))

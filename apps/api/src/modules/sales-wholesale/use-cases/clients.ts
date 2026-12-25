@@ -11,13 +11,19 @@ import type { AuditIsca } from '../../audit-isca/index.js';
 import type { Partners } from '../../partners/index.js';
 import { invalidField } from '../domain/errors.js';
 import { D, text4, ZERO } from '../domain/money.js';
-import { readClient, requireClient, type ClientView } from '../repository/clients.js';
+import {
+  readClient,
+  requireClient,
+  requireSalesRep,
+  type ClientView,
+} from '../repository/clients.js';
 
 type CreateInput = z.output<typeof api.clients.create.body>;
 type UpdateInput = z.output<typeof api.clients.update.body>;
 type TermsInput = Pick<
   UpdateInput,
   | 'priceTierId'
+  | 'salesRepId'
   | 'paymentTermDays'
   | 'isRegular'
   | 'creditLimit'
@@ -28,14 +34,17 @@ type TermsInput = Pick<
 const CREDIT_FIELDS = ['creditLimit', 'creditPolicy', 'maxOverdueDays'] as const;
 
 async function termsData(tx: TenantTx, ctx: TenantContext, input: TermsInput) {
+  const d = inDossier(ctx);
   const changesCredit = CREDIT_FIELDS.some((key) => input[key] !== undefined);
   if (changesCredit && !ctx.can('sales.client.credit')) throw new AppError('auth.forbidden');
   if (input.priceTierId) {
     const known = await tx.priceTier.count({ where: { id: input.priceTierId } });
     if (known === 0) throw invalidField('priceTierId', 'unknown');
   }
+  if (input.salesRepId) await requireSalesRep(tx, d.dossierId, input.salesRepId);
   return {
     ...(input.priceTierId !== undefined && { priceTierId: input.priceTierId }),
+    ...(input.salesRepId !== undefined && { salesRepId: input.salesRepId }),
     ...(input.paymentTermDays !== undefined && { paymentTermDays: input.paymentTermDays }),
     ...(input.isRegular !== undefined && { isRegular: input.isRegular }),
     ...(input.creditLimit !== undefined && { creditLimit: input.creditLimit }),
@@ -52,6 +61,7 @@ const auditable = (client: ClientView): Prisma.InputJsonValue => ({
   ai: client.ai ?? null,
   address: client.address,
   priceTierId: client.priceTierId,
+  salesRepId: client.salesRepId,
   paymentTermDays: client.paymentTermDays,
   creditLimit: client.creditLimit,
   creditPolicy: client.creditPolicy,
