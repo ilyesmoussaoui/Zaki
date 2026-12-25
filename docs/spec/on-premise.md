@@ -24,7 +24,7 @@ A PIN is protected with the secret of its installation, so users set their appro
 
 ## 3. Synchronisation
 
-A trigger logs each change of a business row on the server. Every five seconds the worker seals the log into a batch of whole transactions. A batch has a number, the hash of its content, the hash of the previous batch and the server's signature. The cloud applies one batch in one transaction, as the application's own database role, so row-level security and every fiscal trigger check the content a second time. It then confirms the batch; until that moment the server keeps it.
+A trigger logs each change of a business row on the server. Every five seconds the worker seals the log into a batch of whole transactions. A batch has a number, the hash of its content, the hash of the previous batch and the server's signature. The cloud applies one batch in one transaction, as the application's own database role, so row-level security and every fiscal trigger check the content a second time. It refuses what only the control plane decides, such as the legal identity of a company or its servers, because the customer holds the key that signs the batches. It then confirms the batch; until that moment the server keeps it.
 
 | What | Direction |
 |---|---|

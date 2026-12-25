@@ -129,6 +129,7 @@ export async function checkSeals(tx: TenantTx, tenantId: string): Promise<SealRe
 
   const nodes = await tx.syncNode.findMany({ select: { id: true, publicKey: true } });
   const keys = new Map(nodes.map((n) => [n.id, publicKeyOf(n.publicKey)]));
+  const chains = new Set((await tx.iscaChain.findMany({ select: { id: true } })).map((c) => c.id));
   let expectedNo = 1n;
   let prevHash = sealGenesis(tenantId);
   for (;;) {
@@ -173,14 +174,14 @@ export async function checkSeals(tx: TenantTx, tenantId: string): Promise<SealRe
       for (const h of wanted) {
         const found = present.get(`${h.chainId}:${h.sequenceNo}`);
         if (found === h.recordHash) continue;
+        const detail = { seal: h.sealNo, expected: h.recordHash, found: found ?? '' };
+        if (!chains.has(h.chainId)) {
+          // Nobody else would report a chain that was removed with all it held.
+          own.push(defect('SEAL_MISMATCH', null, { ...detail, chain: h.chainId }));
+          continue;
+        }
         const list = byChain.get(h.chainId) ?? [];
-        list.push(
-          defect('SEAL_MISMATCH', h.sequenceNo, {
-            seal: h.sealNo,
-            expected: h.recordHash,
-            found: found ?? '',
-          }),
-        );
+        list.push(defect('SEAL_MISMATCH', h.sequenceNo, detail));
         byChain.set(h.chainId, list);
       }
     }

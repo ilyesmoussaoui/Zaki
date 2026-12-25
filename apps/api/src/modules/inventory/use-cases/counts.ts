@@ -68,7 +68,7 @@ async function summaries(tx: TenantTx, rows: readonly Row[]): Promise<Map<string
 async function find(tx: TenantTx, ctx: TenantContext, id: string): Promise<Row> {
   const { dossierId } = inDossier(ctx);
   const row = await tx.inventoryCount.findFirst({ where: { id, dossierId } });
-  const access = await accessOf(tx, ctx.identity.userId);
+  const access = await accessOf(tx, inDossier(ctx));
   if (!row || (access && !access.has(row.warehouseId))) throw notFound();
   return row;
 }
@@ -96,7 +96,7 @@ export const listCounts = (
 ) =>
   deps.db.withTenant(ctx, async (tx) => {
     const { dossierId } = inDossier(ctx);
-    const access = await accessOf(tx, ctx.identity.userId);
+    const access = await accessOf(tx, inDossier(ctx));
     const rows = await tx.inventoryCount.findMany({
       where: {
         dossierId,
