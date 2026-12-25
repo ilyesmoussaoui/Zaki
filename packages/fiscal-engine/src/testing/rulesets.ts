@@ -41,6 +41,8 @@ export const DZ_2026: RulesetContent = {
     { scheme: 'CACOBATPH_LEAVE', payer: 'EMPLOYER', rate: '12.21', baseCode: 'CNAS_BASE' },
     { scheme: 'CACOBATPH_WEATHER', payer: 'EMPLOYEE', rate: '0.375', baseCode: 'CNAS_BASE' },
     { scheme: 'CACOBATPH_WEATHER', payer: 'EMPLOYER', rate: '0.375', baseCode: 'CNAS_BASE' },
+    { scheme: 'TRAINING_TAX', payer: 'EMPLOYER', rate: '1', baseCode: 'GROSS_PAYROLL' },
+    { scheme: 'APPRENTICESHIP_TAX', payer: 'EMPLOYER', rate: '1', baseCode: 'GROSS_PAYROLL' },
   ],
   paymentModes: [
     { mode: 'CASH', isStampable: true, requiresReference: false },
@@ -51,6 +53,9 @@ export const DZ_2026: RulesetContent = {
     { mode: 'CASH_BANK_DEPOSIT', isStampable: true, requiresReference: true },
   ],
   parameters: [
+    num('irg_occasional_rate', '10'),
+    txt('irg_deductible_schemes', 'CNAS'),
+    num('annual_leave_days_per_month', '2.5'),
     num('stamp_exempt_up_to', '300'),
     num('stamp_tranche_size', '100'),
     num('stamp_minimum', '5'),
