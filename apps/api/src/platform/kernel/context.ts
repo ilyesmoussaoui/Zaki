@@ -1,4 +1,10 @@
-import type { EntitlementSnapshot, Locale, PermissionKey, PlatformRole } from '@zaki/contracts';
+import type {
+  DeviceKind,
+  EntitlementSnapshot,
+  Locale,
+  PermissionKey,
+  PlatformRole,
+} from '@zaki/contracts';
 
 /** Facts about the request, fixed when it arrives. Domain code never reads the clock. */
 export interface RequestMeta {
@@ -59,6 +65,23 @@ export interface TenantContext extends RequestMeta {
   can(permission: PermissionKey): boolean;
   /** Content of `x-approval`, to pass to the auth module. Not verified yet. */
   readonly approvalToken: string | null;
+  readonly reply: ResponseControls;
+}
+
+export interface DeviceIdentity {
+  readonly tenantId: string;
+  readonly nodeId: string;
+  readonly kind: DeviceKind;
+  /** Printed in the numbers of its documents, for example `V03`. */
+  readonly code: string;
+  readonly isQuarantined: boolean;
+}
+
+/** A request signed by a machine. There is no user, so there are no permissions either. */
+export interface DeviceContext extends RequestMeta {
+  readonly tenantId: string;
+  readonly device: DeviceIdentity;
+  readonly entitlements: EntitlementSnapshot;
   readonly reply: ResponseControls;
 }
 

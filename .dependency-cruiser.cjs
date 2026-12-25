@@ -1,6 +1,6 @@
 /** Enforces docs/spec/contracts.md section 10. Lower number = lower layer. */
 const LAYERS = {
-  0: ['entitlements', 'auth-rbac', 'custom-fields', 'fiscal-dz', 'audit-isca'],
+  0: ['company', 'entitlements', 'auth-rbac', 'custom-fields', 'fiscal-dz', 'audit-isca'],
   1: ['catalog-colisage', 'partners'],
   2: ['inventory'],
   3: ['purchasing', 'sales-wholesale'],
