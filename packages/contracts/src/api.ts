@@ -8,3 +8,4 @@ export * from './purchasing.js';
 export * from './clients.js';
 export * from './sales.js';
 export * from './treasury.js';
+export { prints, printTemplates } from './printing.js';
