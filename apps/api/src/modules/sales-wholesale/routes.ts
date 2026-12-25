@@ -1,6 +1,6 @@
 import { api } from '@zaki/contracts';
 import { z } from 'zod';
-import type { Database, TenantTx } from '../../platform/database/index.js';
+import type { TenantTx } from '../../platform/database/index.js';
 import {
   decodeCursor,
   inDossier,
@@ -10,22 +10,27 @@ import {
   type TenantContext,
 } from '../../platform/kernel/index.js';
 import { listClients, readClient } from './repository/clients.js';
-import type { AuditIsca } from '../audit-isca/index.js';
-import type { Partners } from '../partners/index.js';
+import type { SalesDeps } from './ports.js';
 import { clientUseCases } from './use-cases/clients.js';
+import { conversionUseCases } from './use-cases/conversions.js';
+import { creditNoteUseCases } from './use-cases/credit-notes.js';
+import { draftingUseCases } from './use-cases/drafting.js';
+import { draftUseCases } from './use-cases/drafts.js';
 import { receivableUseCases } from './use-cases/receivables.js';
+import { validationUseCases } from './use-cases/validate.js';
+import { viewUseCases } from './use-cases/view.js';
 
 const clientCursor = z.tuple([z.string(), z.uuid()]);
-
-export interface SalesDeps {
-  readonly db: Database;
-  readonly partners: Partners;
-  readonly audit: AuditIsca;
-}
 
 export function salesRoutes(deps: SalesDeps): Route[] {
   const clients = clientUseCases(deps);
   const receivables = receivableUseCases(deps);
+  const drafting = draftingUseCases(deps);
+  const drafts = draftUseCases(drafting);
+  const conversions = conversionUseCases(deps, drafting);
+  const creditNotes = creditNoteUseCases();
+  const { validate } = validationUseCases(deps);
+  const view = viewUseCases(deps);
   const within = <T>(ctx: TenantContext, work: (tx: TenantTx) => Promise<T>) =>
     deps.db.withTenant(ctx, work);
   return [
@@ -87,6 +92,55 @@ export function salesRoutes(deps: SalesDeps): Route[] {
     ),
     route(api.receivables.aging, ({ query }, ctx) =>
       within(ctx, (tx) => receivables.aging(tx, ctx, query)),
+    ),
+
+    route(api.salesDocuments.list, ({ query }, ctx) =>
+      within(ctx, (tx) => view.list(tx, ctx, query)),
+    ),
+    // Before `get`, whose path also matches this one.
+    route(api.salesDocuments.recapCandidates, ({ query }, ctx) =>
+      within(ctx, (tx) => conversions.recapCandidates(tx, inDossier(ctx), query)),
+    ),
+    route(api.salesDocuments.get, ({ params }, ctx) =>
+      within(ctx, (tx) => view.document(tx, ctx, params.id)),
+    ),
+    routeOnce(api.salesDocuments.create, async ({ body }, ctx, tx) =>
+      view.document(tx, ctx, await drafts.create(tx, inDossier(ctx), body)),
+    ),
+    route(api.salesDocuments.save, ({ params, body }, ctx) =>
+      within(ctx, async (tx) => {
+        await drafts.save(tx, inDossier(ctx), params.id, body);
+        return view.document(tx, ctx, params.id);
+      }),
+    ),
+    route(api.salesDocuments.discard, ({ params, body }, ctx) =>
+      within(ctx, (tx) => drafts.discard(tx, inDossier(ctx), params.id, body)),
+    ),
+    routeOnce(api.salesDocuments.validate, async ({ params, body }, ctx, tx) => {
+      const receipts = await validate(tx, ctx, params.id, body);
+      return {
+        document: await view.document(tx, ctx, params.id),
+        receipts: receipts.map(({ settled, amountDue, ...receipt }) => ({
+          ...receipt,
+          amount: settled,
+          cashDue: amountDue,
+        })),
+      };
+    }),
+    routeOnce(api.salesDocuments.convert, async ({ params, body }, ctx, tx) =>
+      view.document(tx, ctx, await conversions.convert(tx, inDossier(ctx), params.id, body)),
+    ),
+    route(api.salesDocuments.close, ({ params, body }, ctx) =>
+      within(ctx, async (tx) => {
+        await conversions.close(tx, ctx, params.id, body.reason);
+        return view.document(tx, ctx, params.id);
+      }),
+    ),
+    routeOnce(api.salesDocuments.recap, async ({ body }, ctx, tx) =>
+      view.document(tx, ctx, await conversions.recap(tx, inDossier(ctx), body)),
+    ),
+    routeOnce(api.salesDocuments.creditNote, async ({ params, body }, ctx, tx) =>
+      view.document(tx, ctx, await creditNotes.create(tx, inDossier(ctx), params.id, body)),
     ),
   ];
 }

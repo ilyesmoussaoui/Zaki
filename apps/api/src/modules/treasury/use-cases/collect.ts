@@ -9,7 +9,7 @@ import { settle } from './settle.js';
 
 const receiptPart = (part: PaymentPart): ReceiptPart => ({
   mode: part.mode,
-  accountId: part.accountId,
+  accountId: part.accountId ?? undefined,
   reference: part.reference ?? part.instrument?.number,
   ...(part.amount.kind === 'TENDERED'
     ? { tendered: part.amount.value }
@@ -19,6 +19,8 @@ const receiptPart = (part: PaymentPart): ReceiptPart => ({
         instrument: {
           bankName: part.instrument.bankName,
           drawerName: part.instrument.drawerName ?? undefined,
+          drawerRib: part.instrument.drawerRib ?? undefined,
+          scanFileId: part.instrument.scanFileId ?? undefined,
           issuedOn: part.instrument.issuedOn,
           dueDate: part.instrument.dueDate,
         },
