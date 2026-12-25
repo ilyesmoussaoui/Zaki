@@ -9,6 +9,7 @@ import { roles, session, users, type Me, type Role, type User } from '../src/api
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
 import { catalog } from './catalog.js';
 import { clients } from './clients.js';
+import { owner } from './owner.js';
 import { sales } from './sales.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -32,7 +33,13 @@ const PRO = makeSnapshot({
     'owner_alerts',
     'cash_van_dsd',
   ],
-  flags: ['enable_check_portfolio', 'enable_promo_free_units', 'block_expired_batches'],
+  flags: [
+    'enable_check_portfolio',
+    'enable_promo_free_units',
+    'block_expired_batches',
+    'enable_telegram_owner_alerts',
+    'enable_whatsapp_owner_alerts',
+  ],
 });
 const PLANS: Record<string, EntitlementSnapshot> = {
   essentiel: makeSnapshot({ modules: ['wholesale_core'], flags: ['enable_promo_free_units'] }),
@@ -50,12 +57,17 @@ const PLANS: Record<string, EntitlementSnapshot> = {
       'payroll_hr',
       'scf_accounting',
     ],
-    flags: ['enable_check_portfolio', 'enable_promo_free_units'],
+    flags: [
+      'enable_check_portfolio',
+      'enable_promo_free_units',
+      'enable_telegram_owner_alerts',
+      'enable_whatsapp_owner_alerts',
+    ],
   }),
 };
 
 /** One line per area, from `mock/<area>.ts`. */
-const AREAS: readonly MockArea[] = [catalog, clients, sales, treasury];
+const AREAS: readonly MockArea[] = [catalog, clients, sales, treasury, owner];
 
 export function createState(): MockState {
   const system = Object.entries(SYSTEM_ROLES).map(([code, role]): Role => ({

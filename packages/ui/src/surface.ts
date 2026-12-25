@@ -120,7 +120,10 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'dgi-export' },
   ]),
   section('reports', { module: 'wholesale_core' }, 3, [{ key: 'sales' }, { key: 'margins' }]),
-  section('owner', { module: 'owner_alerts' }, 4, [{ key: 'dashboard' }, { key: 'alerts' }]),
+  section('owner', { module: 'owner_alerts' }, null, [
+    { key: 'dashboard', permission: ['owner.dashboard.read'] },
+    { key: 'alerts', permission: ['owner.alert.read', 'owner.alert.manage'] },
+  ]),
 ];
 
 /** Behind the user's own name in the header, not in the menu of the company's work. */
