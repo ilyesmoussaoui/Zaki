@@ -30,8 +30,9 @@ import { PrimaryAction } from '../shell/primary-action.js';
 import { Stepper, useArrows } from './frame.js';
 import { useT } from './messages.js';
 import { useCalendar } from './period.js';
-import { slipHref } from './runs.js';
 import './print.css';
+
+export const slipHref = (id: string) => `/payroll/payslips/${id}`;
 
 /** One payslip on the desk, between those of the same month. */
 export function PayslipDesk({ id }: { id: string }) {

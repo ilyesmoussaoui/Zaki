@@ -33,7 +33,7 @@ import { useAction, useApi } from '../api.js';
 import { isZero } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { useEmployeeName } from './employees.js';
+import { useEmployeeName } from './employee-name.js';
 import {
   MonthStrip,
   PayrollDesk,

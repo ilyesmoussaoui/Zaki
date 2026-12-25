@@ -38,7 +38,7 @@ import { useSession } from '../session.js';
 import { useNames } from '../shared/names.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { blankContract, contractBody, ContractFields } from './employee-form.js';
-import { ContractChip, useEmployeeName } from './employees.js';
+import { ContractChip, useEmployeeName } from './employee-name.js';
 import { useIssueText } from './frame.js';
 import { RequestLeave } from './leave-dialog.js';
 import { useT } from './messages.js';

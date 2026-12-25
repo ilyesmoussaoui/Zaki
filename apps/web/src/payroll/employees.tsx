@@ -17,13 +17,12 @@ import { useDeferredValue, useState } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { useApiPages } from '../api.js';
 import { useSession } from '../session.js';
-import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { EditEmployee, NewEmployee } from './employee-form.js';
+import { ContractChip, useEmployeeName } from './employee-name.js';
 import { EmployeeFile } from './employee.js';
 import { PayrollDesk } from './frame.js';
 import { useT } from './messages.js';
-import { today } from './period.js';
 
 const HOME = '/payroll/employees';
 
@@ -43,48 +42,6 @@ export function Employees() {
         <Directory />
       )}
     </PayrollDesk>
-  );
-}
-
-export const useEmployeeName = () => {
-  const name = useNames();
-  return (
-    person: Pick<Api.EmployeeSummary, 'lastName' | 'firstName' | 'lastNameAr' | 'firstNameAr'>,
-  ): string =>
-    name(
-      `${person.lastName} ${person.firstName}`,
-      person.lastNameAr && person.firstNameAr ? `${person.lastNameAr} ${person.firstNameAr}` : null,
-    );
-};
-
-/** A contract about to end needs a decision, so it says so two months ahead. */
-export function ContractChip({
-  person,
-}: {
-  person: Pick<Api.EmployeeSummary, 'contractType' | 'contractEndsOn' | 'leftOn'>;
-}) {
-  const t = useT();
-  if (person.leftOn)
-    return (
-      <Chip>
-        {t('employee.leftOn')} <DateText value={person.leftOn} />
-      </Chip>
-    );
-  if (!person.contractType) return <Chip tone="bad">{t('issue.no_contract')}</Chip>;
-  const soon = new Date(`${today()}T00:00:00Z`);
-  soon.setUTCDate(soon.getUTCDate() + 60);
-  const ending =
-    person.contractEndsOn !== null && person.contractEndsOn <= soon.toISOString().slice(0, 10);
-  return (
-    <Chip tone={ending ? 'warn' : 'mute'}>
-      {t(`contract.${person.contractType}`)}
-      {person.contractEndsOn && (
-        <>
-          {t('list.comma')}
-          <DateText value={person.contractEndsOn} />
-        </>
-      )}
-    </Chip>
   );
 }
 

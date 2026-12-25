@@ -45,11 +45,10 @@ import {
   useArrows,
 } from './frame.js';
 import { useT } from './messages.js';
-import { PayslipDesk, PrintAll } from './payslip.js';
+import { PayslipDesk, PrintAll, slipHref } from './payslip.js';
 import { PERIOD, shiftMonth, thisMonth, useCalendar, yearOf } from './period.js';
 
 const HOME = '/payroll/payslips';
-export const slipHref = (id: string) => `${HOME}/${id}`;
 
 /** One address per month, and one per payslip. */
 export function Payslips() {

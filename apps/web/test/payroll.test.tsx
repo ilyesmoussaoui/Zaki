@@ -72,7 +72,7 @@ describe('attendance', () => {
     const input = document.querySelector<HTMLInputElement>('input[type=file]');
     if (!input) throw new Error('No file field');
     fireEvent.change(input, { target: { files: [file] } });
-    expect(await screen.findByText('Badge inconnu')).toBeTruthy();
+    expect((await screen.findAllByText('Badge inconnu')).length).toBeGreaterThan(0);
     expect(screen.getByText(/11 employés absents du fichier/)).toBeTruthy();
     await user.keyboard('{F9}');
     await waitFor(() => {
@@ -84,7 +84,7 @@ describe('attendance', () => {
 it('tries a formula while it is typed, and names the word it does not know', async () => {
   const user = userEvent.setup();
   openPayroll('/payroll/rubriques');
-  await user.click(await screen.findByText('Prime de responsabilité'));
+  await user.click(await screen.findByRole('link', { name: /Prime de responsabilité/ }));
   const formula = await screen.findByDisplayValue('VALEUR * PRESENCE');
   expect(await screen.findByText(/1\s500,00/)).toBeTruthy();
   await user.clear(formula);

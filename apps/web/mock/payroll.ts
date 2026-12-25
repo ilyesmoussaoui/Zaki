@@ -30,6 +30,7 @@ interface Person extends api.Employee {
   late: number;
   overtime: number;
 }
+/** Numbers the people of one opening of the sample company. */
 let count = 0;
 const contractOf = (
   startsOn: string,
@@ -198,6 +199,7 @@ interface Correction {
 }
 
 export const payroll: MockArea = () => {
+  count = 0;
   const RUBRIQUES: api.Rubrique[] = [
     rubrique('100', 'Salaire de base', 'الأجر القاعدي', {
       method: 'RATE_OF_BASE',

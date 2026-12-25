@@ -13,7 +13,7 @@ import {
 } from '@zaki/ui';
 import { useDeferredValue, useState } from 'react';
 import { useAction, useApi } from '../api.js';
-import { useEmployeeName } from './employees.js';
+import { useEmployeeName } from './employee-name.js';
 import { useT } from './messages.js';
 import { today } from './period.js';
 
