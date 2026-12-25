@@ -22,13 +22,6 @@ export interface IdentityWarning {
   readonly code: 'missing' | 'unusual_format' | 'used_by_other_client';
 }
 
-/** Removes the spaces and dots people type. Keeps letters, zeros, slashes and dashes. */
-export const normaliseIdentifier = (value: string): string =>
-  value
-    .normalize('NFC')
-    .replace(/[\s.]+/gu, '')
-    .toUpperCase();
-
 const USUAL: Readonly<Record<'rc' | 'nif' | 'nis' | 'ai', RegExp>> = {
   // 15 digits for a company; 18 or 20 when it is built on a personal identity number.
   nif: /^(\d{15}|\d{18}|\d{20})$/,
