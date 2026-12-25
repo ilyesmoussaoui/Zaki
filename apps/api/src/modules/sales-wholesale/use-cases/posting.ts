@@ -14,7 +14,7 @@ import type { StockResult } from '../../inventory/index.js';
 import { fromDbDate } from '../domain/calendar.js';
 import { invalidField } from '../domain/errors.js';
 import { fulfilmentOf } from '../domain/flow.js';
-import { D, min, sum, text4, ZERO, type Money } from '../domain/money.js';
+import { D, min, owedOf, sum, text4, ZERO, type Money } from '../domain/money.js';
 import { goodsTaxPoints } from '../domain/tax.js';
 import type { TaxRow } from '../domain/totals.js';
 import type { ClientRow } from '../repository/clients.js';
@@ -106,7 +106,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         ...company,
         ...(payment && { paymentMode: payment.mode, paymentReference: payment.reference }),
         stampDuty: text4(stampDuty),
-        netPayable: text4(ttc.plus(stampDuty)),
+        netPayable: text4(owedOf(document).plus(stampDuty)),
         amountInWordsFr: isBill ? amountInWordsFr(text4(ttc)) : null,
         amountInWordsAr: isBill ? amountInWordsAr(text4(ttc)) : null,
         // Nobody fills in an avoir or a monthly invoice, so nothing can be missing there.
@@ -219,10 +219,10 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
     rulesetId: string,
   ): Promise<string | null> {
     const date = fromDbDate(document.issueDate);
-    const ttc = D(document.totalTtc);
+    const owed = owedOf(document);
     const customer = { partnerId: document.partnerId, side: 'CUSTOMER' } as const;
     if (document.type === 'BL') {
-      await ledger.adjustExposure(tx, v, { ...customer, uninvoicedDeliveries: text4(ttc) });
+      await ledger.adjustExposure(tx, v, { ...customer, uninvoicedDeliveries: text4(owed) });
       return null;
     }
     if (document.type !== 'FACTURE' && document.type !== 'AVOIR') return null;
@@ -261,11 +261,11 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         partner,
       })),
     );
-    if (ttc.eq(ZERO)) return null;
+    if (owed.eq(ZERO)) return null;
     const { entryId } = await ledger.post(tx, v, {
       ...customer,
       kind: document.type,
-      amount: text4(ttc.times(sign)),
+      amount: text4(owed.times(sign)),
       date,
       dueDate:
         document.dueDate && document.type === 'FACTURE' ? fromDbDate(document.dueDate) : null,
@@ -316,7 +316,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
       costTotal: costs && new Prisma.Decimal(text4(costs.cost)),
       marginTotal: costs && new Prisma.Decimal(text4(costs.margin)),
       fulfilmentStatus: isBill ? 'NOT_APPLICABLE' : 'OPEN',
-      settlementStatus: D(document.totalTtc).eq(ZERO) ? 'PAID' : 'UNPAID',
+      settlementStatus: owedOf(document).eq(ZERO) ? 'PAID' : 'UNPAID',
     } as const;
     await tx.salesDocument.updateMany({
       where: { id: document.id, dossierId: v.dossierId },
@@ -337,12 +337,17 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
       return;
     }
     const invoice = await requireDocument(tx, v.dossierId, document.correctsId ?? '');
-    const credited = D(invoice.creditedAmount).plus(D(document.totalTtc));
+    // Crates that came home on their own are on no avoir, so only the goods tell.
+    const avoirs = await tx.salesDocument.aggregate({
+      where: { dossierId: v.dossierId, correctsId: invoice.id, status: 'VALIDATED' },
+      _sum: { totalTtc: true },
+    });
+    const isWhole = D(avoirs._sum.totalTtc ?? '0').gte(D(invoice.totalTtc));
     await tx.salesDocument.updateMany({
       where: { id: invoice.id, dossierId: v.dossierId },
       data: {
-        creditedAmount: text4(credited),
-        cancellationStatus: credited.gte(D(invoice.totalTtc)) ? 'CANCELLED' : 'PARTIALLY_CREDITED',
+        creditedAmount: text4(D(invoice.creditedAmount).plus(owedOf(document))),
+        cancellationStatus: isWhole ? 'CANCELLED' : 'PARTIALLY_CREDITED',
       },
     });
     const freed = freedDeliveries(document, invoice);
@@ -371,7 +376,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
       documentIds: [avoir.correctsId ?? ''],
     });
     if (!debt) return;
-    const amount = min(D(debt.remaining), D(avoir.totalTtc));
+    const amount = min(D(debt.remaining), owedOf(avoir));
     await ledger.allocate(tx, v, {
       creditEntryId: entryId,
       date: fromDbDate(avoir.issueDate),
@@ -402,7 +407,8 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         servicesHt: text4(services),
         tva: document.totalTva.toFixed(4),
         packagingDeposit: document.packagingDepositTotal.toFixed(4),
-        ttc: document.totalTtc.toFixed(4),
+        // Its parts, deposits included, add up to it.
+        ttc: text4(owedOf(document)),
       },
     });
   }
@@ -479,18 +485,31 @@ async function saveLots(tx: TenantTx, document: DocumentRow, moved: StockResult[
  * goods the client keeps or destroyed stay a cost.
  */
 export async function freezeCosts(
+  { inventory }: Pick<SalesDeps, 'inventory'>,
   tx: TenantTx,
+  d: DossierContext,
   document: DocumentRow,
   moved: ReadonlyMap<string, Money>,
 ): Promise<{ cost: Money; margin: Money } | null> {
   if (document.type === 'DEVIS' || document.type === 'BC') return null;
-  const costs = document.salesDocumentLines.flatMap((line) => {
+  const inheritedFrom = (line: LineRow) => {
     const source = sourceOf(line);
-    const inherited =
+    const inherits =
       document.type === 'FACTURE'
         ? source?.document.type === 'BL'
         : document.type === 'AVOIR' && document.avoirReason === 'CANCELLATION';
-    const cost = moved.get(line.id) ?? (inherited && source?.unitCost ? D(source.unitCost) : null);
+    return inherits && line.product?.kind === 'GOODS' ? source : null;
+  };
+  // Goods from a van are costed after their BL was closed, so only stock knows.
+  const late = document.salesDocumentLines.flatMap((line) => {
+    const source = moved.has(line.id) ? null : inheritedFrom(line);
+    return source && !source.unitCost ? [source.id] : [];
+  });
+  const lateCosts = late.length > 0 ? await inventory.saleCosts(tx, d, late) : new Map();
+  const costs = document.salesDocumentLines.flatMap((line) => {
+    const source = inheritedFrom(line);
+    const known = source && (source.unitCost ?? lateCosts.get(source.id));
+    const cost = moved.get(line.id) ?? (known ? D(known) : null);
     return cost ? [{ line, cost }] : [];
   });
   if (costs.length > 0) {

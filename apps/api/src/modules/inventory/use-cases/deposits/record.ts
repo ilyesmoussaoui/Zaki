@@ -148,6 +148,18 @@ async function store(
   await addToBalances(tx, v, partnerId, changes);
 }
 
+/** The text of the entry in the journals, which are kept in French. */
+const LABELS: Readonly<Record<string, string>> = {
+  RETURNED_BY_PARTNER: RETURN_LABEL,
+  RETURNED_TO_PARTNER: RETURN_LABEL,
+  LOSS_CHARGED: 'Emballages consignés perdus',
+  ADJUSTMENT: 'Régularisation d’emballages consignés',
+};
+const labelOf = (what: { readonly flow: string; readonly reversedFlow: string | null }): string =>
+  what.reversedFlow === null
+    ? (LABELS[what.flow] ?? RETURN_LABEL)
+    : `Annulation : ${LABELS[what.reversedFlow] ?? RETURN_LABEL}`;
+
 const announce = (
   tx: TenantTx,
   v: ValidationScope,
@@ -169,7 +181,7 @@ const announce = (
     payload: {
       date: v.fiscalDate,
       number: null,
-      label: what.partner.legalName,
+      label: `${labelOf(what)}, ${what.partner.legalName}`,
       partnerId: what.partner.id,
       partnerName: what.partner.legalName,
       side: what.side,

@@ -24,6 +24,7 @@ Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../..
 - TVA on goods falls due on the delivery day, so a monthly invoice has one tax entry per rate and day. TVA on services falls due when the client pays (`settlement.ts`).
 - Exposure is unpaid invoices, plus BLs not invoiced, plus checks not cashed. Invoicing a BL adds no risk and is never refused for credit.
 - An approval holds for the exact figures of the refusal. If the client's debt moved meanwhile, the sale is refused again.
+- Deposits on crates (`packaging.ts`) are owed and paid with the goods, but stay out of the HT, the TVA and the TTC. `owedOf` is the figure for debt, credit and payment. Cancelling an invoice whose BLs will be invoiced again credits the money and leaves the crates with the client.
 - A van sale has already happened: `import-van.ts` saves it as hashed and reports what the office would have refused. Its margin is null until its goods are costed.
 
 ## Tests

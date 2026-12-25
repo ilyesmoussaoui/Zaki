@@ -39,18 +39,25 @@ export interface DeliveredLine {
 }
 
 /**
- * What a BL still puts at risk. Untouched, its own TTC to the centime. Partly invoiced, the
- * value of what remains, rounded once per rate like the invoice that will follow.
+ * What a BL still puts at risk. Untouched, its own TTC and deposits to the centime. Partly
+ * invoiced, the value of what remains, rounded once per rate like the invoice that will follow,
+ * and the same share of the deposits as of the goods.
  */
-export function uninvoicedOf(lines: readonly DeliveredLine[], ttc: Money): Money {
-  if (lines.every((line) => line.used.lte(ZERO))) return ttc;
+export function uninvoicedOf(
+  lines: readonly DeliveredLine[],
+  bill: { readonly ttc: Money; readonly deposit: Money },
+): Money {
+  if (lines.every((line) => line.used.lte(ZERO))) return bill.ttc.plus(bill.deposit);
   const left = (line: DeliveredLine) =>
     line.ht.times(line.quantity.minus(line.used)).div(line.quantity);
   const rates = [...new Set(lines.map((line) => line.tvaRate.toFixed(4)))];
-  return sum(
-    rates.map((rate) => {
+  const all = sum(lines.map((line) => line.quantity));
+  const open = all.minus(sum(lines.map((line) => line.used)));
+  return sum([
+    ...rates.map((rate) => {
       const base = round2(sum(lines.filter((l) => l.tvaRate.eq(D(rate))).map(left)));
       return base.plus(round2(base.times(D(rate)).div(100)));
     }),
-  );
+    round2(bill.deposit.times(open).div(all)),
+  ]);
 }

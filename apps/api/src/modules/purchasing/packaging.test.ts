@@ -152,6 +152,7 @@ describe('packaging that moves on its own', () => {
     );
     expect(EVENTS['inventory.deposit.recorded.v1'].parse(row?.payload)).toMatchObject({
       side: 'CUSTOMER',
+      label: 'Retour d’emballages consignés, Supérette Nour',
       amount: '-500.0000',
       accountAmount: '-500.0000',
     });
