@@ -175,7 +175,12 @@ describe('time', () => {
     );
     const { balance } = (await p.db.state.get('device'))?.cash ?? { balance: '0' };
     const whole = D(balance).floor();
-    await closeCashDay(p.engine, { counts: { '1': Number(whole.toFixed(0)) }, reason: 'Centimes' });
+    await closeCashDay(p.engine, { counts: { '1': Number(whole.toFixed(0)) }, reason: '' });
+    const [day] = (await p.db.outbox.toArray()).slice(-1);
+    // Centimes that nobody can pay are not a gap to explain.
+    expect(day?.envelope.payload).toMatchObject({
+      closing: { difference: D(whole).minus(balance).toString(), differenceReason: null },
+    });
     await sellTo(p, 'C-0118', { 'EAU-MIN-150': 1 }, '1000');
     const days = new Set((await p.db.cash.toArray()).map((c) => c.businessDate));
     expect([...days]).toEqual(['2027-01-04', '2027-01-05']);

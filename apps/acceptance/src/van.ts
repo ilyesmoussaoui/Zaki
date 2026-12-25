@@ -177,7 +177,7 @@ export async function closeRight({ engine }: Van): Promise<void> {
   const { db } = engine;
   const stock = await db.stock.toArray();
   const state = await db.state.get('device');
-  const { counts, left } = notes(state?.cash.balance ?? '0');
+  const { counts } = notes(state?.cash.balance ?? '0');
   const checks = (await db.journal.toArray()).filter((j) => j.method === 'CHECK');
   await closeTour(engine, {
     stock: stock.map((s) => ({ key: s.key, counted: s.onHand })),
@@ -187,7 +187,7 @@ export async function closeRight({ engine }: Van): Promise<void> {
       amount: checks.reduce((sum, j) => sum.plus(j.amount), D('0')).toFixed(),
     },
     odometer: 48_300,
-    reason: D(left).isZero() ? '' : 'Centimes',
+    reason: '',
   });
 }
 

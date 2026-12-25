@@ -53,7 +53,7 @@ export function ClosingScreen() {
   const cash = countedCash(counts);
   const figures = cashSummary({ opening: state.cash.opening, rows: day.cash, counted: cash });
   const off = rows.filter((r) => r.gap && !r.gap.isZero());
-  const hasGap = off.length > 0 || !figures.difference.isZero();
+  const hasGap = off.length > 0 || figures.isGap;
   const say = (wanted: 'missing' | 'extra') => {
     const is = (gap: { isNeg(): boolean; isZero(): boolean }) =>
       !gap.isZero() && gap.isNeg() === (wanted === 'missing');
@@ -67,7 +67,7 @@ export function ClosingScreen() {
           ]
         : [],
     );
-    if (is(figures.difference)) {
+    if (figures.isGap && is(figures.difference)) {
       items.push(`${formatAmount(figures.difference.abs().toFixed(2))} ${t('dza')}`);
     }
     return items.length > 0 ? t(`close.${wanted}`, { items: items.join(', ') }) : null;
@@ -266,9 +266,9 @@ function CashTotals({
         </p>
       ) : (
         <GrandTotal
-          label={t('close.cashGap')}
+          label={t(figures.isRounding ? 'close.rounding' : 'close.cashGap')}
           value={figures.difference.toFixed(2)}
-          bad={!figures.difference.isZero()}
+          bad={figures.isGap}
         />
       )}
       {children}
@@ -403,7 +403,7 @@ export function DayClosingScreen() {
             setAsking(true);
           }}
         >
-          {t(figures.difference.isZero() ? 'close.go' : 'close.goReason')}
+          {t(figures.isGap ? 'close.goReason' : 'close.go')}
         </Big>
       }
     >
@@ -416,7 +416,7 @@ export function DayClosingScreen() {
       <CashTotals figures={figures} counted={cash.toFixed(2)} />
       {asking && (
         <ReasonSheet
-          needed={!figures.difference.isZero()}
+          needed={figures.isGap}
           text={t('close.dayText', { date: formatDate(date) })}
           reason={reason}
           onReason={setReason}
@@ -447,11 +447,20 @@ export function ReturnedScreen() {
   const { pending } = useLink(van).sync;
   const closing = day.journal.find((j) => j.kind === 'DAY_CLOSING');
   const z = closing?.print as
-    { readonly cash?: { readonly counted: string; readonly difference: string } } | undefined;
+    | {
+        readonly cash?: {
+          readonly counted: string;
+          readonly difference: string;
+          readonly differenceReason: string | null;
+        };
+      }
+    | undefined;
   const checks = sum(
     day.journal.filter((j) => j.kind === 'RECEIPT' && j.method === 'CHECK').map((j) => j.amount),
   );
   const gap = z?.cash?.difference ?? '0';
+  // Without a reason, a difference is only centimes that nobody could pay.
+  const isRounding = !D(gap).isZero() && !z?.cash?.differenceReason;
   return (
     <Screen
       title={t('close.done')}
@@ -464,9 +473,14 @@ export function ReturnedScreen() {
         {pending > 0 ? t('close.sending', { count: pending }) : t('close.sent')}
       </Notice>
       <div className="grid justify-items-center gap-1 border-b border-rule px-4 py-10 text-center">
-        <p className="font-semibold text-ink2">{t('close.cashGap')}</p>
+        <p className="font-semibold text-ink2">
+          {t(isRounding ? 'close.rounding' : 'close.cashGap')}
+        </p>
         <Figure
-          className={cx('text-[56px] leading-none font-semibold', !D(gap).isZero() && 'text-stamp')}
+          className={cx(
+            'text-[56px] leading-none font-semibold',
+            !D(gap).isZero() && !isRounding && 'text-stamp',
+          )}
         >
           {signed(gap)}
         </Figure>
