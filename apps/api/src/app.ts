@@ -12,7 +12,9 @@ import {
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
 import { rulesetDefects } from './modules/fiscal-dz/index.js';
-import { createCompany } from './modules/company/index.js';
+import { companyPrintSource, createCompany } from './modules/company/index.js';
+import { createCustomFields } from './modules/custom-fields/index.js';
+import { createPdfRenderer } from '@zaki/print/node';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
   ApiModule,
@@ -100,6 +102,13 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       storage.module,
       createCompany({ db, files }),
       auditIsca.module,
+      createCustomFields({
+        db,
+        company: companyPrintSource(files),
+        // Each module that owns a document adds its source here.
+        sources: {},
+        renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
+      }),
     ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,
