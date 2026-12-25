@@ -160,6 +160,7 @@ export function createApp(parts: AppParts): App {
           tenants,
           auditIsca: audit,
           rendererUrl: config.rendererUrl,
+          version: config.version,
         }),
       ],
       sessions: auth.sessions,

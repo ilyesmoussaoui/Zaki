@@ -292,6 +292,9 @@ describe('tax entries', () => {
           partner: s,
           deductible: { ok: false, reason: 'EXEMPT_USE' },
         }),
+        // TVA paid to customs: the declaration is enough.
+        purchase({ sourceLineKey: 'f', source: 'IMPORT_CHARGE' }),
+        purchase({ sourceLineKey: 'g', source: 'IMPORT_CHARGE', document: null }),
       ]);
     });
     expect((await entries(c)).map((e) => e.non_deductible_reason)).toEqual([
@@ -300,6 +303,8 @@ describe('tax entries', () => {
       null,
       'EXPIRED',
       'EXEMPT_USE',
+      null,
+      'MISSING_IDENTITY',
     ]);
   });
 

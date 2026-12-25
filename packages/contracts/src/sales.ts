@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { exposure } from './clients.js';
+import { customFieldsInput, customFieldsOutput } from './custom-fields.js';
 import { endpoint } from './endpoint.js';
 import { gated } from './gating.js';
 import {
@@ -107,6 +108,7 @@ const headerInput = z.object({
   globalDiscountAmount: positiveDecimalString.optional(),
   /** Who earns the commission. Left out: the one of the client. */
   salesRepId: uuid.nullable().optional(),
+  customFields: customFieldsInput,
   customerOrderRef: z.string().trim().max(80).nullable().optional(),
   deliveryAddress: z.string().trim().max(1000).nullable().optional(),
   vehiclePlate: z.string().trim().max(30).nullable().optional(),
@@ -265,6 +267,7 @@ export const salesDocument = salesDocumentSummary.extend({
   paymentTerms: paymentTerms.nullable(),
   globalDiscountRate: rateString,
   salesRepId: uuid.nullable(),
+  customFields: customFieldsOutput,
   customerOrderRef: z.string().nullable(),
   deliveryAddress: z.string().nullable(),
   vehiclePlate: z.string().nullable(),

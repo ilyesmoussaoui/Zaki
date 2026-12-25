@@ -19,7 +19,8 @@ import { formatAmount } from '@zaki/i18n';
 import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
-import { add, isPositive, isZero, subtract } from '../decimal.js';
+import { useCustomFacts } from '../custom-fields/form.js';
+import { isPositive, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
@@ -62,6 +63,7 @@ export function DocumentView({
   const [, navigate] = useLocation();
   const container = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<'credit' | 'close' | 'discard' | null>(null);
+  const custom = useCustomFacts('SALES_DOCUMENT', document);
   const warehouses = useApi(api.warehouses.list, {});
   const record = useApi(
     api.clients.get,
@@ -98,10 +100,7 @@ export function DocumentView({
     document.type === 'FACTURE' &&
     document.cancellationStatus !== 'CANCELLED' &&
     can(api.salesDocuments.creditNote);
-  const left = subtract(
-    subtract(document.totalTtc, document.creditedAmount),
-    document.settledAmount,
-  );
+  const left = leftOf(document);
   const owes = !isDraft && document.type === 'FACTURE' && isPositive(left);
 
   const keys: Shortcut[] = [
@@ -152,14 +151,15 @@ export function DocumentView({
             </Box>
             {!isDraft && document.type === 'FACTURE' && (
               <Box title={t('settlement.title')} action={<DocumentStatus document={document} />}>
-                <Line label={t('settlement.paid')}>
+                <Line
+                  label={t(
+                    isZero(document.creditedAmount)
+                      ? 'settlement.paid'
+                      : 'settlement.paidWithCredits',
+                  )}
+                >
                   <Amount value={document.settledAmount} />
                 </Line>
-                {!isZero(document.creditedAmount) && (
-                  <Line label={t('settlement.credited')}>
-                    <Amount value={document.creditedAmount} />
-                  </Line>
-                )}
                 <Line label={t('settlement.left')} strong ruled>
                   <Amount value={isPositive(left) ? left : '0'} />
                 </Line>
@@ -281,6 +281,11 @@ export function DocumentView({
           minWidth={900}
         />
         <div className="mt-auto space-y-1.5 px-5 py-3 text-[13px] text-ink2">
+          {custom.map((fact) => (
+            <p key={fact.label} className="text-ink">
+              <span className="text-ink2">{fact.label}</span> {fact.value}
+            </p>
+          ))}
           {document.notes && <p className="text-ink">{document.notes}</p>}
           {document.amountInWords && (
             <p className="text-ink">{name(document.amountInWords.fr, document.amountInWords.ar)}</p>
@@ -386,5 +391,6 @@ function CloseOrderDialog({ document, onClose }: { document: SalesDocument; onCl
 }
 
 export type Summary = Api.SalesDocumentSummary;
+/** What was settled already counts the avoirs set against the invoice. */
 export const leftOf = (document: Summary): string =>
-  subtract(document.totalTtc, add(document.settledAmount, document.creditedAmount));
+  subtract(document.totalTtc, document.settledAmount);

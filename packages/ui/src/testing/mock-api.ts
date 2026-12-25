@@ -1,5 +1,6 @@
 import {
   ERRORS,
+  fileAnswer,
   HEADERS,
   restrict,
   type EntitlementSnapshot,
@@ -81,7 +82,13 @@ export function createMockFetch(
     for (const { endpoint, pattern, handle } of routes) {
       const match = endpoint.method === method ? pattern.exec(url.pathname) : null;
       if (!match) continue;
-      const rawBody: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      const sent = init?.body;
+      const rawBody: unknown =
+        typeof sent === 'string'
+          ? JSON.parse(sent)
+          : sent instanceof Blob
+            ? new Uint8Array(await new Response(sent).arrayBuffer())
+            : undefined;
       const query = Object.fromEntries(url.searchParams);
       const snapshot = rights?.();
       const bodySchema = snapshot ? restrict(endpoint.body, snapshot, 'input') : endpoint.body;
@@ -114,6 +121,16 @@ export function createMockFetch(
           rawBody,
           approval: new Headers(init?.headers).get(HEADERS.approval),
         } as MockRequest<Endpoint>);
+        if (endpoint.download) {
+          const file = fileAnswer.parse(answer);
+          return new Response(new Uint8Array(file.bytes), {
+            headers: {
+              'content-type': file.mimeType,
+              'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+              ...headers?.(),
+            },
+          });
+        }
         return json(endpoint.status, answerSchema.parse(answer), headers?.());
       } catch (error) {
         if (error instanceof MockProblem) return problemResponse(error.code, error.extra);

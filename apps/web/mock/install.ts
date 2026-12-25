@@ -9,10 +9,16 @@ import { roles, session, users, type Me, type Role, type User } from '../src/api
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
 import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
+import { commissions } from './commissions.js';
 import { clients } from './clients.js';
+import { payroll } from './payroll.js';
+import { company } from './company.js';
+import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
+import { printTemplates } from './print-templates.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
+import { salesReps } from './sales-reps.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -36,7 +42,13 @@ const PRO = makeSnapshot({
     'owner_alerts',
     'cash_van_dsd',
   ],
-  flags: ['enable_check_portfolio', 'enable_promo_free_units', 'block_expired_batches'],
+  flags: [
+    'enable_check_portfolio',
+    'enable_promo_free_units',
+    'block_expired_batches',
+    'enable_custom_fields',
+    'enable_custom_print_templates',
+  ],
 });
 const PLANS: Record<string, EntitlementSnapshot> = {
   essentiel: makeSnapshot({ modules: ['wholesale_core'], flags: ['enable_promo_free_units'] }),
@@ -59,6 +71,8 @@ const PLANS: Record<string, EntitlementSnapshot> = {
       'enable_promo_free_units',
       'enable_auto_scf_posting',
       'enable_accountant_portal',
+      'enable_custom_fields',
+      'enable_custom_print_templates',
     ],
   }),
 };
@@ -67,12 +81,18 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
+  company,
   sales,
+  salesReps,
+  customFields,
+  printTemplates,
   purchasing,
   stock,
   treasury,
-  accounting,
   fiscal,
+  commissions,
+  payroll,
+  accounting,
 ];
 
 export function createState(): MockState {

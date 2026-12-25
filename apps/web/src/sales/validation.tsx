@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { call } from '../api.js';
 import { ApprovalDialog, approvableBy } from '../shared/approval.js';
+import { isAway, sure } from '../shared/sure.js';
 import type { SalesDocument } from './documents.js';
 import { useT } from './messages.js';
 
@@ -33,31 +34,6 @@ interface Attempt {
   readonly approvals: readonly string[];
 }
 
-const PAUSES = [600, 2000];
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-/** The server stopped answering, perhaps after it had done the work. */
-const isAway = (error: unknown) => problemOf(error).code === 'server.unavailable';
-
-async function send({ id, body, key, approvals }: Attempt): Promise<Answer> {
-  for (let turn = 0; ; turn += 1) {
-    try {
-      return await call(
-        api.salesDocuments.validate,
-        { params: { id }, body },
-        {
-          idempotencyKey: key,
-          ...(approvals.length > 0 ? { approval: approvals.join(',') } : {}),
-        },
-      );
-    } catch (error) {
-      const wait = PAUSES[turn];
-      if (wait === undefined || !isAway(error)) throw error;
-      // The same key: a paper that did go through is not validated twice.
-      await pause(wait);
-    }
-  }
-}
-
 /** F9, with what can come of it: a refusal to read, or a rule that a supervisor may let pass. */
 export function useValidation(onDone: (answer: Answer) => void) {
   const cache = useQueryClient();
@@ -65,7 +41,14 @@ export function useValidation(onDone: (answer: Answer) => void) {
 
   const attempt = async (next: Attempt) => {
     try {
-      const answer = await send(next);
+      const answer = await sure(
+        api.salesDocuments.validate,
+        { params: { id: next.id }, body: next.body },
+        {
+          idempotencyKey: next.key,
+          ...(next.approvals.length > 0 ? { approval: next.approvals.join(',') } : {}),
+        },
+      );
       setRefusal(null);
       onDone(answer);
       cache.setQueryData(
@@ -98,6 +81,10 @@ export function useValidation(onDone: (answer: Answer) => void) {
         approvals: [...before.approvals, token],
       });
     },
+    /** A field of this company that must be filled in first. */
+    lacksCustomField:
+      problemOf(refusal?.error).fields?.some(({ path }) => path.startsWith('customFields.')) ??
+      false,
     /** Goods that ran out while the paper was being written. */
     shortages: new Set(
       problemOf(refusal?.error).fields?.flatMap(({ path }) =>

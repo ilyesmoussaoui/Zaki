@@ -18,6 +18,12 @@ export interface Column<Row> {
 const PINNED =
   'sticky end-0 z-1 bg-inherit max-[1100px]:border-s max-[1100px]:border-s-ink3 max-[1100px]:ps-2!';
 
+const ROW_TONE = {
+  bad: 'bg-stamp-wash',
+  warn: 'bg-warn-wash',
+  plain: 'bg-sheet hover:bg-well',
+} as const;
+
 /**
  * A ledger list. The first column is the link of the row; arrows move between rows and Enter
  * opens one. Previous rows stay while new ones load.
@@ -28,19 +34,26 @@ export function DataTable<Row>({
   rows,
   rowKey,
   rowHref,
+  rowTone,
   loading = false,
   empty,
   minWidth = 720,
+  flush = false,
 }: {
   label: string;
   columns: readonly Column<Row>[];
   rows: readonly Row[] | undefined;
   rowKey: (row: Row) => string;
-  rowHref?: (row: Row) => string;
+  rowHref?: (row: Row) => string | undefined;
+  /** Washes a row that needs a hand. The cell must also say why, in words. */
+  rowTone?: (row: Row) => 'bad' | 'warn' | undefined;
   loading?: boolean;
   empty: ReactNode;
   minWidth?: number;
+  /** Runs to the edges of the sheet, so that a washed row does too. */
+  flush?: boolean;
 }) {
+  const edges = flush ? 'first:ps-6 last:pe-6' : 'first:ps-0 last:pe-0';
   const total = columns.reduce((sum, column) => sum + (column.share ?? 1), 0);
 
   const moveFocus = (event: KeyboardEvent<HTMLTableSectionElement>) => {
@@ -77,7 +90,8 @@ export function DataTable<Row>({
                   key={column.key}
                   scope="col"
                   className={cx(
-                    'h-[30px] truncate border-y border-ink px-2 text-label font-medium text-ink2 first:ps-0 last:pe-0',
+                    'h-[30px] truncate border-y border-ink px-2 text-label font-medium text-ink2',
+                    edges,
                     column.figure ? 'figure-cell' : 'text-start',
                     column.pinned && PINNED,
                   )}
@@ -91,20 +105,24 @@ export function DataTable<Row>({
             {(rows ?? []).map((row) => (
               <tr
                 key={rowKey(row)}
-                className="relative bg-sheet hover:bg-well has-focus-visible:bg-carbon-wash"
+                className={cx(
+                  'relative has-focus-visible:bg-carbon-wash',
+                  ROW_TONE[rowTone?.(row) ?? 'plain'],
+                )}
               >
                 {columns.map((column, index) => (
                   <td
                     key={column.key}
                     className={cx(
-                      'h-11 truncate border-b border-rule2 px-2 first:ps-0 last:pe-0',
+                      'h-11 truncate border-b border-rule2 px-2',
+                      edges,
                       column.figure && 'figure-cell text-figure',
                       column.pinned && PINNED,
                     )}
                   >
-                    {index === 0 && rowHref ? (
+                    {index === 0 && rowHref?.(row) ? (
                       <Link
-                        href={rowHref(row)}
+                        href={rowHref(row) ?? ''}
                         data-row-link=""
                         className="font-semibold after:absolute after:inset-0 focus-visible:outline-none"
                       >

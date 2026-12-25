@@ -1,4 +1,4 @@
-import { createPdfRenderer } from '@zaki/print/node';
+import { createPdfRenderer, embeddedFontCss } from '@zaki/print/node';
 import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
@@ -40,12 +40,15 @@ import {
   purchaseReader,
   supplierSettlements,
 } from './modules/purchasing/index.js';
+import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
 import {
   checkPortfolioPreflight,
   closingSerializer,
   createTreasury,
   provisionTreasury,
+  openCashDaysProbe,
   transactionSerializer,
+  treasuryBalancesOn,
 } from './modules/treasury/index.js';
 import {
   clientDirectory,
@@ -62,6 +65,7 @@ import {
   createScfAccounting,
   periodLockSerializer,
 } from './modules/scf-accounting/index.js';
+import { createReportsExports } from './modules/reports-exports/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
 import type { ApiModule, DossierContext, SnapshotProvider } from './platform/kernel/index.js';
@@ -87,6 +91,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   checkPortfolioPreflight,
   payrollPreflight,
   accountingPreflight,
+  commissionsPreflight,
 ];
 
 /** What a new company starts with. */
@@ -119,9 +124,12 @@ export function createErp(parts: {
   readonly auditIsca: AuditIscaModule;
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
+  /** Of the running software, printed in the export pack. */
+  readonly version: string;
 }): ApiModule[] {
-  const { db, files, snapshots, tenants, auditIsca, rendererUrl } = parts;
+  const { db, files, snapshots, tenants, auditIsca, rendererUrl, version } = parts;
   const audit = auditIsca.calls;
+  const renderer = rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null;
   const partners = createPartners({
     CUSTOMER: createSalesSettlement(fiscalDz),
     SUPPLIER: supplierSettlements,
@@ -155,16 +163,34 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
+  const commissions = createCommissions({
+    db,
+    auditIsca: audit,
+    partners,
+    collections: treasury.collections,
+  });
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
     uninvoicedDeliveries,
     purchasesNotEntered,
+    openCashDaysProbe,
   ];
   return [
     createCompany({ db, files }),
     auditIsca.module,
     createFiscalDz({ db, chain: audit, probes, clients: clientDirectory }),
+    createReportsExports({
+      db,
+      files,
+      evidence: auditIsca.evidence,
+      fiscal: fiscalDz,
+      pdf:
+        renderer &&
+        ((page) => renderer.pdf({ ...page, paper: 'A4', replacedTemplateBecause: null })),
+      fonts: embeddedFontCss,
+      version,
+    }),
     catalog.module,
     stock.module,
     packaging.module,
@@ -183,13 +209,14 @@ export function createErp(parts: {
       settlement: treasury.calls,
     }),
     treasury.module,
-    createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
+    commissions.module,
+    createPayrollHr({ db, files, audit, fiscal: fiscalDz, commissions: commissions.source }),
     createScfAccounting({
       db,
       snapshots,
       auditIsca: audit,
       partners,
-      subLedgers: { stockValue: stockValueOn },
+      subLedgers: { stockValue: stockValueOn, treasury: treasuryBalancesOn },
     }),
     createCustomFields({
       db,
@@ -200,7 +227,7 @@ export function createErp(parts: {
         stockTransfer: stockTransferPrint,
         purchaseDocument: purchaseDocumentPrint,
       },
-      renderer: rendererUrl ? createPdfRenderer({ url: rendererUrl }) : null,
+      renderer,
     }),
   ];
 }

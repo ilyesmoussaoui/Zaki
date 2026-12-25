@@ -30,7 +30,7 @@ class Findings {
   }
 }
 
-const toEntry = (e: Prisma.IscaChainEntryGetPayload<object>): ChainEntry => ({
+export const toEntry = (e: Prisma.IscaChainEntryGetPayload<object>): ChainEntry => ({
   sequenceNo: e.sequenceNo.toString(),
   recordType: e.recordType.toLowerCase(),
   recordId: e.recordId,

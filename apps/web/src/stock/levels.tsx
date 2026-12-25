@@ -30,9 +30,8 @@ import { PrimaryAction } from '../shell/primary-action.js';
 import { useT } from './messages.js';
 import { OperationSheet } from './operation.js';
 import { InPacks } from './packs.js';
-import { PRODUCTS } from './products.js';
-
-export const LEVELS = '/stock/levels';
+import { LEVELS, PRODUCTS } from './paths.js';
+import { useWarehouses } from './use-warehouses.js';
 
 export function Levels() {
   const [, params] = useRoute(`${LEVELS}/:id`);
@@ -42,11 +41,6 @@ export function Levels() {
   ) : (
     <ProductCard key={params.id} productId={params.id} />
   );
-}
-
-export function useWarehouses() {
-  const query = useApi(api.warehouses.list, {});
-  return query.data?.items.filter((item) => !item.isArchived) ?? [];
 }
 
 type Show = 'all' | 'low' | 'negative';

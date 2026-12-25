@@ -24,6 +24,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { compare } from '../decimal.js';
+import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { backWith, changesOf, FULL, HALF, Part, THIRD, wayBack } from '../shared/form.js';
@@ -39,7 +40,8 @@ import {
   type PackDraft,
   type ProductDraft,
 } from './product-draft.js';
-import { PRODUCTS, ProductStatus } from './products.js';
+import { PRODUCTS } from './paths.js';
+import { ProductStatus } from './product-status.js';
 import { NameDialog } from './name-dialog.js';
 
 export function ProductFile({ id }: { id: string }) {
@@ -100,7 +102,8 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
 
   const body = bodyOf(draft, { lots });
   const changes = changesOf(bodyOf(initial, { lots }), body);
-  const dirty = Object.keys(changes).length > 0;
+  const custom = useCustomFields('PRODUCT', product);
+  const dirty = Object.keys(changes).length > 0 || custom.isDirty;
   const form = useFormCheck(api.products.create.body, body);
   const create = useAction(api.products.create, {
     refresh: LISTS,
@@ -123,10 +126,13 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
   };
   const save = () => {
     const checked = form.check();
-    if (!checked) return;
-    if (!product) create.mutate({ body: checked });
+    if (!custom.check() || !checked) return;
+    if (!product) create.mutate({ body: { ...checked, ...custom.body } });
     else if (dirty)
-      update.mutate({ params: { id: product.id }, body: { ...changes, version: product.version } });
+      update.mutate({
+        params: { id: product.id },
+        body: { ...changes, ...custom.body, version: product.version },
+      });
   };
   const leave = () => {
     if (dirty && open !== 'leave') setOpen('leave');
@@ -320,6 +326,7 @@ function ProductForm({ product, units }: { product?: Api.Product; units: readonl
               hint: t('product.originHint'),
             })}
           </Part>
+          <CustomFieldsPart form={custom} error={failure} readOnly={!mayEdit} />
         </div>
       </Workspace>
       {mayEdit && (!product || dirty) && (

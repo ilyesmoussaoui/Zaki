@@ -1,5 +1,4 @@
 import {
-  allows,
   Amount,
   AmountField,
   Box,
@@ -18,6 +17,7 @@ import { compare, isNegative, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { CreditMeter } from '../shared/credit-meter.js';
 import { useNames } from '../shared/names.js';
+import { usePlaces } from '../shared/places.js';
 import type { SalesDocument } from './documents.js';
 import { useT } from './messages.js';
 
@@ -87,16 +87,6 @@ export type Mode = (typeof MODES)[number];
 export const modeOf = (terms: SalesDocument['paymentTerms']): Mode =>
   MODES.find((mode) => mode === terms) ?? 'ON_CREDIT';
 
-type Holder = Pick<api.TreasuryAccount, 'id' | 'kind' | 'name' | 'nameAr'>;
-
-const HOLDS: Record<Exclude<Mode, 'ON_CREDIT'>, readonly string[]> = {
-  CASH: ['CASHBOX'],
-  CHECK: ['CHECK_PORTFOLIO', 'BANK'],
-  BANK_TRANSFER: ['BANK', 'CCP'],
-  CARD: ['BANK', 'CCP'],
-  CASH_BANK_DEPOSIT: ['BANK', 'CCP'],
-};
-
 export interface PaymentDraft {
   accountId: string;
   /** Towards the invoice. Null: all of it. */
@@ -118,24 +108,10 @@ export const NO_PAYMENT: PaymentDraft = {
 
 /** The money taken with this invoice: what it owes, the stamp duty on cash, the change. */
 export function usePayment(document: SalesDocument | null, mode: Mode, draft: PaymentDraft) {
-  const t = useT();
-  const { access, can } = useSession();
+  const { can } = useSession();
   const possible = can(api.payments.receive) && can(api.treasuryAccounts.list);
-  const accounts = useApi(api.treasuryAccounts.list, { query: {} }, { enabled: possible });
-  const holders: Holder[] = (accounts.data?.items ?? []).filter(({ archived }) => !archived);
-  // The server opens the portfolio with the first check, so it may not be in the list yet.
-  if (!holders.some(({ kind }) => kind === 'CHECK_PORTFOLIO')) {
-    holders.push({ id: '', kind: 'CHECK_PORTFOLIO', name: t('payment.portfolio'), nameAr: null });
-  }
-  const keepsChecks = allows({ flag: 'enable_check_portfolio' }, access);
-  const choices =
-    mode === 'ON_CREDIT'
-      ? []
-      : HOLDS[mode].flatMap((kind) =>
-          kind === 'CHECK_PORTFOLIO' && !keepsChecks
-            ? []
-            : holders.filter((item) => item.kind === kind),
-        );
+  const { placesFor, ready } = usePlaces({ enabled: possible });
+  const choices = mode === 'ON_CREDIT' ? [] : placesFor(mode);
   const account = choices.find(({ id }) => id === draft.accountId) ?? choices[0];
   const ttc = document?.totals.ttc ?? '0';
   const amount = draft.amount === null ? ttc : parseDecimalInput(draft.amount);
@@ -161,8 +137,7 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
     /** Whether money can be recorded here at all. Otherwise only the terms are chosen. */
     active,
     /** Money is to be taken, and there is no account to put it in. */
-    homeless:
-      possible && mode !== 'ON_CREDIT' && accounts.data !== undefined && account === undefined,
+    homeless: possible && ready && mode !== 'ON_CREDIT' && account === undefined,
     choices,
     account,
     amount,
@@ -200,7 +175,7 @@ export function paymentBody(
   const bankName = draft.bankName.trim();
   // A check kept in the portfolio is followed until the bank pays it. One already handed to the
   // bank is a plain entry on that account.
-  const kept = payment.account.kind === 'CHECK_PORTFOLIO';
+  const kept = payment.account.drawer;
   if (kept && bankName.length < 2) return { missing: 'bankName' };
   const today = algiersDate(new Date());
   return {

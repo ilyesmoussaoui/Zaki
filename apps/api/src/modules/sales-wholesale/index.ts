@@ -6,6 +6,7 @@ import { flagBouncedCheck, totalsBetween } from './use-cases/shared-calls.js';
 
 export type * from './contract.js';
 export type * from './ports.js';
+export { commissionFigures, type CommissionFigures } from './repository/commission-figures.js';
 export { salesPrintSources } from './use-cases/print-sources.js';
 export { clientDirectory, uninvoicedDeliveries } from './use-cases/tax-statements.js';
 export { salesDocumentSerializer } from './use-cases/record.js';
