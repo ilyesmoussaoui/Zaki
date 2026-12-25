@@ -395,7 +395,7 @@ Each attaches through a hook. The core never names them.
 | `packaging_deposits` | Line-level companion entry | A separate ledger of quantity and value per partner and packaging type. Never part of merchandise revenue |
 | `cash_van_dsd` | Van as warehouse and cashbox; sync | Section 11. Day ends with stock and cash reconciliation; a shortage is assigned to the driver or written off by permission |
 | `sales_commissions` | `treasury.payment.allocated`, `treasury.check.bounced` | Earned on collected cash only, by tier. A bounced check takes it back |
-| `import_d10` | `landedCost` strategy on goods receipt | Charges allocated by value, weight or volume; the rounding remainder goes to the largest line. Recoverable TVA is excluded from cost |
+| `import_d10` | `landedCost` strategy on goods receipt | Charges allocated by value, weight, volume or pieces; the rounding remainder goes to the largest line. Recoverable TVA is excluded from cost |
 | `payroll_hr` | `payroll.run.validated`; tax entries for IRG | Rubriques with formulas, CSV attendance, CNAS, CACOBATPH, IRG, ATS and DAS exports |
 | `scf_accounting` | Listens to all validated events | Posting rules map event types to accounts. Debit must equal credit. Failed postings queue for the accountant; they never block a sale |
 | `owner_alerts` | Listens to events; read models | Dashboard, daily digest after the Z closing, and alerts on cancelled sales and below-cost overrides |
@@ -441,7 +441,7 @@ Conventions (errors, idempotency, pagination, versions) are in [contracts.md, se
 | Fiscal | `/fiscal/g50/:period`, `/fiscal/etat-104/:year`, `/:year/validation`, `/:year/export`, `/fiscal/client-statements/:period` | core |
 | Audit | `POST /audit/verifications`, `/audit/export-packs`, `GET /audit/log` | core |
 | Vans | `/vans`, `/routes`, `/tours`, `/tours/:id/load`, `/tours/:id/reconcile` | `cash_van_dsd` |
-| Import | `/import-dossiers`, `/:id/charges`, `/:id/allocate` | `import_d10` |
+| Import | `/import-files`, `/:id/invoices`, `/:id/charge-documents`, `/:id/receive`, `/:id/allocate`, `/import-landed-costs`, `/exchange-rates` | `import_d10` |
 | Payroll | `/employees`, `/payroll-runs`, `/:id/validate`, `/attendance-imports` | `payroll_hr` |
 | Accounting | `/journal-entries`, `/ledger`, `/trial-balance`, `/periods/:id/lock`, `/financial-statements` | `scf_accounting` |
 | Owner | `/owner/dashboard`, `/owner/alert-rules` | `owner_alerts` |

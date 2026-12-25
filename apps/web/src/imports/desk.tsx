@@ -7,7 +7,6 @@ import {
   DataTable,
   DateText,
   EmptyState,
-  ErrorNotice,
   Figure,
   GoLink,
   Line,
@@ -190,7 +189,7 @@ export function ImportDesk({ file }: { file: ImportFile }) {
           party={
             <div className="min-w-0">
               <p className="text-[13px] text-ink2">{t('file.supplier')}</p>
-              <p className="mt-0.5 truncate text-name font-semibold">
+              <p className="mt-0.5 text-name leading-tight font-semibold">
                 <bdi>{file.supplierName}</bdi>
               </p>
               <p className="text-ink2">
@@ -217,7 +216,7 @@ export function ImportDesk({ file }: { file: ImportFile }) {
                 </Fact>
               )}
               {file.billOfLading && (
-                <Fact label={t('file.billOfLading')}>
+                <Fact label={t('file.billShort')}>
                   <Figure>{file.billOfLading}</Figure>
                 </Fact>
               )}
@@ -547,7 +546,7 @@ function PaperBlock({
               <td className="w-[34%] py-1.5 pe-3 text-[13px] text-ink2">
                 {charge.isCapitalised ? t(`key.by.${charge.allocationKey}`) : t('charge.notCost')}
               </td>
-              <td className="w-[170px] py-1.5 text-right whitespace-nowrap">
+              <td className="w-px py-1.5 ps-6 text-right whitespace-nowrap">
                 {foreign && (
                   <span className="me-3 text-[13px] text-ink2">
                     <Foreign value={charge.amountForeign} code={paper.currencyCode} />
@@ -559,11 +558,13 @@ function PaperBlock({
           ))}
           {paper.taxes.map((tax) => (
             <tr key={tax.tvaCode} className="border-b border-rule2 align-baseline text-ink2">
-              <td className="py-1.5 pe-3">{t('tax.title')}</td>
+              <td className="py-1.5 pe-3">
+                {t(paper.kind === 'CUSTOMS' ? 'tax.import' : 'tax.short')}
+              </td>
               <td className="py-1.5 pe-3 text-[13px]">
                 {t('tax.on')} <Amount value={tax.baseHt} />
               </td>
-              <td className="py-1.5 text-right">
+              <td className="py-1.5 ps-6 text-right whitespace-nowrap">
                 <Amount value={tax.tvaAmount} />
               </td>
             </tr>
@@ -572,7 +573,7 @@ function PaperBlock({
             <td className="pt-1.5" colSpan={2}>
               {t('paper.total')}
             </td>
-            <td className="pt-1.5 text-right">
+            <td className="ps-6 pt-1.5 text-right whitespace-nowrap">
               <Amount value={paper.totalTtc} />
             </td>
           </tr>

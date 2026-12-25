@@ -117,7 +117,9 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
     rows: paper
       ? rowsOf(paper)
       : customs
-        ? CUSTOMS_KINDS.map((one) => newRow(one, t(`charge.${one}`)))
+        ? CUSTOMS_KINDS.map((one) =>
+            newRow(one, t(one === 'CUSTOMS_OTHER' ? 'charge.solidarity' : `charge.${one}`)),
+          )
         : [],
     taxes: (paper?.taxes ?? []).map((tax): Tax => ({
       tvaCode: tax.tvaCode,
@@ -212,7 +214,7 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
   const failure = create.error ?? update.error ?? post.error;
   const busy = create.isPending || update.isPending || post.isPending;
 
-  const submit = useRef((_posting: boolean) => {});
+  const submit = useRef<(posting: boolean) => void>(() => undefined);
   useEffect(() => {
     submit.current = (posting) => {
       if (busy || container.current?.querySelector('[aria-invalid="true"]')) return;
@@ -306,6 +308,12 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
 
   const columns: EntryColumn<Row>[] = [
     {
+      key: 'number',
+      header: t('charge.number'),
+      share: 0.7,
+      cell: (_row, index) => <Figure className="text-ink3">{index + 1}</Figure>,
+    },
+    {
       key: 'label',
       header: t('charge.label'),
       share: 3,
@@ -380,6 +388,32 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
         numeric: true,
       },
     },
+    {
+      key: 'result',
+      header: t(customs ? 'charge.ofValue' : foreign ? 'goods.value' : 'charge.withTax'),
+      share: 1.3,
+      figure: true,
+      cell: (row) => {
+        if (isZero(row.amount)) return null;
+        if (customs) {
+          return (
+            goodsValue !== null && (
+              <Rate
+                value={round(quotient(multiply(row.amount, '100'), goodsValue), 2)}
+                className="text-ink2"
+              />
+            )
+          );
+        }
+        const amount = dinars(row.amount);
+        return (
+          <Amount
+            value={add(amount, round(quotient(multiply(amount, rateFor(row.tvaCode)), '100'), 2))}
+            className="text-ink2"
+          />
+        );
+      },
+    },
   ];
 
   const asked = asking && rows.find(({ key }) => key === asking.row);
@@ -422,7 +456,7 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
               <Box title={t('tax.import')}>
                 <div className="grid gap-3 py-1">
                   {taxes.map((tax, at) => (
-                    <div key={at} className="grid grid-cols-[76px_1fr_1fr] gap-2">
+                    <div key={at} className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2">
                       <SelectField
                         label={t('tax.rate')}
                         value={tax.tvaCode}
@@ -441,6 +475,7 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
                         }}
                       />
                       <AmountField
+                        className="col-start-2"
                         label={t('tax.amount')}
                         value={amountOf(tax)}
                         onChange={(amount) => {
@@ -553,12 +588,12 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
             ) : (
               <div className="min-w-0">
                 <p className="text-[13px] text-ink2">{t('paper.partner')}</p>
-                <p className="mt-0.5 truncate text-name font-semibold">
+                <p className="mt-0.5 text-name leading-tight font-semibold">
                   <bdi>{draft.partner?.name ?? t('paper.noPartner')}</bdi>
                 </p>
                 <Button
                   variant="quiet"
-                  className="h-auto! text-[14px]"
+                  className="-ms-1 h-auto! text-[14px]"
                   onClick={() => {
                     setChoosing(true);
                   }}
@@ -640,9 +675,9 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
           onRemove={(row) => {
             set({ rows: rows.filter(({ key }) => key !== row.key) });
           }}
-          minWidth={640}
+          minWidth={720}
           entry={
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2">
               <span className="text-ink2">{t('charge.add')}</span>
               {(customs ? CUSTOMS_KINDS : SUPPLIER_KINDS).map((one) => (
                 <Button

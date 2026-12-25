@@ -5,7 +5,7 @@ import { isZero, share, sum } from '../decimal.js';
 import type { ChargeKind, ImportFile } from './files.js';
 import { useT } from './messages.js';
 
-/** `× 1,2164`. Dotted while a charge is still a guess. */
+/** `× 1,2164`, always four decimals so that a column lines up. Dotted while a charge is a guess. */
 export function Coefficient({
   value,
   estimated = false,
@@ -17,10 +17,11 @@ export function Coefficient({
   if (value === null) return null;
   return (
     <span
+      dir="ltr"
       title={estimated ? t('cost.estimated') : undefined}
-      className={cx('figure', estimated && 'border-b border-dotted border-ink2')}
+      className={cx('figure inline-block', estimated && 'border-b border-dotted border-ink2')}
     >
-      × {formatQuantity(value)}
+      × {value.replace('.', ',')}
       {estimated && <span className="sr-only"> {t('cost.estimated')}</span>}
     </span>
   );

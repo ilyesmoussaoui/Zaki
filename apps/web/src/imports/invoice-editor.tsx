@@ -313,7 +313,7 @@ export function InvoiceEditor({ file, invoiceId }: { file: ImportFile; invoiceId
           party={
             <div className="min-w-0">
               <p className="text-[13px] text-ink2">{t('file.supplier')}</p>
-              <p className="mt-0.5 truncate text-name font-semibold">
+              <p className="mt-0.5 text-name leading-tight font-semibold">
                 <bdi>{file.supplierName}</bdi>
               </p>
               {last && (
@@ -513,7 +513,7 @@ function useColumns({
   const words = (
     key: 'hsCode' | 'lotNumber',
     header: string,
-    enabled = (_row: DraftLine) => true,
+    enabled: (row: DraftLine) => boolean = () => true,
   ): Edit => ({
     label: (row) => `${header}, ${row.sku}`,
     value: (row) => row[key] ?? '',
