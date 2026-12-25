@@ -17,6 +17,7 @@ CREATE TABLE "replication_tenants" (
     "bundle_hash" CHAR(64),
     "last_contact_at" TIMESTAMPTZ(3),
     "report" JSONB,
+    "started_xid" xid8 NOT NULL DEFAULT pg_current_xact_id(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -36,7 +37,7 @@ CREATE TABLE "replication_batches" (
     "tenant_id" UUID NOT NULL,
     "node_id" UUID NOT NULL,
     "node_seq" BIGINT NOT NULL,
-    "payload" TEXT NOT NULL,
+    "payload" TEXT,
     "payload_hash" CHAR(64) NOT NULL,
     "prev_hash" CHAR(64) NOT NULL,
     "batch_hash" CHAR(64) NOT NULL,
@@ -46,6 +47,13 @@ CREATE TABLE "replication_batches" (
     "acknowledged_at" TIMESTAMPTZ(3),
 
     CONSTRAINT "replication_batches_pkey" PRIMARY KEY ("tenant_id","node_id","node_seq")
+);
+CREATE TABLE "replication_files" (
+    "tenant_id" UUID NOT NULL,
+    "file_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "replication_files_pkey" PRIMARY KEY ("tenant_id","file_id")
 );
 CREATE TABLE "node_enrollments" (
     "id" UUID NOT NULL,
@@ -58,6 +66,8 @@ CREATE TABLE "node_enrollments" (
     "license_days" INTEGER NOT NULL,
     "grace_days" INTEGER NOT NULL,
     "replaces_node_id" UUID,
+    "replaced_seq" BIGINT,
+    "replaced_hash" CHAR(64),
     "created_by_id" UUID NOT NULL,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -68,6 +78,7 @@ CREATE INDEX "node_enrollments_tenant_id_node_id_idx" ON "node_enrollments"("ten
 CREATE INDEX "node_enrollments_created_by_id_idx" ON "node_enrollments"("created_by_id");
 ALTER TABLE "replication_tenants" ADD CONSTRAINT "replication_tenants_tenant_id_node_id_fkey" FOREIGN KEY ("tenant_id", "node_id") REFERENCES "sync_nodes"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "replication_batches" ADD CONSTRAINT "replication_batches_tenant_id_node_id_fkey" FOREIGN KEY ("tenant_id", "node_id") REFERENCES "sync_nodes"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "replication_files" ADD CONSTRAINT "replication_files_tenant_id_file_id_fkey" FOREIGN KEY ("tenant_id", "file_id") REFERENCES "stored_files"("tenant_id", "id") ON DELETE CASCADE ON UPDATE RESTRICT;
 ALTER TABLE "node_enrollments" ADD CONSTRAINT "node_enrollments_tenant_id_node_id_fkey" FOREIGN KEY ("tenant_id", "node_id") REFERENCES "sync_nodes"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE "node_enrollments" ADD CONSTRAINT "node_enrollments_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "platform_users"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
@@ -77,7 +88,7 @@ ALTER TABLE replication_log ADD CONSTRAINT ck_replication_log_operation CHECK (o
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['replication_tenants', 'replication_log', 'replication_batches', 'node_enrollments'] LOOP
+  FOREACH t IN ARRAY ARRAY['replication_tenants', 'replication_log', 'replication_batches', 'replication_files', 'node_enrollments'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY tenant_isolation ON %I TO zaki_app, zaki_platform, zaki_readonly
@@ -91,7 +102,8 @@ CREATE POLICY platform_all ON node_enrollments TO zaki_platform USING (true) WIT
 CREATE POLICY platform_read ON replication_tenants FOR SELECT TO zaki_platform USING (true);
 GRANT SELECT, INSERT, UPDATE ON replication_tenants, replication_batches TO zaki_app;
 GRANT SELECT, INSERT, DELETE ON replication_log TO zaki_app;
-GRANT DELETE ON replication_batches TO zaki_app;
+GRANT SELECT, INSERT, DELETE ON replication_files TO zaki_app;
+GRANT DELETE ON replication_files TO zaki_platform;
 GRANT INSERT, DELETE ON replication_log TO zaki_platform;
 GRANT USAGE, SELECT ON SEQUENCE replication_log_seq_seq TO zaki_app, zaki_platform;
 GRANT SELECT ON replication_tenants TO zaki_readonly;
@@ -111,7 +123,7 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
       'platform_audit_logs', 'node_enrollments',
       -- Technical state of one installation.
       'quota_usages', 'user_sessions', 'change_feed', 'outbox_events', 'idempotency_keys',
-      'sync_envelopes', 'sync_anomalies', 'sync_cursors', 'replication_tenants', 'replication_log', 'replication_batches']),
+      'sync_envelopes', 'sync_anomalies', 'sync_cursors', 'replication_tenants', 'replication_log', 'replication_batches', 'replication_files']),
     p_table = ANY (ARRAY['audit_logs', 'dossiers', 'establishments', 'sync_nodes']),
     CASE p_table
       WHEN 'users' THEN ARRAY['failed_logins', 'locked_until', 'last_login_at']
@@ -186,17 +198,53 @@ BEGIN
 END $$;
 SELECT zaki_install_replication();
 
--- 3. Replaying ---------------------------------------------------------------------------
+-- 3. Sealing ----------------------------------------------------------------------------
+-- Takes the oldest changes out of the log as the text of one batch, or null when none is ready.
+-- A batch holds whole transactions only, because the cloud applies it in one, and it never
+-- overtakes a change it may depend on:
+--   * a transaction still running, or one that ended after the oldest running one began, waits;
+--   * so does everything logged after its first change;
+--   * a transaction with changes on both sides of the limit moves the limit before its first.
+-- `p_max` is a wish: one transaction with more changes than that travels alone.
+CREATE FUNCTION zaki_seal_changes(p_tenant uuid, p_max int, OUT payload text, OUT change_count int) LANGUAGE plpgsql AS $$
+DECLARE oldest xid8 := pg_snapshot_xmin(pg_current_snapshot()); ready bigint; stop bigint; earlier bigint; size bigint := p_max;
+BEGIN
+  SELECT min(seq) INTO ready FROM replication_log WHERE tenant_id = p_tenant AND xid >= oldest;
+  LOOP
+    SELECT seq INTO stop FROM replication_log WHERE tenant_id = p_tenant ORDER BY seq OFFSET size LIMIT 1;
+    EXIT WHEN stop IS NULL AND ready IS NULL;
+    stop := least(stop, ready);
+    LOOP
+      SELECT min(a.seq) INTO earlier FROM replication_log a
+       WHERE a.tenant_id = p_tenant AND a.seq < stop
+         AND EXISTS (SELECT 1 FROM replication_log b WHERE b.tenant_id = p_tenant AND b.xid = a.xid AND b.seq >= stop);
+      EXIT WHEN earlier IS NULL;
+      stop := earlier;
+    END LOOP;
+    EXIT WHEN EXISTS (SELECT 1 FROM replication_log WHERE tenant_id = p_tenant AND seq < stop);
+    -- Nothing whole fits. Either the first transaction is larger than the wish, or it is not ready.
+    IF NOT EXISTS (SELECT 1 FROM replication_log WHERE tenant_id = p_tenant OFFSET size) THEN RETURN; END IF;
+    size := size * 4;
+  END LOOP;
+  WITH taken AS (
+    DELETE FROM replication_log WHERE tenant_id = p_tenant AND xid < oldest AND (stop IS NULL OR seq < stop)
+    RETURNING seq, table_name, operation, row_data
+  )
+  SELECT '[' || string_agg(jsonb_build_object('s', seq, 't', table_name, 'o', operation, 'r', row_data)::text, ',' ORDER BY seq) || ']', count(*)
+    INTO payload, change_count FROM taken;
+END $$;
+CREATE INDEX replication_log_tenant_id_xid_idx ON replication_log (tenant_id, xid);
+
+-- 4. Replaying ---------------------------------------------------------------------------
 -- Applies changes in order, as the caller's own role: row-level security and every fiscal
 -- trigger apply. `p_changes` is [{"s": seq, "t": table, "o": "I"|"U"|"D", "r": row}, …].
 -- Only columns that this release knows and the row contains are written, so an older server can
 -- send to a newer cloud. A column unknown here is an error: update the cloud first.
-CREATE FUNCTION zaki_apply_changes(p_tenant uuid, p_changes jsonb, p_skip bigint[] DEFAULT '{}') RETURNS int LANGUAGE plpgsql AS $$
+CREATE FUNCTION zaki_apply_changes(p_tenant uuid, p_changes jsonb) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE c jsonb; r jsonb; t text; rule record; cols text; keys text; unknown text; n int := 0; hit int;
 BEGIN
   PERFORM set_config('app.replicating', 'on', true);
   FOR c IN SELECT value FROM jsonb_array_elements(p_changes) LOOP
-    CONTINUE WHEN (c ->> 's')::bigint = ANY (p_skip);
     t := c ->> 't'; r := c -> 'r';
     rule := zaki_replication_rule(t);
     IF NOT rule.travels OR to_regclass(format('public.%I', t)) IS NULL THEN
@@ -234,9 +282,43 @@ BEGIN
   RETURN n;
 END $$;
 
--- 4. Vendor rows, sent down in the signed bundle ------------------------------------------
+-- 5. Vendor rows, sent down in the signed bundle ------------------------------------------
+-- `row_list` is [{"t": table, "r": row}, …], parents first. `basis` is the part that a change of
+-- the vendor alters: a bundle is sent again only when it differs.
+CREATE FUNCTION zaki_vendor_rows(p_tenant uuid, OUT row_list text, OUT basis text) LANGUAGE sql STABLE AS $$
+  SELECT '[' || string_agg(jsonb_build_object('t', t, 'r', r)::text, ',' ORDER BY rank, r ->> 'id') || ']',
+         string_agg(CASE WHEN t = 'establishments' THEN r ->> 'id' ELSE (r - 'updated_at')::text END, ',' ORDER BY rank, r ->> 'id') FROM (
+    -- The vendor's own notes and price plan stay with the vendor.
+    SELECT 1 AS rank, 'tenants' AS t, to_jsonb(x) - ARRAY['preset_id', 'internal_notes'] AS r FROM tenants x WHERE id = p_tenant
+    UNION ALL
+    SELECT 2, 'sync_nodes', to_jsonb(x) - (zaki_replication_rule('sync_nodes')).own_columns - 'license_id'
+      FROM sync_nodes x WHERE tenant_id = p_tenant AND kind <> 'VAN_DEVICE'
+    UNION ALL
+    SELECT 3, 'dossiers', (SELECT jsonb_object_agg(k.key, k.value) FROM jsonb_each(to_jsonb(x)) k
+                            WHERE k.key = ANY ((zaki_replication_rule('dossiers')).own_columns || ARRAY['id', 'tenant_id', 'created_at'])
+                              AND k.key <> ALL (ARRAY['version', 'updated_at']))
+      FROM dossiers x WHERE tenant_id = p_tenant
+    UNION ALL
+    SELECT 4, 'establishments', to_jsonb(x) - ARRAY['version', 'updated_at'] FROM establishments x WHERE tenant_id = p_tenant
+    UNION ALL
+    SELECT 5, 'publisher_commitments', to_jsonb(x) || '{"issued_by_id": null}' FROM publisher_commitments x WHERE tenant_id = p_tenant
+  ) rows
+$$;
+CREATE FUNCTION zaki_ruleset_texts() RETURNS SETOF text LANGUAGE sql STABLE AS $$
+  SELECT jsonb_build_object('legal_rulesets', to_jsonb(h) || '{"published_by_id": null}',
+           'legal_tva_rates', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_tva_rates x WHERE ruleset_id = h.id),
+           'legal_stamp_brackets', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_stamp_brackets x WHERE ruleset_id = h.id),
+           'legal_irg_brackets', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_irg_brackets x WHERE ruleset_id = h.id),
+           'legal_contribution_rates', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_contribution_rates x WHERE ruleset_id = h.id),
+           'legal_parameters', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_parameters x WHERE ruleset_id = h.id),
+           'legal_payment_modes', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_payment_modes x WHERE ruleset_id = h.id),
+           'legal_g50_lines', (SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM legal_g50_lines x WHERE ruleset_id = h.id))::text
+    FROM legal_rulesets h WHERE status <> 'DRAFT'
+   -- A replaced ruleset gives up its dates before its successor takes them.
+   ORDER BY status = 'PUBLISHED', effective_from, version
+$$;
+
 -- The caller has checked the signature. Runs as zaki_platform.
--- `p_rows` is [{"t": table, "r": row}, …], parents first.
 CREATE FUNCTION zaki_apply_vendor_rows(p_tenant uuid, p_rows jsonb) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE c jsonb; r jsonb; t text; cols text; changes text; owned text[];
 BEGIN
@@ -267,8 +349,8 @@ BEGIN
   PERFORM set_config('app.replicating', 'off', true);
 END $$;
 
--- 5. Published rulesets -------------------------------------------------------------------
--- `p_ruleset` is {"legal_rulesets": row, "legal_tva_rates": [rows], …}. A draft that came with
+-- 6. Published rulesets -------------------------------------------------------------------
+-- `p_ruleset`, one of the texts above, is {"legal_rulesets": row, "legal_tva_rates": [rows], …}. A draft that came with
 -- the migrations gives way to the published text of the same law and version.
 CREATE FUNCTION zaki_apply_ruleset(p_ruleset jsonb) RETURNS boolean LANGUAGE plpgsql AS $$
 DECLARE head jsonb := p_ruleset -> 'legal_rulesets'; known legal_rulesets; t text;
@@ -293,7 +375,7 @@ BEGIN
   RETURN true;
 END $$;
 
--- 6. First filling of an empty server ----------------------------------------------------
+-- 7. First filling of an empty server ----------------------------------------------------
 -- Copies rows as they are, history included, with the triggers off: they check how a row comes
 -- to life, not how it looks at the end. It therefore works only for an installation that holds
 -- no other customer and does not replicate yet, and the caller verifies every chain afterwards.
@@ -328,6 +410,29 @@ BEGIN
   RETURN n;
 END $$;
 
+-- One page of a table in the order of its key, for the above. `p_after` is the key of the last
+-- row received. A page stops near 2 MB, but always holds at least one row.
+CREATE FUNCTION zaki_read_rows(p_tenant uuid, p_table text, p_after jsonb, OUT row_list text, OUT last_key jsonb) LANGUAGE plpgsql STABLE AS $$
+DECLARE keys text;
+BEGIN
+  IF NOT (zaki_replication_rule(p_table)).travels OR to_regclass(format('public.%I', p_table)) IS NULL THEN
+    RAISE EXCEPTION 'Table % is not replicated here', p_table USING ERRCODE = 'ZK041';
+  END IF;
+  keys := (SELECT string_agg(quote_ident(k), ', ') FROM unnest(zaki_key_columns(p_table)) k);
+  EXECUTE format('
+    WITH page AS (
+      SELECT r, n, sum(length(r::text)) OVER (ORDER BY n) AS size FROM (
+        SELECT to_jsonb(x) AS r, row_number() OVER (ORDER BY %2$s) AS n FROM %1$I x
+         WHERE tenant_id = $1 AND ($2 IS NULL OR (%2$s) > (SELECT %2$s FROM jsonb_populate_record(NULL::%1$I, $2)))
+         ORDER BY %2$s LIMIT 2000) x)
+    SELECT ''['' || string_agg(r::text, '','' ORDER BY n) || '']'', (array_agg(r ORDER BY n DESC))[1] FROM page WHERE n = 1 OR size < 2000000', p_table, keys)
+    INTO row_list, last_key USING p_tenant, p_after;
+  last_key := (SELECT jsonb_object_agg(k, last_key -> k) FROM unnest(zaki_key_columns(p_table)) k WHERE last_key IS NOT NULL);
+END $$;
+CREATE FUNCTION zaki_replicated_tables() RETURNS SETOF text LANGUAGE sql STABLE AS $$
+  SELECT c.relname::text FROM pg_class c JOIN pg_trigger g ON g.tgrelid = c.oid AND g.tgname = 'trg_00_replicate' ORDER BY 1
+$$;
+
 -- Foreign keys were not checked during the load. Returns the ones that lead nowhere.
 CREATE FUNCTION zaki_broken_links(p_tenant uuid) RETURNS TABLE (constraint_name text, missing bigint)
 LANGUAGE plpgsql STABLE AS $$
@@ -352,8 +457,9 @@ BEGIN
   END LOOP;
 END $$;
 
-REVOKE EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_key_columns(text), zaki_replicate(), zaki_install_replication(), zaki_apply_changes(uuid, jsonb, bigint[]),
+REVOKE EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_key_columns(text), zaki_replicate(), zaki_install_replication(), zaki_apply_changes(uuid, jsonb),
+  zaki_seal_changes(uuid, int), zaki_vendor_rows(uuid), zaki_ruleset_texts(), zaki_read_rows(uuid, text, jsonb), zaki_replicated_tables(),
   zaki_apply_vendor_rows(uuid, jsonb), zaki_apply_ruleset(jsonb), zaki_load_rows(uuid, text, jsonb), zaki_broken_links(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_key_columns(text), zaki_replicate(), zaki_broken_links(uuid) TO zaki_app, zaki_platform, zaki_readonly;
-GRANT EXECUTE ON FUNCTION zaki_apply_changes(uuid, jsonb, bigint[]) TO zaki_app;
-GRANT EXECUTE ON FUNCTION zaki_apply_vendor_rows(uuid, jsonb), zaki_apply_ruleset(jsonb), zaki_load_rows(uuid, text, jsonb) TO zaki_platform;
+GRANT EXECUTE ON FUNCTION zaki_replication_rule(text), zaki_key_columns(text), zaki_replicate(), zaki_broken_links(uuid), zaki_replicated_tables() TO zaki_app, zaki_platform, zaki_readonly;
+GRANT EXECUTE ON FUNCTION zaki_apply_changes(uuid, jsonb), zaki_seal_changes(uuid, int), zaki_read_rows(uuid, text, jsonb) TO zaki_app;
+GRANT EXECUTE ON FUNCTION zaki_vendor_rows(uuid), zaki_ruleset_texts(), zaki_apply_vendor_rows(uuid, jsonb), zaki_apply_ruleset(jsonb), zaki_load_rows(uuid, text, jsonb) TO zaki_platform;

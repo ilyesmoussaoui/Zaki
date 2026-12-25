@@ -5,7 +5,7 @@ import { useApiPages } from '../api.js';
 import { useSession } from '../session.js';
 import { LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
-import { DIRECTORY } from './directory.js';
+import { DIRECTORY } from './draft.js';
 import { useT } from './messages.js';
 import { VerificationChip } from './status.js';
 import { numberOf, VerifyDialog, type NumberKind } from './verify.js';

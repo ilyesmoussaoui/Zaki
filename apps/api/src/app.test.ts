@@ -1,4 +1,4 @@
-import { api, platform, type Endpoint } from '@zaki/contracts';
+import { api, nodes, platform, type Endpoint } from '@zaki/contracts';
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
@@ -39,7 +39,6 @@ function declared(value: unknown): Endpoint[] {
  * against them. Remove a name when its module is added to app.ts. Empty at release.
  */
 const NOT_BUILT_YET: readonly (keyof typeof api)[] = [
-  ...(['suppliers', 'purchaseDocuments'] as const),
   ...(['salesDocuments'] as const),
   ...([
     'treasuryAccounts',
@@ -49,8 +48,7 @@ const NOT_BUILT_YET: readonly (keyof typeof api)[] = [
     'checks',
   ] as const),
   ...(['expenseCategories', 'expenses', 'paymentSchedules', 'dailyClosings'] as const),
-  ...(['legalRates', 'g50', 'tvaProrata', 'etat104'] as const),
-  ...(['clientStatements', 'supplierStatements', 'auditPacks'] as const),
+  'auditPacks',
 ];
 
 describe('the application', () => {
@@ -60,8 +58,17 @@ describe('the application', () => {
 
   it('serves every declared endpoint exactly once, and nothing else', () => {
     const pending = new Set(NOT_BUILT_YET.flatMap((name) => declared(api[name])).map(address));
-    const wanted = [...declared(api), ...declared(platform)].filter(
-      (e) => !pending.has(address(e)),
+    /** Served by a customer's own server only. */
+    const onServer = new Set(
+      [
+        nodes.installation.activate,
+        nodes.installation.activateFromFile,
+        nodes.installation.request,
+        nodes.serverSync.importUpdate,
+      ].map(address),
+    );
+    const wanted = [...declared(api), ...declared(platform), ...declared(nodes)].filter(
+      (e) => !pending.has(address(e)) && !onServer.has(address(e)),
     );
     expect(wanted.length).toBeGreaterThan(50);
     expect(bound.map(address).sort()).toEqual(wanted.map(address).sort());
@@ -70,13 +77,14 @@ describe('the application', () => {
 
   it('keeps every address inside the audience it belongs to', () => {
     for (const e of bound) {
-      const prefix = e.path.startsWith('/platform/v1/') ? 'platform' : 'tenant';
-      expect([prefix, 'public']).toContain(e.access.audience);
+      const [, area = ''] = /^\/(platform|sync|api)\/v1\//.exec(e.path) ?? [];
+      const audience = { platform: 'platform', sync: 'device', api: 'tenant' }[area];
+      expect([audience, 'public']).toContain(e.access.audience);
     }
   });
 
-  it('refuses to start as a local server in this phase', () => {
+  it('never becomes a customer’s server without an identity', () => {
     const local = config({ ZAKI_ROLE: 'local', LICENSE_SIGNING_KEY: '', CLOUD_NODE_KEY: '' });
-    expect(() => createApp({ config: local, db, cache: createMemoryCache() })).toThrow('Phase 5');
+    expect(() => createApp({ config: local, db, cache: createMemoryCache() })).toThrow('activated');
   });
 });

@@ -30,7 +30,7 @@ import { hrefOf } from '../sales/documents.js';
 import { useSession } from '../session.js';
 import { LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
-import { DIRECTORY } from './directory.js';
+import { DIRECTORY } from './draft.js';
 import { useT } from './messages.js';
 
 const STATEMENTS = '/clients/statements';

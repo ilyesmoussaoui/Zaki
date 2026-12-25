@@ -6,6 +6,7 @@ import type { PlatformTx, TenantTx } from './transactions.js';
 export { Prisma };
 export type { $Enums } from './generated/client.js';
 export * from './audit.js';
+export { sqlErrorOf } from './sql-error.js';
 export type { PlatformTx, TenantTx } from './transactions.js';
 export { TenantMismatchError } from './tenant-extension.js';
 
@@ -16,11 +17,20 @@ export interface TenantScope {
   readonly readOnly?: boolean;
 }
 
+/** For the few jobs that move a customer's whole history. A request keeps the default. */
+export interface TxOptions {
+  readonly timeoutMs?: number;
+}
+
 export interface Database {
   /** The only way to reach tenant data. Rolls back when `work` throws. */
-  withTenant<T>(scope: TenantScope, work: (tx: TenantTx) => Promise<T>): Promise<T>;
+  withTenant<T>(
+    scope: TenantScope,
+    work: (tx: TenantTx) => Promise<T>,
+    options?: TxOptions,
+  ): Promise<T>;
   /** Control plane and local licence import. Throws where the role is not configured. */
-  withPlatform<T>(work: (tx: PlatformTx) => Promise<T>): Promise<T>;
+  withPlatform<T>(work: (tx: PlatformTx) => Promise<T>, options?: TxOptions): Promise<T>;
   /** Opens one tenant's rows inside a platform transaction. */
   setTenant(tx: PlatformTx, tenantId: string): Promise<void>;
   /** Login: finds a tenant by its slug before any row is visible. */
@@ -39,6 +49,7 @@ export interface DatabaseUrls {
 }
 
 const TX = { maxWait: 5_000, timeout: 15_000 } as const;
+const limits = (options: TxOptions = {}) => ({ ...TX, timeout: options.timeoutMs ?? TX.timeout });
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function connect(url: string, max: number): PrismaClient {
@@ -57,7 +68,7 @@ export function createDatabase(urls: DatabaseUrls): Database {
   const readonly = urls.readonly ? connect(urls.readonly, Math.min(size, 5)) : null;
 
   return {
-    async withTenant(s, work) {
+    async withTenant(s, work, options) {
       if (!UUID.test(s.tenantId)) throw new Error('withTenant needs a tenant id');
       const mustRead = s.readOnly === true || Boolean(s.identity?.impersonation);
       if (mustRead && !readonly) throw new Error('The read-only database role is not configured');
@@ -66,11 +77,11 @@ export function createDatabase(urls: DatabaseUrls): Database {
         const bound = tx as unknown as TenantTx;
         await setting(bound, s.tenantId);
         return work(bound);
-      }, TX);
+      }, limits(options));
     },
-    async withPlatform(work) {
+    async withPlatform(work, options) {
       if (!platform) throw new Error('The platform database role is not configured');
-      return platform.$transaction((tx) => work(tx as PlatformTx), TX);
+      return platform.$transaction((tx) => work(tx as PlatformTx), limits(options));
     },
     async setTenant(tx, tenantId) {
       await setting(tx, tenantId);

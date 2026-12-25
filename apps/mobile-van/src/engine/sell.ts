@@ -126,12 +126,10 @@ export async function receive(
       stampCredit: '0',
       cashLimitReason: null,
     },
-    allocations: input.allocations.map((a) => ({
-      entryId: a.entryId,
-      reference: a.reference,
-      amount: a.amount,
-    })),
-    instrument: check && { id: w.id(), kind: 'CHECK', ...check },
+    // The entries of the office ledger are not ours to name. The envelope says which documents
+    // the client wanted to settle, and the ticket prints them.
+    allocations: [],
+    instrument: check && { id: w.id(), kind: 'CHEQUE', ...check },
     stampDuty: split.stamp.duty,
     ruleset: stampOf(w.ruleset),
   });
@@ -487,7 +485,10 @@ export async function sell(engine: Engine, input: SaleInput): Promise<SaleResult
         document,
         stock: stockRecord,
         // Costs, debts and invoices are the office's work. The receipt says which sale it settles.
-        receipt: receipt && { settles: document.id, transaction: receipt.record },
+        receipt: receipt && {
+          settles: [{ documentId: document.id, amount: toAmount(split?.credited ?? ZERO) }],
+          transaction: receipt.record,
+        },
       },
       result: {
         documentId: document.id,

@@ -171,9 +171,15 @@ export function supersedes(candidate: License, current: License): boolean {
   return candidate.issuedAt.getTime() > current.issuedAt.getTime();
 }
 
-/** SHA-256 of the DER key, so it does not depend on how the PEM text is wrapped. */
-export function keyFingerprint(publicKeyPem: string): string {
-  const der = createPublicKey(publicKeyPem).export({ type: 'spki', format: 'der' });
+/**
+ * SHA-256 of the DER key, so it does not depend on how the text is written: PEM, or the 32 raw
+ * bytes in base64url that devices sign in with.
+ */
+export function keyFingerprint(publicKey: string): string {
+  const key = /^[A-Za-z0-9_-]{43}$/.test(publicKey)
+    ? createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' })
+    : createPublicKey(publicKey);
+  const der = key.export({ type: 'spki', format: 'der' });
   return createHash('sha256').update(der).digest('hex');
 }
 

@@ -26,6 +26,7 @@ export const salesLinePrint = z.object({
   descriptionAr: text,
   /** As sold: `Carton × 24`. */
   packagingLabel: text,
+  packagingLabelAr: text,
   /** Number of packages, `packaging_quantity`. */
   quantity: positiveDecimalString,
   /** Price of one package. */
