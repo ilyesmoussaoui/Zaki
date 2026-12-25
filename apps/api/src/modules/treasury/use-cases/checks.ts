@@ -2,7 +2,11 @@ import type { api } from '@zaki/contracts';
 import { D, sum, toAmount } from '@zaki/fiscal-engine';
 import type { z } from 'zod';
 import type { TenantTx } from '../../../platform/database/index.js';
-import { inDossier, type TenantContext, type ValidationScope } from '../../../platform/kernel/index.js';
+import {
+  inDossier,
+  type TenantContext,
+  type ValidationScope,
+} from '../../../platform/kernel/index.js';
 import { settleInOrder } from '../domain/allocation.js';
 import { invalidField } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';

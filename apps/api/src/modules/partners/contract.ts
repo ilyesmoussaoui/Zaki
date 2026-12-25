@@ -15,8 +15,12 @@ export interface PartnerIdentity {
   readonly nis: string | null;
   readonly ai: string | null;
   readonly dgiRegistrationNo: string | null;
+  readonly legalForm: $Enums.LegalForm | null;
+  readonly activityLabel: string | null;
   readonly address: string | null;
   readonly addressAr: string | null;
+  readonly phone: string | null;
+  readonly tvaExempt: boolean;
   readonly archived: boolean;
 }
 
@@ -28,17 +32,133 @@ export interface Partners {
     partnerId: string,
     date: string,
   ): Promise<{ readonly id: string; readonly certificateNumber: string } | null>;
-  /** Code and name for lists. Unknown ids are absent. */
-  summaries(tx: TenantTx, partnerIds: readonly string[]): Promise<readonly PartnerSummary[]>;
-  /** Ids of partners whose code or name contains the text, for the search box of other lists. */
+  /** Names for a list. Unknown ids are left out. */
+  summaries(tx: TenantTx, ids: readonly string[]): Promise<readonly PartnerSummary[]>;
+  /** Ids of the partners whose name, code or identifiers match, best names first. */
   search(tx: TenantTx, text: string, limit: number): Promise<readonly string[]>;
+  readonly directory: PartnerDirectory;
   readonly ledger: PartnerLedger;
 }
-
 export interface PartnerSummary {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+}
+
+/**
+ * Creates and changes partners for sales (clients) and purchasing (suppliers). The caller has
+ * checked the permission, and records its own audit line.
+ */
+export interface PartnerDirectory {
+  /** Without a code, takes the next one: `C00042` for a client, `F00042` for a supplier. */
+  create(
+    tx: TenantTx,
+    ctx: DossierContext,
+    role: PartnerRole,
+    input: PartnerInput & { readonly legalName: string; readonly code?: string | undefined },
+  ): Promise<{ id: string }>;
+  /** Fields left out stay as they are. Throws `resource.version_conflict`. */
+  update(
+    tx: TenantTx,
+    ctx: DossierContext,
+    id: string,
+    version: number,
+    input: PartnerInput,
+  ): Promise<void>;
+  /** A client who becomes a supplier too, or the reverse. Repeating it changes nothing. */
+  addRole(tx: TenantTx, id: string, role: PartnerRole): Promise<void>;
+  /** For the whole group. Refused while money is owed, or when the partner has the other role. */
+  archive(
+    tx: TenantTx,
+    ctx: DossierContext,
+    id: string,
+    version: number,
+    role: PartnerRole,
+  ): Promise<void>;
+  addVerification(
+    tx: TenantTx,
+    ctx: DossierContext,
+    id: string,
+    input: NewVerification,
+  ): Promise<Verification>;
+  verifications(tx: TenantTx, id: string): Promise<readonly Verification[]>;
+  addExemption(
+    tx: TenantTx,
+    ctx: DossierContext,
+    id: string,
+    input: NewExemption,
+  ): Promise<{ id: string }>;
+  exemptions(tx: TenantTx, id: string): Promise<readonly Exemption[]>;
+}
+
+export type PartnerRole = 'CUSTOMER' | 'SUPPLIER';
+type Optional<T> = T | null | undefined;
+export interface PartnerInput {
+  readonly kind?: $Enums.PartnerKind | undefined;
+  readonly legalName?: string | undefined;
+  readonly legalNameAr?: Optional<string>;
+  readonly tradeName?: Optional<string>;
+  readonly legalForm?: Optional<$Enums.LegalForm>;
+  readonly rc?: Optional<string>;
+  readonly nif?: Optional<string>;
+  readonly nis?: Optional<string>;
+  readonly ai?: Optional<string>;
+  readonly dgiRegistrationNo?: Optional<string>;
+  readonly activityLabel?: Optional<string>;
+  readonly address?: Optional<string>;
+  readonly addressAr?: Optional<string>;
+  readonly wilayaCode?: Optional<string>;
+  readonly communeId?: Optional<string>;
+  readonly phone?: Optional<string>;
+  readonly whatsapp?: Optional<string>;
+  readonly email?: Optional<string>;
+  readonly notes?: Optional<string>;
+  /** Replaces the whole list. */
+  readonly contacts?: readonly PartnerContactInput[] | undefined;
+}
+export interface PartnerContactInput {
+  readonly fullName: string;
+  readonly jobTitle?: Optional<string>;
+  readonly phone?: Optional<string>;
+  readonly email?: Optional<string>;
+  readonly isPrimary: boolean;
+}
+export interface NewVerification {
+  readonly kind: $Enums.VerificationKind;
+  /** Must be the number on file. */
+  readonly checkedValue: string;
+  readonly status: $Enums.VerificationStatus;
+  readonly method: string;
+  readonly proofFileId?: string | undefined;
+  readonly note?: string | undefined;
+}
+export interface Verification {
+  readonly id: string;
+  readonly kind: $Enums.VerificationKind;
+  readonly checkedValue: string;
+  readonly status: $Enums.VerificationStatus;
+  readonly checkedAt: string;
+  readonly checkedBy: string | null;
+  readonly method: string;
+  readonly proofFileId: string | null;
+  readonly note: string | null;
+  /** False once the number on file has changed. */
+  readonly isCurrent: boolean;
+}
+export interface Exemption {
+  readonly id: string;
+  readonly certificateNumber: string;
+  readonly issuedOn: string;
+  readonly validFrom: string;
+  readonly validTo: string;
+  readonly fileId: string | null;
+}
+export interface NewExemption {
+  readonly certificateNumber: string;
+  readonly issuedOn: string;
+  readonly validFrom: string;
+  readonly validTo: string;
+  readonly fileId?: string | null | undefined;
 }
 
 /**
@@ -50,6 +170,10 @@ export interface PartnerLedger {
   /**
    * `amount` is signed: positive increases the debt (an invoice, a refund), negative reduces
    * it (an avoir, a payment). Updates the balance in the same transaction.
+   *
+   * With `reversesId` it undoes that entry in full: `amount` must be its opposite. Allocations
+   * of the entry are released first, then the two are matched, so neither stays open. An account has one `OPENING`: a
+   * second one throws `resource.already_exists`.
    */
   post(tx: TenantTx, v: ValidationScope, entry: NewLedgerEntry): Promise<{ entryId: string }>;
 
@@ -98,12 +222,29 @@ export interface PartnerLedger {
       readonly documentIds?: readonly string[];
     },
   ): Promise<readonly OpenItem[]>;
-  /** The entries posted with these payments, oldest first, and what each was matched to. */
+  /** Every open item of one side, for aging lists. Oldest due date first. */
+  allOpenItems(
+    tx: TenantTx,
+    ctx: DossierContext,
+    side: $Enums.LedgerSide,
+  ): Promise<readonly (OpenItem & { readonly partnerId: string })[]>;
+  /** PAYMENT and REFUND entries of these payments, with what they settled. */
   paymentEntries(
     tx: TenantTx,
     ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
-    filter: { readonly paymentIds: readonly string[] },
+    request: { readonly paymentIds: readonly string[] },
   ): Promise<readonly PaymentEntry[]>;
+  /** The account between two dates, both included. */
+  statement(
+    tx: TenantTx,
+    ctx: DossierContext,
+    request: {
+      readonly partnerId: string;
+      readonly side: $Enums.LedgerSide;
+      readonly from: string;
+      readonly to: string;
+    },
+  ): Promise<{ readonly opening: string; readonly entries: readonly StatementEntry[] }>;
 }
 
 export interface PaymentEntry {
@@ -111,30 +252,42 @@ export interface PaymentEntry {
   readonly paymentId: string;
   readonly partnerId: string;
   readonly side: $Enums.LedgerSide;
-  readonly kind: $Enums.LedgerEntryKind;
-  readonly reversesId: string | null;
-  /** Signed like the entry. `remaining` has the same sign. */
   readonly amount: string;
   readonly remaining: string;
-  readonly matches: readonly LedgerMatch[];
+  /** The match between a payment and the entry that reverses it is left out. */
+  readonly matches: readonly PaymentMatch[];
 }
-export interface LedgerMatch {
+export interface PaymentMatch {
   readonly counterpartEntryId: string;
   readonly salesDocumentId: string | null;
   readonly purchaseDocumentId: string | null;
   readonly reference: string | null;
   readonly amount: string;
   readonly date: string;
-  /** `now` of the validation that wrote it. */
+  /** When the match was written: `v.now` of that validation. */
   readonly at: Date;
-  /** Undone later. The opposite rows themselves are not listed. */
+  /** Undone later, for example because the check bounced. */
   readonly released: boolean;
 }
+export interface StatementEntry {
+  readonly id: string;
+  readonly kind: LedgerKind;
+  readonly date: string;
+  readonly dueDate: string | null;
+  readonly amount: string;
+  readonly reference: string | null;
+  readonly label: string | null;
+  readonly salesDocumentId: string | null;
+  readonly purchaseDocumentId: string | null;
+  readonly paymentId: string | null;
+}
 
+/** `BL_UNINVOICED` is never written: an uninvoiced delivery is exposure, not a debt. */
+export type LedgerKind = Exclude<$Enums.LedgerEntryKind, 'BL_UNINVOICED'>;
 export interface NewLedgerEntry {
   readonly partnerId: string;
   readonly side: $Enums.LedgerSide;
-  readonly kind: $Enums.LedgerEntryKind;
+  readonly kind: LedgerKind;
   readonly amount: string;
   readonly date: string;
   readonly dueDate: string | null;
@@ -157,7 +310,7 @@ export interface PartnerBalanceView {
 }
 export interface OpenItem {
   readonly entryId: string;
-  readonly kind: $Enums.LedgerEntryKind;
+  readonly kind: LedgerKind;
   /** Signed like the entry. `remaining` has the same sign. */
   readonly amount: string;
   readonly remaining: string;
@@ -171,7 +324,8 @@ export interface OpenItem {
 /**
  * Implemented by sales and by purchasing, registered in app.ts. Runs in the same transaction
  * each time an allocation is made or undone, so a document's settled amount, the TVA on
- * services (due on payment) and commissions follow the money.
+ * services (due on payment) and commissions follow the money. An avoir is told too, when it
+ * is used up by an invoice or a refund.
  */
 export interface SettlementListener {
   settlementChanged(tx: TenantTx, v: ValidationScope, change: SettlementChange): Promise<void>;
@@ -185,5 +339,6 @@ export interface SettlementChange {
   readonly amount: string;
   /** Total settled on the document after this change. Avoirs count as well as payments. */
   readonly settledTotal: string;
+  /** The payment, or the refund of an avoir, on the other side of the allocation. */
   readonly paidByPaymentId: string | null;
 }

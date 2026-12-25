@@ -18,13 +18,19 @@ import type { OpenItem, PartnerIdentity } from '../../partners/index.js';
 import { settleInOrder, shareBetweenParts, type Share } from '../domain/allocation.js';
 import { fiscalInput, invalidField } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';
-import { getAccount, isCashbox, portfolioAccount, type AccountRow } from '../repository/accounts.js';
+import {
+  getAccount,
+  isCashbox,
+  portfolioAccount,
+  type AccountRow,
+} from '../repository/accounts.js';
 import { toDbDate } from '../repository/convert.js';
 import type { NewInstrument } from './create-payment.js';
 
 type ReceiptInput = z.output<typeof api.payments.quoteReceipt.body>;
 export type ReceiptPart = ReceiptInput['parts'][number];
-export type AllocationChoice = ReceiptInput['allocate'];
+/** `only`: the document being paid at the counter. The rest stays as an advance. */
+export type AllocationChoice = ReceiptInput['allocate'] | { readonly only: string };
 export type Quote = z.input<typeof api.payments.quoteReceipt.response>;
 
 export interface PlannedPart {
@@ -35,6 +41,14 @@ export interface PlannedPart {
   readonly reference: string | null;
   readonly accountId: string | undefined;
   readonly instrument: NewInstrument | null;
+}
+
+const METHODS = ['CASH', 'CHECK', 'DRAFT', 'BANK_TRANSFER', 'CARD', 'CASH_BANK_DEPOSIT'] as const;
+/** A method read from text, for example from a record that a van hashed. */
+export function paymentMode(value: string): api.PaymentMethod {
+  const mode = METHODS.find((m) => m === value);
+  if (!mode) throw invalidField('mode', 'unknown');
+  return mode;
 }
 
 export const partnerFor = async (
@@ -135,10 +149,13 @@ export function planShares(
   choice: AllocationChoice,
 ): Share[] {
   if (choice === 'NONE') return [];
-  if (choice === 'OLDEST_FIRST') {
+  if (choice === 'OLDEST_FIRST' || 'only' in choice) {
+    const wanted = choice === 'OLDEST_FIRST' ? null : choice.only;
     return settleInOrder(
       amount,
-      debts.map((d) => ({ entryId: d.entryId, left: D(d.remaining) })),
+      debts
+        .filter((d) => wanted === null || d.entryId === wanted)
+        .map((d) => ({ entryId: d.entryId, left: D(d.remaining) })),
     );
   }
   if (new Set(choice.map((c) => c.entryId)).size !== choice.length) {

@@ -3,8 +3,8 @@ import { toAmount } from '@zaki/fiscal-engine';
 import { z } from 'zod';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
 import { decodeCursor, encodeCursor, type DossierContext } from '../../../platform/kernel/index.js';
-import type { Partners } from '../../partners/index.js';
 import { daysLate } from '../domain/business-day.js';
+import type { TreasuryDeps } from '../ports.js';
 import { byDate, isoDate, money, moneyMode, page, toDbDate } from './convert.js';
 
 export type ScheduleRow = Prisma.PaymentScheduleGetPayload<object>;
@@ -12,14 +12,14 @@ export type ScheduleRow = Prisma.PaymentScheduleGetPayload<object>;
 export async function presentSchedules(
   tx: TenantTx,
   ctx: DossierContext,
-  partners: Partners,
+  deps: Pick<TreasuryDeps, 'partners' | 'purchases'>,
   rows: readonly ScheduleRow[],
 ): Promise<z.input<typeof api.paymentSchedule>[]> {
   const ids = [...new Set(rows.map((r) => r.partnerId))];
-  const people = new Map((await partners.summaries(tx, ids)).map((p) => [p.id, p]));
+  const people = new Map((await deps.partners.summaries(tx, ids)).map((p) => [p.id, p]));
   const documentIds = [...new Set(rows.flatMap((r) => r.purchaseDocumentId ?? []))];
   const references = documentIds.length
-    ? await partners.ledger.documentReferences(tx, ctx, { side: 'SUPPLIER', documentIds })
+    ? await deps.purchases.references(tx, documentIds)
     : new Map<string, string | null>();
   return rows.map((row) => {
     const partner = people.get(row.partnerId);
@@ -48,11 +48,11 @@ const cursorKey = z.object({ d: z.iso.date(), id: z.uuid() });
 export async function listSchedules(
   tx: TenantTx,
   ctx: DossierContext,
-  partners: Partners,
+  deps: Pick<TreasuryDeps, 'partners' | 'purchases'>,
   f: z.output<typeof api.paymentSchedules.list.query>,
 ) {
   const after = f.cursor && decodeCursor(cursorKey, f.cursor);
-  const found = f.q ? await partners.search(tx, f.q, 200) : null;
+  const found = f.q ? await deps.partners.search(tx, f.q, 200) : null;
   const where = {
     dossierId: ctx.dossierId,
     status: f.status,
@@ -88,7 +88,7 @@ export async function listSchedules(
     encodeCursor({ d: isoDate(r.dueDate), id: r.id }),
   );
   return {
-    items: await presentSchedules(tx, ctx, partners, items),
+    items: await presentSchedules(tx, ctx, deps, items),
     nextCursor,
     total: await total({}),
     overdue: await total({ status: 'PLANNED', dueDate: { lt: toDbDate(ctx.fiscalDate) } }),

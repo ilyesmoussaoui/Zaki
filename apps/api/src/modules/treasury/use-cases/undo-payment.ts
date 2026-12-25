@@ -5,7 +5,12 @@ import { invalidState, notFound } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';
 import { getAccount } from '../repository/accounts.js';
 import { dec, isoDate, moneyMode } from '../repository/convert.js';
-import { recordMovement, type InstrumentRow, type TransactionRow } from './record-movement.js';
+import {
+  recordMovement,
+  type ImportedMovement,
+  type InstrumentRow,
+  type TransactionRow,
+} from './record-movement.js';
 
 export interface UndoRequest {
   readonly paymentId: string;
@@ -14,6 +19,7 @@ export interface UndoRequest {
   readonly label: string;
   readonly instrument?: InstrumentRow;
   readonly date?: string | undefined;
+  readonly imported?: ImportedMovement;
 }
 
 /**
@@ -39,7 +45,6 @@ export async function undoPayment(
   }
 
   for (const entry of await ledger.paymentEntries(tx, v, { paymentIds: [payment.id] })) {
-    if (entry.reversesId !== null) continue;
     const isCredit = D(entry.amount).lt(0);
     await ledger.post(tx, v, {
       partnerId: entry.partnerId,
@@ -73,6 +78,7 @@ export async function undoPayment(
     partner: partner && { id: partner.id, name: partner.legalName },
     reverses: original,
     date: request.date,
+    imported: request.imported,
   });
   const taxed = [{ source: 'PAYMENT' as const, sourceId: payment.id }];
   const expense = payment.expenseId

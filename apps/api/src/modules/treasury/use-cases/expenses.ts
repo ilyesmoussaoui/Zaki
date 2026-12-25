@@ -28,9 +28,7 @@ export async function createExpense(
     where: { id: body.categoryId, archivedAt: null },
   });
   if (!category) throw invalidField('categoryId', 'unknown');
-  const partner = body.partnerId
-    ? await partnerFor(deps, tx, body.partnerId, 'SUPPLIER')
-    : null;
+  const partner = body.partnerId ? await partnerFor(deps, tx, body.partnerId, 'SUPPLIER') : null;
   const ruleset = await deps.fiscalDz.rulesetOn(tx, v.fiscalDate);
   requireReference(ruleset, mode, reference, 'reference');
   const account = await accountOf(tx, v, 'OUT', {

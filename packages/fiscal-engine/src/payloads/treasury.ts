@@ -1,14 +1,6 @@
 import type { CanonicalValue } from '../canonical.js';
 import { toAmount, type Amount } from '../decimal.js';
-
-/** Which legal rates applied. Null where none did, for example a transfer between accounts. */
-export interface RulesetStamp {
-  readonly code: string;
-  readonly version: number;
-  readonly contentSha256: string;
-}
-const rulesetOf = (r: RulesetStamp | null): CanonicalValue =>
-  r && { code: r.code, version: String(r.version), content_sha256: r.contentSha256 };
+import { rulesetStamp, type RulesetStamp } from './ruleset-stamp.js';
 
 export interface TreasuryTransactionRecord {
   readonly id: string;
@@ -66,6 +58,7 @@ export interface TreasuryTransactionRecord {
   readonly stampDuty: Amount;
   readonly transferGroupId: string | null;
   readonly reversesId: string | null;
+  /** Null where no legal rate applied, for example a transfer between accounts. */
   readonly ruleset: RulesetStamp | null;
   readonly userId: string | null;
 }
@@ -123,7 +116,7 @@ export function treasuryTransactionPayload(t: TreasuryTransactionRecord): Canoni
     stamp_duty: toAmount(t.stampDuty),
     transfer_group_id: t.transferGroupId,
     reverses_id: t.reversesId,
-    ruleset: rulesetOf(t.ruleset),
+    ruleset: t.ruleset && rulesetStamp(t.ruleset),
     user_id: t.userId,
   };
 }

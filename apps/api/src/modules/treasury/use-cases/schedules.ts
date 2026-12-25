@@ -63,7 +63,7 @@ async function invoiceOf(
 }
 
 const present = async (deps: TreasuryDeps, tx: TenantTx, ctx: DossierContext, row: ScheduleRow) => {
-  const [view] = await presentSchedules(tx, ctx, deps.partners, [row]);
+  const [view] = await presentSchedules(tx, ctx, deps, [row]);
   if (!view) throw notFound();
   return view;
 };
@@ -103,7 +103,7 @@ export async function createSchedules(
       }),
     );
   }
-  return { items: await presentSchedules(tx, ctx, deps.partners, rows) };
+  return { items: await presentSchedules(tx, ctx, deps, rows) };
 }
 
 async function planned(tx: TenantTx, ctx: DossierContext, id: string, version: number) {
@@ -177,8 +177,7 @@ export async function paySchedule(
   const row = await planned(tx, ctx, id, version);
   const amount = money(row.amount);
   const invoice =
-    row.purchaseDocumentId &&
-    (await invoiceOf(deps, tx, v, row.partnerId, row.purchaseDocumentId));
+    row.purchaseDocumentId && (await invoiceOf(deps, tx, v, row.partnerId, row.purchaseDocumentId));
   const accountId = part.accountId ?? row.accountId ?? undefined;
   const { payments } = await settle(deps, tx, v, {
     side: 'SUPPLIER',

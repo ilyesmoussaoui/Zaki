@@ -3,6 +3,7 @@ import type { api, EventPayload } from '@zaki/contracts';
 import type { $Enums, Prisma, TenantTx } from '../../../platform/database/index.js';
 import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
+import type { ChainStamp } from '../../audit-isca/index.js';
 import { cashDay, closingIsOverdue } from '../domain/business-day.js';
 import { invalidField, invalidState } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';
@@ -40,6 +41,19 @@ export interface Movement {
   readonly fact?: true;
   /** The difference found by a closing, written into the day being closed. */
   readonly closingDay?: string;
+  readonly imported?: ImportedMovement | undefined;
+}
+
+/**
+ * A movement that a van already hashed. It has happened, so nothing is refused, and its id,
+ * day and stamp are kept.
+ */
+export interface ImportedMovement {
+  readonly id: string;
+  readonly date: string;
+  /** Null for a check put in the portfolio, whose balance the van cannot know. */
+  readonly balanceAfter: string | null;
+  readonly stamp: ChainStamp;
 }
 
 /** The only place that writes `treasury_transactions`. */
@@ -49,19 +63,23 @@ export async function recordMovement(
   v: ValidationScope,
   m: Movement,
 ): Promise<TransactionRow> {
-  if (m.account.archivedAt) throw invalidState('ARCHIVED');
+  const { imported } = m;
+  if (m.account.archivedAt && !imported) throw invalidState('ARCHIVED');
   const position = await positionOf(tx, m.account);
-  let date = m.date ?? v.fiscalDate;
+  let date = imported?.date ?? m.date ?? v.fiscalDate;
   if (date > v.fiscalDate) throw invalidField('date', 'in_future');
   if (m.closingDay) {
     date = m.closingDay;
-  } else if (isCashbox(m.account)) {
-    await refuseOverdueDay(tx, v, position.oldestOpenDay);
+  } else if (isCashbox(m.account) && !imported) {
+    // A van's day is closed on the road, so the office cannot be late with it.
+    if (m.account.kind === 'CASHBOX') await refuseOverdueDay(tx, v, position.oldestOpenDay);
     date = cashDay(v.fiscalDate, position.lastClosedOn);
   }
-  const balance =
+  const computed =
     m.direction === 'IN' ? position.balance.plus(m.amount) : position.balance.minus(m.amount);
-  if (m.direction === 'OUT' && balance.lt(0) && !m.account.allowNegative && !m.fact) {
+  const balance = imported?.balanceAfter ? D(imported.balanceAfter) : computed;
+  const mayRunShort = m.account.allowNegative || m.fact || imported;
+  if (m.direction === 'OUT' && balance.lt(0) && !mayRunShort) {
     throw new AppError('treasury.insufficient_funds', {
       params: { account: m.account.name, available: toAmount(position.balance) },
     });
@@ -70,7 +88,7 @@ export async function recordMovement(
   const row = {
     tenantId: v.tenantId,
     dossierId: v.dossierId,
-    id: await newId(tx),
+    id: imported?.id ?? (await newId(tx)),
     accountId: m.account.id,
     kind: m.kind,
     direction: m.direction,
@@ -91,26 +109,7 @@ export async function recordMovement(
     label: m.label,
     createdById: v.userId,
   };
-  const entries = m.payment
-    ? await deps.partners.ledger.paymentEntries(tx, v, { paymentIds: [m.payment.id] })
-    : [];
-  const stamp = await deps.auditIsca.append(tx, v, {
-    type: 'TREASURY_TRANSACTION',
-    id: row.id,
-    documentNumber: m.payment?.number ?? null,
-    payload: transactionPayload(
-      transactionRecord(
-        {
-          ...row,
-          account: m.account,
-          payment: m.payment ?? null,
-          instrument: m.instrument ?? null,
-          ruleset: m.ruleset ?? null,
-        },
-        entries,
-      ),
-    ),
-  });
+  const stamp = imported?.stamp ?? (await hash(deps, tx, v, m, row));
   const { occurredAt, chainId, sequenceNo, prevHash, recordHash } = stamp;
   const saved = await tx.treasuryTransaction.create({
     data: { ...row, occurredAt, chainId, sequenceNo, prevHash, recordHash },
@@ -145,6 +144,37 @@ export async function recordMovement(
     },
   });
   return saved;
+}
+
+async function hash(
+  deps: TreasuryDeps,
+  tx: TenantTx,
+  v: ValidationScope,
+  m: Movement,
+  row: Omit<
+    Parameters<typeof transactionRecord>[0],
+    'account' | 'payment' | 'instrument' | 'ruleset'
+  >,
+): Promise<ChainStamp> {
+  const entries = m.payment
+    ? await deps.partners.ledger.paymentEntries(tx, v, { paymentIds: [m.payment.id] })
+    : [];
+  const record = transactionRecord(
+    {
+      ...row,
+      account: m.account,
+      payment: m.payment ?? null,
+      instrument: m.instrument ?? null,
+      ruleset: m.ruleset ?? null,
+    },
+    entries,
+  );
+  return deps.auditIsca.append(tx, v, {
+    type: 'TREASURY_TRANSACTION',
+    id: row.id,
+    documentNumber: m.payment?.number ?? null,
+    payload: transactionPayload(record),
+  });
 }
 
 async function refuseOverdueDay(tx: TenantTx, v: ValidationScope, oldestOpenDay: string | null) {

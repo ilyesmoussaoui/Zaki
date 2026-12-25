@@ -8,6 +8,7 @@ import {
 } from '@zaki/fiscal-engine';
 import type { $Enums, TenantTx } from '../../../platform/database/index.js';
 import type { ValidationScope } from '../../../platform/kernel/index.js';
+import type { LegalNumber } from '../../fiscal-dz/index.js';
 import type { PartnerIdentity } from '../../partners/index.js';
 import type { Share } from '../domain/allocation.js';
 import type { TreasuryDeps } from '../ports.js';
@@ -15,6 +16,7 @@ import type { AccountRow } from '../repository/accounts.js';
 import { isoDate, money, newId, toDb, toDbDate } from '../repository/convert.js';
 import {
   recordMovement,
+  type ImportedMovement,
   type InstrumentRow,
   type PaymentRow,
   type TransactionRow,
@@ -70,6 +72,15 @@ export interface NewPayment {
   /** Debts this payment settles, or for a refund the credits it pays out. */
   readonly shares: readonly Share[];
   readonly newInstrument?: NewInstrument | null;
+  /** Taken on the road: the number, the ids and the hash already exist. */
+  readonly imported?: {
+    readonly paymentId: string;
+    readonly legal: LegalNumber;
+    readonly movement: ImportedMovement;
+    readonly instrumentId: string | null;
+    readonly tourId: string | null;
+    readonly salesRepId: string | null;
+  };
   /** An endorsed check moves with the payment to the supplier. */
   readonly instrument?: InstrumentRow;
 }
@@ -89,16 +100,21 @@ export async function createPayment(
 ): Promise<CreatedPayment> {
   const rule = RULES[p.kind];
   const { fiscalDz, partners } = deps;
-  const legal = await fiscalDz.allocateNumber(tx, v, {
-    documentType: rule.direction === 'IN' ? 'PAYMENT_RECEIPT' : 'PAYMENT_OUT',
-    issueDate: v.fiscalDate,
-  });
+  const { imported } = p;
+  const legal =
+    imported?.legal ??
+    (await fiscalDz.allocateNumber(tx, v, {
+      documentType: rule.direction === 'IN' ? 'PAYMENT_RECEIPT' : 'PAYMENT_OUT',
+      issueDate: v.fiscalDate,
+    }));
   const duty = p.stamp?.duty ?? ZERO;
   const payment = await tx.payment.create({
     data: {
       tenantId: v.tenantId,
       dossierId: v.dossierId,
-      id: await newId(tx),
+      id: imported?.paymentId ?? (await newId(tx)),
+      tourId: imported?.tourId ?? null,
+      salesRepId: imported?.salesRepId ?? null,
       direction: rule.direction,
       status: 'VALIDATED',
       number: legal.number,
@@ -136,7 +152,7 @@ export async function createPayment(
       data: {
         tenantId: v.tenantId,
         dossierId: v.dossierId,
-        id: await newId(tx),
+        id: imported?.instrumentId ?? (await newId(tx)),
         kind: p.mode === 'DRAFT' ? 'EFFET' : 'CHEQUE',
         direction: rule.direction === 'IN' ? 'RECEIVED' : 'ISSUED',
         partnerId: p.partner.id,
@@ -191,6 +207,7 @@ export async function createPayment(
     ruleset: p.ruleset,
     partner: p.partner && { id: p.partner.id, name: p.partner.legalName },
     expense: p.expense ?? null,
+    imported: imported?.movement,
   });
   if (duty.gt(0)) await recordStampDuty(deps, tx, v, payment, p.partner);
   return { payment, transaction, instrument };

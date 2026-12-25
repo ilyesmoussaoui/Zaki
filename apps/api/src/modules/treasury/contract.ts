@@ -1,0 +1,97 @@
+import type { api } from '@zaki/contracts';
+import type { DailyClosingRecord, TreasuryTransactionRecord } from '@zaki/fiscal-engine';
+import type { TenantTx } from '../../platform/database/index.js';
+import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
+import type { ChainStamp } from '../audit-isca/index.js';
+import type { PaymentPart, SettlementPort } from '../sales-wholesale/index.js';
+
+/** What treasury offers to sales and to vans. */
+export interface Treasury extends SettlementPort {
+  /**
+   * What `collect` will charge for the same parts. Shown before the document is validated,
+   * because cash bears stamp duty on top of the debt.
+   */
+  quoteStamp(
+    tx: TenantTx,
+    ctx: DossierContext,
+    parts: readonly PaymentPart[],
+  ): Promise<readonly StampQuote[]>;
+
+  /** Creates the check portfolio when the company has none yet. */
+  ensureCheckPortfolio(
+    tx: TenantTx,
+    v: ValidationScope,
+  ): Promise<{ readonly id: string; readonly code: string }>;
+  /** The float given to a van before its tour, and the cash it hands in afterwards. */
+  moveCash(
+    tx: TenantTx,
+    v: ValidationScope,
+    transfer: {
+      readonly fromAccountId: string;
+      readonly toAccountId: string;
+      readonly amount: string;
+      readonly reference: string | null;
+      readonly label: string;
+    },
+  ): Promise<{ readonly transferId: string }>;
+
+  /**
+   * Saves a movement that a van already hashed, with its payment, ledger entry, check, expense
+   * and tax. It has happened, so it is never refused for what it says: what does not fit is
+   * returned as an anomaly for someone to look at. `device` comes from
+   * `auditIsca.deviceScope`, and `stamp` from `auditIsca.importEntry`.
+   */
+  importTransaction(
+    tx: TenantTx,
+    device: ValidationScope,
+    record: TreasuryTransactionRecord,
+    stamp: ChainStamp,
+    details: VanDetails,
+  ): Promise<{ readonly anomalies: readonly VanAnomaly[] }>;
+  /** Saves the closing of a van's cashbox. Import its movements first. */
+  importClosing(
+    tx: TenantTx,
+    device: ValidationScope,
+    record: DailyClosingRecord,
+    stamp: ChainStamp,
+  ): Promise<{ readonly anomalies: readonly VanAnomaly[] }>;
+}
+
+export interface StampQuote {
+  readonly mode: api.PaymentMethod;
+  readonly settled: string;
+  readonly stampDuty: string;
+  readonly amountDue: string;
+  readonly change: string;
+}
+
+/** What the office needs and the hash does not cover. */
+export interface VanDetails {
+  readonly tourId: string;
+  readonly salesRepId: string | null;
+  /** Of the receipt or voucher. Null for a movement without a number. */
+  readonly number: { readonly seriesCode: string; readonly value: bigint } | null;
+  /**
+   * What the client wanted to settle. The hashed record leaves `allocations` empty, because a
+   * van does not know the entries of the office ledger.
+   */
+  readonly settles: readonly { readonly salesDocumentId: string; readonly amount: string }[];
+  readonly check: {
+    readonly issuedOn: string;
+    readonly drawerName: string | null;
+    readonly drawerRib: string | null;
+  } | null;
+  readonly expense: {
+    readonly categoryId: string;
+    readonly amountHt: string;
+    readonly tvaCode: string | null;
+    readonly tvaAmount: string;
+  } | null;
+}
+
+export type VanAnomaly =
+  /** The movement starts from another balance than the one we hold. */
+  | { readonly code: 'BALANCE_DIFFERS'; readonly expected: string; readonly found: string }
+  /** The invoice was already paid. The rest stays as an advance. */
+  | { readonly code: 'PARTLY_UNALLOCATED'; readonly amount: string }
+  | { readonly code: 'STAMP_DIFFERS'; readonly expected: string; readonly found: string };

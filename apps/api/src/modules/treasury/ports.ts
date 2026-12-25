@@ -8,6 +8,11 @@ import type { Sales } from '../sales-wholesale/index.js';
 export interface PurchaseReader {
   /** Validated avoirs of a supplier invoice. Their TVA was already given back. */
   avoirsOf(tx: TenantTx, purchaseDocumentId: string): Promise<readonly string[]>;
+  /** Number of each document as the supplier printed it, or ours without one. */
+  references(
+    tx: TenantTx,
+    documentIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null>>;
 }
 
 export interface TreasuryDeps {
