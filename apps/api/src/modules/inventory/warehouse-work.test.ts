@@ -1,7 +1,7 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createWorld, ok, type Customer, type World } from '../../testing/trade/world.js';
-import { goods, warehouse } from '../../testing/trade/fixtures.js';
+import { createWorld, ok, type Customer, type World } from '../../testing/world.js';
+import { goods, warehouse } from '../../testing/goods.js';
 
 let w: World;
 beforeAll(async () => {

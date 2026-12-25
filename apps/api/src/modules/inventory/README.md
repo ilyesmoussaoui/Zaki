@@ -18,6 +18,6 @@ Append-only stock ledger, PMP, warehouses, transfers, reservations, lots and FEF
 - Without rows in `user_warehouse_access` a user works in every warehouse. Owners are never limited.
 - A van writes its own operations without costs. `VanStock.importOperation` stores them unchanged and values them with a `COST_ASSIGNMENT` on the home chain.
 
-`src/testing/trade/world.ts` starts HTTP, the kernel and the real modules on a real database. The catalogue and purchasing use it too.
+`src/testing/world.ts` starts HTTP, the kernel and the real modules on a real database. The catalogue and purchasing use it too.
 
 Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../../../../AGENTS.md).

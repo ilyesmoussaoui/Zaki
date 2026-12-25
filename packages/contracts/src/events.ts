@@ -32,6 +32,10 @@ export const EVENTS = {
     packagingDeposit: decimalString,
     ttc: decimalString,
   }),
+  /**
+   * goodsHt + charges + tvaDeductible + tvaCapitalGoods + tvaNonDeductible + stampDuty +
+   * packagingDeposit = ttc. No amount is repeated: TVA on equipment is not in tvaDeductible.
+   */
   'purchasing.document.validated.v1': z.object({
     ...header,
     ...partner,
@@ -120,14 +124,22 @@ export const EVENTS = {
       }),
     ),
     earningsByAccount: z.array(z.object({ accountCode, amount: decimalString })),
+    /** Employer charges the company sets itself, on top of `contributions`. */
+    otherChargesByAccount: z.array(z.object({ accountCode, amount: decimalString })),
   }),
+  /**
+   * tvaCollected + tvaRegularisation - tvaDeductible - creditBroughtForward +
+   * creditCarriedForward + stampDuty + irgSalaries + otherPayable = totalPayable.
+   */
   'fiscal.g50.filed.v1': z.object({
     ...header,
     /** `YYYY-MM` */
     period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     tvaCollected: decimalString,
-    /** Late entries included. */
+    /** Late entries and equipment included. */
     tvaDeductible: decimalString,
+    /** The part of tvaDeductible that comes from equipment. */
+    tvaDeductibleCapitalGoods: decimalString,
     tvaRegularisation: decimalString,
     creditBroughtForward: decimalString,
     creditCarriedForward: decimalString,

@@ -139,12 +139,10 @@ export async function addDossier(
     if (!OPEN_STATUSES.has(tenant.status))
       throw new AppError('resource.invalid_state', { params: { state: tenant.status } });
     await deps.db.setTenant(tx, tenantId);
-    await consumeQuota(tx, {
-      snapshot: await currentRights(tx, tenantId, ctx.now),
-      key: 'max_dossiers',
-      fiscalDate: ctx.fiscalDate,
-    });
+    const snapshot = await currentRights(tx, tenantId, ctx.now);
+    await consumeQuota(tx, { snapshot, key: 'max_dossiers', fiscalDate: ctx.fiscalDate });
     const id = await addCompany(tx, deps, ctx, { tenantId, dossier, isDefault: false });
+    await deps.provisionCompany(tx, { tenantId, dossierId: id, snapshot, now: ctx.now });
     return readDossier(tx, tenantId, id);
   });
 }

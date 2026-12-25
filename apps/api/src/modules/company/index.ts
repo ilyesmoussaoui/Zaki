@@ -8,6 +8,7 @@ import {
   type TenantContext,
 } from '../../platform/kernel/index.js';
 import type { Files } from '../../platform/storage/index.js';
+export { companyPrintSource } from './print-source.js';
 import { readCompany, type CompanyProfile } from './repository.js';
 
 type Patch = BodyOf<typeof api.company.update>;

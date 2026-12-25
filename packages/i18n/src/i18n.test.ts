@@ -144,3 +144,18 @@ describe('parseDateInput', () => {
     expect(parseDateInput(typed, '2027-06-15')).toBe(expected);
   });
 });
+
+describe('sentences filled by the server', () => {
+  const t = createTranslator(commonMessages, 'fr');
+
+  it('writes amounts and dates the local way and never shows a placeholder', () => {
+    const text = t.fromServer('errors.inventory.insufficient_stock', {
+      sku: 'OIL-5L',
+      warehouse: null,
+      missing: '1250.5000',
+    });
+    expect(text).toContain(`il manque 1${n}250,5`);
+    expect(text).toContain('OIL-5L au dépôt …');
+    expect(t.fromServer('errors.inventory.warehouse_archived')).toBe('Le dépôt … est archivé.');
+  });
+});

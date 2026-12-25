@@ -11,12 +11,15 @@ export interface FiscalDz {
 
   /**
    * Next number of the company's main series for that document type and the year of
-   * `issueDate`. Creates the series on first use. Throws `fiscal.date_regression` when
+   * `issueDate`. When another machine used the main series that year, before a restore or a
+   * move, the numbers go on in a series named after this one: `FAC-S2-2027-000001`. Creates the series on first use. Throws `fiscal.date_regression` when
    * `issueDate` is before the last one. Call it once per document: a number taken and not
    * used makes the commit fail.
    */
   allocateNumber(tx: TenantTx, v: ValidationScope, request: NumberRequest): Promise<LegalNumber>;
 
+  /** Closes every open series of a machine that will never write again. */
+  closeSeries(tx: TenantTx, ctx: DossierContext, nodeId: string, reason: string): Promise<void>;
   /** Creates the series of an enrolled device: `BL-V03-2027-000001`. Safe to call twice. */
   openDeviceSeries(
     tx: TenantTx,
