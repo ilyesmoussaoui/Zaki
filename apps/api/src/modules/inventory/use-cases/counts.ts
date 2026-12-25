@@ -1,4 +1,4 @@
-import type { api } from '@zaki/contracts';
+import { isOpen, type api } from '@zaki/contracts';
 import { z } from 'zod';
 import { Prisma, recordAudit, type TenantTx } from '../../../platform/database/index.js';
 import {
@@ -26,12 +26,17 @@ import {
 } from '../../catalog-colisage/index.js';
 import type { InventoryDeps } from '../ports.js';
 import * as repo from '../repository.js';
+import { placeKey, type Place } from '../repository.js';
 import { accessOf, requireAccess } from './access.js';
 import { post } from './ledger.js';
+import { lotRefOf } from './levels.js';
+import { lotOfEntry } from './lots/strategy.js';
 
 type Summary = z.input<typeof api.inventoryCountSummary>;
 type Line = z.input<typeof api.inventoryCountLine>;
 type Row = Prisma.InventoryCountGetPayload<object>;
+
+const countsByLot = (ctx: TenantContext) => isOpen({ module: 'batch_fefo' }, ctx.entitlements);
 
 async function summaries(tx: TenantTx, rows: readonly Row[]): Promise<Map<string, Summary>> {
   const ids = rows.map((row) => row.id);
@@ -157,16 +162,19 @@ export async function createCount(
     },
     select: { id: true },
   });
+  // With lots, one line for each. Without them, the lots of a product are one figure.
+  const place = countsByLot(ctx) ? Prisma.sql`l.lot_id` : Prisma.sql`NULL::uuid`;
   const added = await tx.$executeRaw`
     INSERT INTO inventory_count_lines
-           (tenant_id, dossier_id, id, count_id, product_id, expected_quantity, unit_cost)
-    SELECT p.tenant_id, ${at.dossierId}::uuid, uuidv7(), ${id}::uuid, p.id,
+           (tenant_id, dossier_id, id, count_id, product_id, lot_id, expected_quantity, unit_cost)
+    SELECT p.tenant_id, ${at.dossierId}::uuid, uuidv7(), ${id}::uuid, p.id, s.lot_id,
            coalesce(s.on_hand, 0), coalesce(c.pmp, 0)
       FROM products p
       LEFT JOIN LATERAL (
-        SELECT sum(l.quantity_on_hand) AS on_hand FROM stock_levels l
+        SELECT ${place} AS lot_id, sum(l.quantity_on_hand) AS on_hand FROM stock_levels l
          WHERE l.tenant_id = p.tenant_id AND l.dossier_id = ${at.dossierId}::uuid
-           AND l.warehouse_id = ${warehouseId}::uuid AND l.product_id = p.id) s ON true
+           AND l.warehouse_id = ${warehouseId}::uuid AND l.product_id = p.id
+         GROUP BY 1 HAVING sum(l.quantity_on_hand) <> 0) s ON true
       LEFT JOIN product_costs c ON c.tenant_id = p.tenant_id AND c.dossier_id = ${at.dossierId}::uuid
             AND c.product_id = p.id
      WHERE ${Prisma.join(conditions, ' AND ')} ORDER BY p.sku`;
@@ -183,6 +191,9 @@ interface LineRow {
   name_fr: string;
   name_ar: string | null;
   unit_code: string;
+  lot_id: string | null;
+  lot_number: string | null;
+  expiry_date: Date | null;
   expected_quantity: Prisma.Decimal;
   counted_quantity: Prisma.Decimal | null;
   unit_cost: Prisma.Decimal;
@@ -210,15 +221,18 @@ export const listLines = (
     }
     if (query.q) conditions.push(matchesText(query.q));
     if (query.cursor !== undefined) {
-      conditions.push(Prisma.sql`p.sku > ${decodeCursor(z.string(), query.cursor)}`);
+      const [sku, line] = decodeCursor(z.tuple([z.string(), z.uuid()]), query.cursor);
+      conditions.push(Prisma.sql`(p.sku, i.id) > (${sku}, ${line}::uuid)`);
     }
     const rows = await tx.$queryRaw<LineRow[]>`
       SELECT i.id, i.product_id, p.sku, p.name_fr, p.name_ar, u.code AS unit_code,
+             i.lot_id, b.lot_number, b.expiry_date,
              i.expected_quantity, i.counted_quantity, i.unit_cost, i.note
         FROM inventory_count_lines i
         JOIN products p ON p.tenant_id = i.tenant_id AND p.id = i.product_id
         JOIN units u ON u.tenant_id = p.tenant_id AND u.id = p.base_unit_id
-       WHERE ${Prisma.join(conditions, ' AND ')} ORDER BY p.sku LIMIT ${query.limit + 1}`;
+        LEFT JOIN product_lots b ON b.tenant_id = i.tenant_id AND b.id = i.lot_id
+       WHERE ${Prisma.join(conditions, ' AND ')} ORDER BY p.sku, i.id LIMIT ${query.limit + 1}`;
     const seesCost = ctx.can('inventory.cost.read');
     return pageOf(
       rows,
@@ -233,6 +247,7 @@ export const listLines = (
           nameFr: row.name_fr,
           nameAr: row.name_ar,
           unitCode: row.unit_code,
+          lot: lotRefOf(row.lot_id, row.lot_number, row.expiry_date),
           expectedQuantity: seesExpected ? row.expected_quantity.toFixed(4) : null,
           countedQuantity: row.counted_quantity?.toFixed(4) ?? null,
           difference: seesExpected && difference ? text4(difference) : null,
@@ -243,7 +258,7 @@ export const listLines = (
           note: row.note,
         };
       },
-      (row) => encodeCursor(row.sku),
+      (row) => encodeCursor([row.sku, row.id]),
     );
   });
 
@@ -264,12 +279,9 @@ export const saveLines = (
         )
       ).map((row) => [row.id, row]),
     );
-    const seen = new Set<string>();
-    const typed = lines.map((line, index) => {
+    const measured = lines.map((line, index) => {
       const product = products.get(line.productId);
       if (product?.kind !== 'GOODS') throw invalidField(`lines.${index}.productId`, 'unknown');
-      if (seen.has(product.id)) throw invalidField(`lines.${index}.productId`, 'repeated');
-      seen.add(product.id);
       if (line.counted === null) return { ...line, total: null };
       const total = line.counted.reduce((sum, part, j) => {
         const path = `lines.${index}.counted.${j}`;
@@ -282,31 +294,48 @@ export const saveLines = (
       }, ZERO);
       return { ...line, total: text4(total) };
     });
-    const productIds = [...seen];
+    const seen = new Set<string>();
+    const typed: ((typeof measured)[number] & { readonly place: Place })[] = [];
+    for (const [index, line] of measured.entries()) {
+      const { productId, newLot } = line;
+      const named = line.lotId !== undefined || newLot !== undefined;
+      // Goods without a lot may be counted as well, so a missing one is not refused.
+      const lotId = named
+        ? await lotOfEntry(tx, at, { ...line, quantity: D(line.total ?? '0') }, `lines.${index}`)
+        : null;
+      const place = { warehouseId: count.warehouseId, productId, lotId };
+      if (seen.has(placeKey(place))) throw invalidField(`lines.${index}.productId`, 'repeated');
+      seen.add(placeKey(place));
+      typed.push({ ...line, place });
+    }
+    const productIds = [...products.keys()];
     const levels = await repo.readLevels(tx, at, { productIds, warehouseIds: [count.warehouseId] });
     const costs = await repo.readCosts(tx, at, productIds);
-    const expected = (productId: string) =>
+    const expected = (place: Place) =>
       levels
-        .filter((row) => row.productId === productId)
+        .filter(
+          (row) =>
+            row.productId === place.productId && (!countsByLot(ctx) || row.lotId === place.lotId),
+        )
         .reduce((sum, row) => sum.plus(row.onHand), ZERO);
     const existing = new Map(
       (
         await tx.inventoryCountLine.findMany({
-          where: { countId: id, productId: { in: productIds }, lotId: null },
-          select: { id: true, productId: true },
+          where: { countId: id, productId: { in: productIds } },
+          select: { id: true, productId: true, lotId: true },
         })
-      ).map((row) => [row.productId, row.id]),
+      ).map((row) => [placeKey({ ...row, warehouseId: count.warehouseId }), row.id]),
     );
     for (const line of typed) {
       const data = {
-        expectedQuantity: text4(expected(line.productId)),
+        expectedQuantity: text4(expected(line.place)),
         unitCost: text4(costs.get(line.productId) ?? ZERO),
         countedQuantity: line.total,
         countedById: line.total === null ? null : ctx.identity.userId,
         countedAt: line.total === null ? null : ctx.now,
         ...(line.note === undefined ? {} : { note: line.note }),
       };
-      const own = existing.get(line.productId);
+      const own = existing.get(placeKey(line.place));
       if (own) await tx.inventoryCountLine.updateMany({ where: { id: own }, data });
       else {
         // Goods nobody expected in this place join the sheet.
@@ -316,6 +345,7 @@ export const saveLines = (
             ...{ tenantId: at.tenantId, dossierId: at.dossierId },
             countId: id,
             productId: line.productId,
+            lotId: line.place.lotId,
             createdAt: ctx.now,
           },
         });
@@ -368,7 +398,7 @@ export async function validateCount(
       throw new AppError('inventory.cost_unknown', { params: { sku: line.product.sku } });
     }
     const costing = { kind: 'CURRENT' as const };
-    return [{ warehouseId, productId: line.productId, lotId: null, quantity, costing }];
+    return [{ warehouseId, productId: line.productId, lotId: line.lotId, quantity, costing }];
   });
   const date = v.fiscalDate;
   const legal = await deps.fiscal.allocateNumber(tx, v, {

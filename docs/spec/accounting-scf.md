@@ -49,6 +49,10 @@ A company can change any account of this table for the entries to come. A negati
 | Stock | STK | Stock initial | 30 | 471 |
 | Stock | STK | Correction du coût, stock présent | 30 | 380 |
 | Stock | STK | Correction du coût, déjà vendu | 600 | 380 |
+| Stock | STK | Consignes d’un client, hors facture | 411 | 4196 |
+| Stock | STK | Consignes d’un fournisseur, hors facture | 4096 | 401 |
+| Stock | STK | Emballages non rendus par un client | 4196 | 708 |
+| Stock | STK | Emballages non rendus à un fournisseur | 658 | 4096 |
 | Treasury | CAI or BNQ | Règlement d’un client | 531 (by account) | 411 |
 | Treasury | CAI or BNQ | Droit de timbre encaissé | 531 (by account) | 44575 |
 | Treasury | CAI or BNQ | Remboursement à un client | 411 | 531 (by account) |
@@ -116,7 +120,7 @@ Automatic lettrage matches lines with the same document reference first, then an
 4. Stamp duty collected from the client on 44575 until the G50.
 5. Stamp duty credited to a client on a cash refund as our cost, on 6457. Does it reduce the G50 instead?
 6. A discount granted by credit note after the invoice on 709.
-7. Packaging deposits on 4196 (received) and 4096 (paid).
+7. Packaging deposits on 4196 (received) and 4096 (paid). Crates a client never gives back earn their deposit on 708, without TVA: must they be invoiced with TVA instead? Crates we lose from a supplier cost 658.
 8. Cash differences on 6578 and 7578.
 9. A check we give a supplier reduces the bank on the day we give it.
 10. The postal account (CCP) on 517.

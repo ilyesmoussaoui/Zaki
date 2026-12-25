@@ -29,6 +29,7 @@ const EVENT_SOURCES = {
   'sales.document.validated.v1': 'SALES_DOCUMENT',
   'purchasing.document.validated.v1': 'PURCHASE_DOCUMENT',
   'inventory.operation.validated.v1': 'STOCK_OPERATION',
+  'inventory.deposit.recorded.v1': 'STOCK_OPERATION',
   'treasury.transaction.recorded.v1': 'TREASURY_TRANSACTION',
   'payroll.run.validated.v1': 'PAYROLL_RUN',
   'fiscal.g50.filed.v1': 'TAX_FILING',
@@ -140,6 +141,29 @@ function stock(e: EventPayload<'inventory.operation.validated.v1'>): PostingPlan
     partner: null,
     dueDate: null,
     components: undo ? inverse(components) : components,
+  };
+}
+
+/**
+ * Crates given back outside a document cancel their deposit in the partner's account. Lost
+ * ones leave that account alone: the deposit we hold is earned, the one we paid is a cost.
+ * An adjustment counts crates only, and the accountant's opening entry has its money.
+ */
+function deposit(e: EventPayload<'inventory.deposit.recorded.v1'>): PostingPlan {
+  const isClient = e.side === 'CUSTOMER';
+  const isLoss = (e.reversedFlow ?? e.flow) === 'LOSS_CHARGED';
+  // `amount` falls when a client's crates are written off and rises for those of a supplier.
+  const lost = isClient
+    ? part('DEPOSIT_KEPT', D(e.amount).negated())
+    : part('DEPOSIT_LOST', e.amount);
+  return {
+    journal: 'STK',
+    partner: { id: e.partnerId, name: e.partnerName },
+    dueDate: null,
+    components: [
+      part(isClient ? 'DEPOSIT_CLIENT' : 'DEPOSIT_SUPPLIER', e.accountAmount),
+      ...(isLoss ? [lost] : []),
+    ],
   };
 }
 
@@ -276,6 +300,7 @@ const READERS: Readers = {
   'sales.document.validated.v1': sale,
   'purchasing.document.validated.v1': purchase,
   'inventory.operation.validated.v1': stock,
+  'inventory.deposit.recorded.v1': deposit,
   'treasury.transaction.recorded.v1': treasury,
   'payroll.run.validated.v1': payroll,
   'fiscal.g50.filed.v1': g50,

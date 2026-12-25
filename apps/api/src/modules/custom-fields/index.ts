@@ -3,23 +3,38 @@ import { embeddedFontCss, type PdfRenderer } from '@zaki/print/node';
 import type { Database } from '../../platform/database/index.js';
 import { route, routeOnce, type ApiModule } from '../../platform/kernel/index.js';
 import type { CompanyPrintSource, PrintSources } from './ports.js';
+import { createFieldUseCases } from './use-cases/fields.js';
 import { createPrintUseCases } from './use-cases/print.js';
 import { createTemplateUseCases } from './use-cases/templates.js';
 
+export { customFieldsToSave, freezeCustomFields, readCustomFields } from './values.js';
 export type { CompanyPrintSource, PrintSources } from './ports.js';
 
-export function createCustomFields(deps: {
+export interface CustomFieldsDeps {
   readonly db: Database;
   readonly company: CompanyPrintSource;
   readonly sources: Partial<PrintSources>;
   readonly renderer: PdfRenderer | null;
-}): ApiModule {
+}
+
+export function createCustomFields(deps: CustomFieldsDeps): ApiModule {
   const print = createPrintUseCases({ ...deps, fontCss: embeddedFontCss });
   const templates = createTemplateUseCases({ db: deps.db, fontCss: embeddedFontCss });
-  const { prints, printTemplates } = api;
+  const fields = createFieldUseCases({ db: deps.db });
+  const { customFields, prints, printTemplates } = api;
   return {
     name: 'custom-fields',
     routes: [
+      route(customFields.list, ({ query }, ctx) => fields.list(ctx, query)),
+      routeOnce(customFields.create, ({ body }, ctx, tx) => fields.create(tx, ctx, body)),
+      route(customFields.update, ({ params, body }, ctx) => fields.update(ctx, params.id, body)),
+      route(customFields.reorder, ({ body }, ctx) => fields.reorder(ctx, body)),
+      route(customFields.archive, ({ params, body }, ctx) =>
+        fields.archive(ctx, params.id, body.version),
+      ),
+      route(customFields.restore, ({ params, body }, ctx) =>
+        fields.restore(ctx, params.id, body.version),
+      ),
       route(prints.salesDocument, ({ params, body }, ctx) =>
         print.salesDocument(ctx, params.id, body),
       ),

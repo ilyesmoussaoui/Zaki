@@ -644,6 +644,10 @@ export const SAMPLE_RULES: readonly {
       ['OPENING', '30', '471'],
       ['REVALUATION', '30', '380'],
       ['REVALUATION_SOLD', '600', '380'],
+      ['DEPOSIT_CLIENT', '411', '4196'],
+      ['DEPOSIT_SUPPLIER', '4096', '401'],
+      ['DEPOSIT_KEPT', '4196', '708'],
+      ['DEPOSIT_LOST', '658', '4096'],
     ],
   },
   {

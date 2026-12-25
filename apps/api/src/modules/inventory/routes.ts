@@ -3,6 +3,7 @@ import { route, routeOnce, type Route } from '../../platform/kernel/index.js';
 import type { InventoryDeps } from './ports.js';
 import * as counts from './use-cases/counts.js';
 import * as levels from './use-cases/levels.js';
+import * as lots from './use-cases/lots/lots.js';
 import * as operations from './use-cases/operations.js';
 import * as transfers from './use-cases/transfers.js';
 import * as warehouses from './use-cases/warehouses.js';
@@ -39,6 +40,15 @@ export const routes = (deps: InventoryDeps): Route[] => [
   ),
   routeOnce(api.stockOperations.reverse, ({ params, body }, ctx, tx) =>
     operations.reverseOperation(deps, params.id, body.reason, ctx, tx),
+  ),
+
+  route(api.lots.list, ({ query }, ctx) => lots.listLots(deps, query, ctx)),
+  route(api.lots.expiring, ({ query }, ctx) => lots.expiring(deps, query.warehouseId, ctx)),
+  route(api.lots.get, ({ params }, ctx) => lots.getLot(deps, params.id, ctx)),
+  route(api.lots.trace, ({ params }, ctx) => lots.traceLot(deps, params.id, ctx)),
+  route(api.lots.update, ({ params, body }, ctx) => lots.updateLot(deps, params.id, body, ctx)),
+  route(api.lots.setStatus, ({ params, body }, ctx) =>
+    lots.setLotStatus(deps, params.id, body, ctx),
   ),
 
   route(api.inventoryCounts.list, ({ query }, ctx) => counts.listCounts(deps, query, ctx)),
