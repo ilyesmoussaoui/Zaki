@@ -39,6 +39,7 @@ x-app: &app
     RENDERER_URL: http://renderer:3000
     STORAGE_DRIVER: ${STORAGE_DRIVER:-disk}
     STORAGE_PATH: /var/lib/zaki/files
+    NODE_STATE_PATH: /var/lib/zaki/node
     LOG_LEVEL: ${LOG_LEVEL:-info}
   volumes:
     - files:/var/lib/zaki/files
@@ -200,7 +201,7 @@ services:
       retries: 5
     logging: *logging
 
-  # On-premise only: nightly dump, checked for readability, with rotation.
+  # On-premise only: nightly dump, checked for readability, with rotation. Also restores.
   backup:
     image: postgres:18.7-alpine
     profiles: [backup]
@@ -213,7 +214,9 @@ services:
     volumes:
       - ./docker/backup/backup.sh:/backup.sh:ro
       - ${BACKUP_DIR:-./backups}:/backups
-      - files:/files:ro
+      # Written by a restore, and by the note about the last backup.
+      - files:/files
+      - node-state:/node
     secrets: [db_superuser_password]
     networks: [data]
     depends_on:

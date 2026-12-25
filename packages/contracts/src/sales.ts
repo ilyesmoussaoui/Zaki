@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { exposure } from './clients.js';
+import { customFieldsInput, customFieldsOutput } from './custom-fields.js';
 import { endpoint } from './endpoint.js';
 import { gated } from './gating.js';
 import {
@@ -99,6 +100,7 @@ const headerInput = z.object({
   /** `globalDiscountRate` and `globalDiscountAmount` exclude each other. */
   globalDiscountRate: percentage.optional(),
   globalDiscountAmount: positiveDecimalString.optional(),
+  customFields: customFieldsInput,
   customerOrderRef: z.string().trim().max(80).nullable().optional(),
   deliveryAddress: z.string().trim().max(1000).nullable().optional(),
   vehiclePlate: z.string().trim().max(30).nullable().optional(),
@@ -254,6 +256,7 @@ export const salesDocument = salesDocumentSummary.extend({
   warehouseId: gated(uuid.nullable(), { module: 'multi_warehouse' }),
   paymentTerms: paymentTerms.nullable(),
   globalDiscountRate: rateString,
+  customFields: customFieldsOutput,
   customerOrderRef: z.string().nullable(),
   deliveryAddress: z.string().nullable(),
   vehiclePlate: z.string().nullable(),

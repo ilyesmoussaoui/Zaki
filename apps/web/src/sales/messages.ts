@@ -31,11 +31,6 @@ const fr = {
   'filter.open': 'En attente',
   'filter.part': 'En partie',
   'filter.done': 'Terminés',
-  'period.label': 'Période',
-  'period.any': 'Toutes les dates',
-  'period.today': 'Aujourd’hui',
-  'period.month': 'Ce mois',
-  'period.last': 'Mois dernier',
 
   'status.draft': 'Brouillon',
   'status.discarded': 'Supprimé',
@@ -225,11 +220,6 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'filter.open': 'في الانتظار',
   'filter.part': 'جزئيا',
   'filter.done': 'منتهية',
-  'period.label': 'الفترة',
-  'period.any': 'كل التواريخ',
-  'period.today': 'اليوم',
-  'period.month': 'هذا الشهر',
-  'period.last': 'الشهر الماضي',
 
   'status.draft': 'مسودة',
   'status.discarded': 'محذوفة',

@@ -23,16 +23,18 @@ import { formatAmount } from '@zaki/i18n';
 import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
+import { useCustomFacts } from '../custom-fields/form.js';
 import { add, isPositive, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { useNames } from '../shared/names.js';
+import { SheetHead } from '../shared/sheet.js';
 import { TotalsLines } from './aside.js';
 import { hrefOf, NEXT, type SalesDocument } from './documents.js';
 import { lineFrom } from './draft.js';
 import type { Receipt } from './editor.js';
-import { ChainStrip, ClientBlock, HeadFacts, SheetHead } from './head.js';
+import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
 import { DocumentStatus } from './status.js';
@@ -54,6 +56,7 @@ export function DocumentView({
   const [, navigate] = useLocation();
   const container = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<'credit' | 'close' | null>(null);
+  const custom = useCustomFacts('SALES_DOCUMENT', document);
   const warehouses = useApi(api.warehouses.list, {});
   const record = useApi(
     api.clients.get,
@@ -221,7 +224,7 @@ export function DocumentView({
               )}
             </>
           }
-          client={
+          party={
             <ClientBlock
               client={record.data}
               fallback={{ name: document.clientName, nameAr: document.clientNameAr }}
@@ -262,6 +265,11 @@ export function DocumentView({
           minWidth={900}
         />
         <div className="mt-auto space-y-1.5 px-5 py-3 text-[13px] text-ink2">
+          {custom.map((fact) => (
+            <p key={fact.label} className="text-ink">
+              <span className="text-ink2">{fact.label}</span> {fact.value}
+            </p>
+          ))}
           {document.notes && <p className="text-ink">{document.notes}</p>}
           {document.amountInWords && (
             <p className="text-ink">{name(document.amountInWords.fr, document.amountInWords.ar)}</p>

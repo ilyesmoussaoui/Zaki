@@ -29,6 +29,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { isZero } from '../decimal.js';
+import { CustomFieldsPart, useCustomFields } from '../custom-fields/form.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { CreditMeter } from '../shared/credit-meter.js';
@@ -36,8 +37,14 @@ import { backWith, changesOf, FULL, HALF, Part, THIRD, wayBack } from '../shared
 import { useNames } from '../shared/names.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { DIRECTORY } from './directory.js';
-import { bodyOf, draftOf, type ClientDraft, type ContactDraft, type TextKey } from './draft.js';
+import {
+  bodyOf,
+  draftOf,
+  type ClientDraft,
+  type ContactDraft,
+  type TextKey,
+  DIRECTORY,
+} from './draft.js';
 import { useT } from './messages.js';
 import { ClientChips } from './status.js';
 import { NumberChecks } from './verify.js';
@@ -89,7 +96,8 @@ function ClientForm({ client }: { client?: Api.Client }) {
     ? { ...identity, creditLimit, creditPolicy, maxOverdueDays }
     : (identity as typeof before);
   const changes = changesOf(before, body);
-  const dirty = Object.keys(changes).length > 0;
+  const custom = useCustomFields('PARTNER', client);
+  const dirty = Object.keys(changes).length > 0 || custom.isDirty;
   const form = useFormCheck(api.clients.create.body, body);
 
   const create = useAction(api.clients.create, {
@@ -111,10 +119,13 @@ function ClientForm({ client }: { client?: Api.Client }) {
   const busy = create.isPending || update.isPending;
   const save = () => {
     const checked = form.check();
-    if (!checked) return;
-    if (!client) create.mutate({ body: checked });
+    if (!custom.check() || !checked) return;
+    if (!client) create.mutate({ body: { ...checked, ...custom.body } });
     else if (dirty)
-      update.mutate({ params: { id: client.id }, body: { ...changes, version: client.version } });
+      update.mutate({
+        params: { id: client.id },
+        body: { ...changes, ...custom.body, version: client.version },
+      });
   };
   const leave = () => {
     if (dirty && open !== 'leave') setOpen('leave');
@@ -355,6 +366,8 @@ function ClientForm({ client }: { client?: Api.Client }) {
               />
             </div>
           </Part>
+
+          <CustomFieldsPart form={custom} error={failure} readOnly={!mayEdit} />
 
           <Part title={t('part.notes')}>
             <TextAreaField

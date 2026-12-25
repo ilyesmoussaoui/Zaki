@@ -116,6 +116,8 @@ function pricesOf(
   tariff: Tariff | undefined,
   product: TourProduct,
   products: ReadonlyMap<string, TourProduct>,
+  /** The packaging that is sold. Its prices are worked out for it alone. */
+  asked: string,
 ): { readonly sources: readonly PriceSource[]; readonly offers: readonly PromotionOffer[] } {
   const own = tariff?.products.find((p) => p.productId === product.id);
   const facts = (packagingId: string, of: TourProduct = product): PackagingFacts | null => {
@@ -123,23 +125,26 @@ function pricesOf(
     return packaging ? { id: packaging.id, baseQuantity: D(packaging.factor) } : null;
   };
   return {
-    sources: (own?.sources ?? []).map((source) => ({
-      ...source,
-      rows: source.rows.flatMap((row) => {
-        const packaging = facts(row.packagingId);
-        return packaging
-          ? [
-              {
-                id: row.id,
-                packaging,
-                minQuantity: D(row.minQuantity),
-                unitPriceHt: D(row.unitPriceHt),
-                discountRate: D(row.discountRate),
-              },
-            ]
-          : [];
-      }),
-    })),
+    sources: [
+      {
+        rule: 'BASE',
+        priceListId: tariff?.id ?? '',
+        rows: (own?.prices ?? []).flatMap((row) => {
+          const packaging = row.packagingId === asked ? facts(asked) : null;
+          return packaging
+            ? [
+                {
+                  id: row.id ?? '',
+                  packaging,
+                  minQuantity: D(row.minQuantity),
+                  unitPriceHt: D(row.unitPriceHt),
+                  discountRate: D(row.discountRate),
+                },
+              ]
+            : [];
+        }),
+      },
+    ],
     offers: (own?.offers ?? []).flatMap((offer): PromotionOffer[] => {
       const counted = offer.countedPackagingId === null ? null : facts(offer.countedPackagingId);
       if (offer.countedPackagingId !== null && !counted) return [];
@@ -176,7 +181,7 @@ export function shelfPrice(
   product: TourProduct,
   packaging: TourPackaging,
 ): Decimal | null {
-  const { sources } = pricesOf(input.tariff, product, input.products);
+  const { sources } = pricesOf(input.tariff, product, input.products, packaging.id);
   const asked = { id: packaging.id, baseQuantity: D(packaging.factor) };
   return resolvePrice(sources, asked, D('1'))?.unitPriceHt ?? null;
 }
@@ -198,7 +203,7 @@ export function quote(input: QuoteInput): Quote {
     const price = priceLine({
       asked: { id: packagingId, baseQuantity: D(packaging.factor) },
       quantity,
-      ...pricesOf(input.tariff, product, input.products),
+      ...pricesOf(input.tariff, product, input.products, packaging.id),
       typed: {},
     });
     if (price.unitPriceHt === null) {

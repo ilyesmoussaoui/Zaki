@@ -39,9 +39,12 @@ function balanceOf(row: Row): Balance {
 }
 
 /** The latest check of each number that a client has had. */
-async function checksOf(tx: TenantTx, clientIds: string[]): Promise<Map<string, Check[]>> {
+export async function checksOf(
+  tx: TenantTx,
+  clientIds: readonly string[],
+): Promise<Map<string, Check[]>> {
   const rows = await tx.partnerVerification.findMany({
-    where: { partnerId: { in: clientIds }, kind: { in: ['RC', 'NIF'] } },
+    where: { partnerId: { in: [...clientIds] }, kind: { in: ['RC', 'NIF'] } },
     select: { partnerId: true, kind: true, checkedValue: true, status: true, checkedAt: true },
   });
   return Map.groupBy(rows, (r) => r.partnerId);

@@ -75,7 +75,7 @@ function localServer(customer: Customer, lastRecordedAt: Date | null = null) {
   const local = createLocalEntitlements({
     db,
     cache: createMemoryCache(),
-    node: { tenantId: customer.tenantId, publicKeyPem: customer.server.publicKeyPem },
+    node: { tenantId: customer.tenantId, publicKey: customer.server.publicKeyPem },
     trustedClock,
     trustedKeys: [customer.vendor.publicKeyPem],
   });
@@ -288,7 +288,7 @@ it('does not start a local server that trusts no key', () => {
     createLocalEntitlements({
       db,
       cache: createMemoryCache(),
-      node: { tenantId: '', publicKeyPem: '' },
+      node: { tenantId: '', publicKey: '' },
       trustedClock: { lastRecordedAt: async () => null },
     }),
   ).toThrow('trusts no licence key');

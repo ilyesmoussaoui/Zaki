@@ -62,6 +62,7 @@ export function salesSnapshot(
       description: l.product.nameFr,
       descriptionAr: l.product.nameAr,
       packagingLabel: l.packaging.labelFr,
+      packagingLabelAr: l.packaging.labelAr,
       quantity: toAmount(l.quantity),
       unitPriceHt: toAmount(l.unitPriceHt),
       discountRate: rate(l.discountRate),
@@ -143,9 +144,11 @@ export function slipSnapshot(
       readonly nameFr: string;
       readonly nameAr: string | null;
       readonly packagingLabel: string;
+      readonly packagingLabelAr: string | null;
       readonly packagingQuantity: Amount;
       readonly baseQuantity: Amount;
       readonly baseUnit: string;
+      readonly baseUnitAr: string | null;
       readonly lotNumber: string | null;
       readonly expiryDate: string | null;
     }[];
@@ -170,9 +173,11 @@ export function slipSnapshot(
       description: l.nameFr,
       descriptionAr: l.nameAr,
       packagingLabel: l.packagingLabel,
+      packagingLabelAr: l.packagingLabelAr,
       packagingQuantity: toAmount(l.packagingQuantity),
       baseQuantity: toAmount(l.baseQuantity),
       baseUnit: l.baseUnit,
+      baseUnitAr: l.baseUnitAr,
       lots: l.lotNumber === null ? [] : [{ code: l.lotNumber, expiryDate: l.expiryDate }],
     })),
     notes: input.notes,

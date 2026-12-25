@@ -1,151 +1,264 @@
 import {
-  consumeQuota,
-  createEntitlements,
-  releaseQuota,
-  type QuotaRequest,
-} from './modules/entitlements/index.js';
-import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
-import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
-import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
-import { createInventory, provisionInventory } from './modules/inventory/index.js';
-import { createPartners } from './modules/partners/index.js';
-import { clientTerms, createSales } from './modules/sales-wholesale/index.js';
-import {
   createAuditIsca,
   type AuditIsca,
-  type ChainSerializer,
+  type AuditIscaModule,
+  type OwnNode,
 } from './modules/audit-isca/index.js';
+import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
+import {
+  consumeQuota,
+  createEntitlements,
+  createLicenseSigner,
+  releaseQuota,
+  trustKeys,
+  TRUSTED_LICENSE_KEYS,
+  type Entitlements,
+  type QuotaRequest,
+} from './modules/entitlements/index.js';
 import { fiscalDz, rulesetDefects } from './modules/fiscal-dz/index.js';
 import {
-  createPayrollHr,
-  payrollPreflight,
-  payrollRunSerializer,
-} from './modules/payroll-hr/index.js';
-import { companyPrintSource, createCompany } from './modules/company/index.js';
-import { createCustomFields } from './modules/custom-fields/index.js';
-import { createPdfRenderer } from '@zaki/print/node';
-import { createFiles, diskStore, type Files } from './platform/storage/index.js';
-import type {
-  ApiModule,
-  SessionReader,
-  SnapshotProvider,
-  TenantContext,
+  createBundleSigner,
+  createCloudNodes,
+  createServerNode,
+  createSetup,
+  nodeFolder,
+  type LocalDeps,
+  type ServerIdentity,
+} from './modules/node-sync/index.js';
+import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
+import {
+  AppError,
+  type ApiModule,
+  type SessionReader,
+  type SnapshotProvider,
+  type TenantContext,
 } from './platform/kernel/index.js';
+import { createFiles, diskStore, type Files } from './platform/storage/index.js';
+import { CHAIN_SERIALIZERS, createErp, PREFLIGHT_CHECKS, provisionCompany } from './erp.js';
 import type { Runtime } from './runtime.js';
 
-export interface App {
+/** What the web server needs. */
+export interface Site {
   readonly modules: readonly ApiModule[];
   readonly sessions: SessionReader;
   readonly snapshots: SnapshotProvider;
+}
+export interface App extends Site {
   readonly auth: Auth;
   readonly files: Files;
   readonly auditIsca: AuditIsca;
 }
 
-/** The one place where modules meet. Nothing connects before `start`. */
-export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
-  if (config.role === 'local') {
-    // Rights come from a licence bound to the server's own key, which registration creates.
-    throw new Error('ZAKI_ROLE=local is not available yet: see SPEC.md, section 19, Phase 5');
-  }
+export type AppParts = Omit<Runtime, 'log'> & {
+  /** On a customer's server: who it is, from `openInstallation`. */
+  readonly server?: ServerIdentity;
+  /** Replaced in tests only. Defaults to the keys shipped with this release. */
+  readonly trustedKeys?: readonly string[];
+  readonly fetch?: typeof fetch;
+};
+
+const auditOf = (
+  { db }: Pick<AppParts, 'db'>,
+  own: OwnNode,
+  sealKey: ServerIdentity['privateKey'],
+  tenants: () => Promise<readonly string[]>,
+): AuditIscaModule =>
+  createAuditIsca({
+    db,
+    own,
+    sealKey,
+    serializers: CHAIN_SERIALIZERS,
+    rulesetDefects,
+    tenants,
+    clock: () => new Date(),
+  });
+
+const localParts = ({
+  config,
+  db,
+  fetch: send,
+  trustedKeys = TRUSTED_LICENSE_KEYS,
+}: AppParts): LocalDeps => ({
+  db,
+  store: diskStore(config.storagePath),
+  storagePath: config.storagePath,
+  folder: nodeFolder(config.nodeStatePath),
+  cloudUrl: config.cloudUrl,
+  version: config.version,
+  keys: trustKeys(trustedKeys),
+  ...(send ? { fetch: send } : {}),
+});
+
+/** A customer's server: rights come from its licence, records are signed with its own key. */
+function onServer(parts: AppParts, server: ServerIdentity) {
+  const { config, db, cache, trustedKeys } = parts;
+  const { tenantId, nodeId, publicKey, privateKey } = server;
+  const audit = auditOf(parts, { kind: 'LOCAL_SERVER', nodeId }, privateKey, async () => [
+    tenantId,
+  ]);
   const entitlements = createEntitlements({
     config,
     db,
     cache,
-    preflightChecks: [payrollPreflight],
+    local: {
+      node: { tenantId, publicKey },
+      trustedClock: audit,
+      ...(trustedKeys ? { trustedKeys } : {}),
+    },
   });
-  if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
-  const seat = (ctx: TenantContext): QuotaRequest => ({
-    snapshot: ctx.entitlements,
-    key: 'max_users',
-    fiscalDate: ctx.fiscalDate,
-  });
-  const quota: UserQuotaPort = {
-    take: async (tx, ctx) => void (await consumeQuota(tx, seat(ctx))),
-    release: async (tx, ctx) => void (await releaseQuota(tx, seat(ctx))),
+  if (!entitlements.local) throw new Error('A server reads its rights from a licence');
+  return { audit, entitlements, local: entitlements.local };
+}
+
+/** The one place where modules meet. Nothing connects before `start`. */
+export function createApp(parts: AppParts): App {
+  const { config, db, cache } = parts;
+  const store = diskStore(config.storagePath);
+
+  const common = (entitlements: Entitlements, audit: AuditIscaModule) => {
+    const seat = (ctx: TenantContext): QuotaRequest => ({
+      snapshot: ctx.entitlements,
+      key: 'max_users',
+      fiscalDate: ctx.fiscalDate,
+    });
+    const quota: UserQuotaPort = {
+      take: async (tx, ctx) => void (await consumeQuota(tx, seat(ctx))),
+      release: async (tx, ctx) => void (await releaseQuota(tx, seat(ctx))),
+    };
+    const auth = createAuth({
+      config,
+      db,
+      cache,
+      snapshots: entitlements.snapshots,
+      quota,
+      impersonation: config.role === 'cloud' ? impersonationPort({ db }) : null,
+    });
+    const storage = createFiles({
+      db,
+      store,
+      takeSpace: async (tx, ctx, amount) =>
+        void (await consumeQuota(tx, {
+          snapshot: ctx.entitlements,
+          key: 'storage_mb',
+          fiscalDate: ctx.fiscalDate,
+          amount,
+        })),
+    });
+    const { files } = storage;
+    return {
+      modules: [
+        entitlements.module,
+        auth.module,
+        storage.module,
+        ...createErp({
+          db,
+          files,
+          snapshots: entitlements.snapshots,
+          auditIsca: audit,
+          rendererUrl: config.rendererUrl,
+        }),
+      ],
+      sessions: auth.sessions,
+      snapshots: entitlements.snapshots,
+      auth,
+      files,
+      auditIsca: audit.calls,
+    };
   };
-  const auth = createAuth({
+
+  if (config.role === 'local') {
+    if (!parts.server) throw new Error('A customer’s server must be activated first');
+    const { audit, entitlements, local } = onServer(parts, parts.server);
+    const app = common(entitlements, audit);
+    const node = createServerNode({
+      ...localParts(parts),
+      identity: parts.server,
+      entitlements: local,
+    });
+    return { ...app, modules: [...app.modules, node] };
+  }
+
+  const { cloudNode, licenseSigning } = config;
+  if (!cloudNode || !licenseSigning) throw new Error('The cloud needs its signing keys');
+  const entitlements = createEntitlements({
     config,
     db,
     cache,
-    snapshots: entitlements.snapshots,
-    quota,
-    impersonation: impersonationPort({ db }),
+    preflightChecks: PREFLIGHT_CHECKS,
   });
+  if (!entitlements.cloud) throw new Error('The cloud resolves rights itself');
+  const audit = auditOf(parts, { kind: 'CLOUD' }, cloudNode.privateKey, () =>
+    db.withPlatform(async (tx) => {
+      // Customers with their own server are sealed and verified there. Here is only a copy.
+      const copies = await tx.replicationTenant.findMany({ select: { tenantId: true } });
+      const rows = await tx.tenant.findMany({
+        where: { id: { notIn: copies.map((copy) => copy.tenantId) } },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      return rows.map((row) => row.id);
+    }),
+  );
+  const app = common(entitlements, audit);
   const superAdmin = createSuperAdmin({
     config,
     db,
     cache,
     entitlements: entitlements.cloud,
-    auth,
-    provisionCompany: async (tx, company) => {
-      await provisionCatalog(tx, company);
-      await provisionInventory(tx, company);
+    auth: app.auth,
+    provisionCompany,
+  });
+  const nodes = createCloudNodes({
+    db,
+    cache,
+    store,
+    signer: createBundleSigner(
+      licenseSigning.privateKey,
+      createLicenseSigner(licenseSigning).keyId,
+    ),
+    entitlements: entitlements.cloud,
+    version: config.version,
+  });
+  return { ...app, modules: [...app.modules, superAdmin, nodes] };
+}
+
+/** A customer's server before its activation: one screen, no session, nothing else. */
+export function createSetupSite(
+  parts: AppParts,
+  options: {
+    readonly state: 'NEW' | 'RESTORED';
+    readonly onActivated: () => void;
+    readonly onError: (error: unknown) => void;
+  },
+): Site {
+  const local = localParts(parts);
+  if (local.keys.size === 0) {
+    throw new Error('This release trusts no vendor key: see apps/api/vendor-keys/README.md');
+  }
+  const module = createSetup({
+    ...local,
+    ...options,
+    cache: parts.cache,
+    forServer(server) {
+      const { audit, entitlements, local: licences } = onServer(parts, server);
+      return {
+        entitlements: licences,
+        async takeOver(tx, ctx, from) {
+          const snapshot = await entitlements.snapshots.current(ctx.tenantId, ctx.now);
+          const inCompany = { ...ctx, entitlements: snapshot };
+          await fiscalDz.closeSeries(tx, inCompany, from.nodeId, from.reason);
+          await audit.calls.takeOver(tx, inCompany, from);
+        },
+      };
     },
   });
-  const storage = createFiles({
-    db,
-    store: diskStore(config.storagePath),
-    takeSpace: async (tx, ctx, amount) =>
-      void (await consumeQuota(tx, {
-        snapshot: ctx.entitlements,
-        key: 'storage_mb',
-        fiscalDate: ctx.fiscalDate,
-        amount,
-      })),
-  });
-  const { files } = storage;
-  if (!config.cloudNode) throw new Error('The cloud needs its node key');
-  /** Each module that validates records adds the function that rebuilds them from its rows. */
-  const serializers: ChainSerializer[] = [];
-  const auditIsca = createAuditIsca({
-    db,
-    own: { kind: 'CLOUD' },
-    sealKey: config.cloudNode.privateKey,
-    serializers,
-    rulesetDefects,
-    tenants: () =>
-      db.withPlatform(async (tx) =>
-        (await tx.tenant.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map(
-          (row) => row.id,
-        ),
-      ),
-    clock: () => new Date(),
-  });
-  const audit = auditIsca.calls;
-  const stock = createInventory({ db, audit, fiscal: fiscalDz });
-  const products = createCatalog({
-    db,
-    stock: stock.stock,
-    clients: clientTerms,
-    tva: tvaRatesFrom(fiscalDz),
-  });
-  const sales = createSales({ db, audit, partners: createPartners({}) });
-  serializers.push(...stock.serializers, payrollRunSerializer);
   return {
-    modules: [
-      entitlements.module,
-      auth.module,
-      superAdmin,
-      storage.module,
-      createCompany({ db, files }),
-      auditIsca.module,
-      products.module,
-      stock.module,
-      sales.module,
-      createPayrollHr({ db, files, audit, fiscal: fiscalDz }),
-      createCustomFields({
-        db,
-        company: companyPrintSource(files),
-        // Each module that owns a document adds its source here.
-        sources: {},
-        renderer: config.rendererUrl ? createPdfRenderer({ url: config.rendererUrl }) : null,
-      }),
-    ],
-    sessions: auth.sessions,
-    snapshots: entitlements.snapshots,
-    auth,
-    files,
-    auditIsca: auditIsca.calls,
+    modules: [module],
+    sessions: { readTenant: async () => null, readPlatform: async () => null },
+    snapshots: {
+      current: async () => {
+        throw new AppError('auth.unauthenticated');
+      },
+    },
   };
 }

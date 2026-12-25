@@ -32,6 +32,7 @@ import { ApprovalDialog, approvableBy } from '../shared/approval.js';
 import { ChoiceDialog } from '../shared/choice-dialog.js';
 import { useAutosave } from '../shared/autosave.js';
 import { useNames } from '../shared/names.js';
+import { ChoiceFact, SheetHead } from '../shared/sheet.js';
 import {
   CreditBox,
   modeOf,
@@ -46,7 +47,7 @@ import { followBonus } from './bonus.js';
 import { DetailsDialog } from './details-dialog.js';
 import { KINDS, type DocumentType, type SalesDocument } from './documents.js';
 import { DraftStore, newKey, oneMore, sameGoods, type DraftLine } from './draft.js';
-import { ChainStrip, ClientBlock, HeadFacts, SheetHead } from './head.js';
+import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { toneOf, useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
 
@@ -441,7 +442,7 @@ export function DraftEditor({
               {t(state.error ? 'draft.unsaved' : pending && client ? 'draft.saving' : 'draft.hint')}
             </>
           }
-          client={
+          party={
             choosingClient ? (
               <ClientPicker
                 onChoose={(chosen) => {
@@ -504,24 +505,18 @@ export function DraftEditor({
               }}
               warehouseControl={
                 severalDepots && (
-                  <label className="grid grid-cols-[84px_1fr] items-baseline gap-2">
-                    <span className="text-[13px] text-ink2">{t('head.warehouse')}</span>
-                    <select
-                      className="w-full min-w-0 border-b border-rule bg-transparent py-[3px] font-medium"
-                      value={depotId ?? warehouses.data?.items.find((item) => item.isDefault)?.id}
-                      onChange={(event) => {
-                        store.setHeader({ warehouseId: event.target.value });
-                      }}
-                    >
-                      {warehouses.data?.items
-                        .filter((item) => !item.isArchived && item.canIssue)
-                        .map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {name(item.name, item.nameAr)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                  <ChoiceFact
+                    label={t('head.warehouse')}
+                    value={
+                      depotId ?? warehouses.data?.items.find((item) => item.isDefault)?.id ?? ''
+                    }
+                    options={(warehouses.data?.items ?? [])
+                      .filter((item) => !item.isArchived && item.canIssue)
+                      .map((item) => ({ value: item.id, label: name(item.name, item.nameAr) }))}
+                    onChange={(warehouseId) => {
+                      store.setHeader({ warehouseId });
+                    }}
+                  />
                 )
               }
             />

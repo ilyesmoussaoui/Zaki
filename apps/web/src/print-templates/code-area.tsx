@@ -66,7 +66,7 @@ export function CodeArea({
     <div
       dir="ltr"
       style={CODE_FONT}
-      className="flex min-h-[320px] flex-1 border border-ink3 text-[13px] leading-[20px] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-carbon"
+      className="flex h-[420px] min-h-0 border min-[1100px]:h-auto min-[1100px]:flex-1 border-ink3 text-[13px] leading-[20px] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-carbon"
     >
       <div
         ref={gutter}

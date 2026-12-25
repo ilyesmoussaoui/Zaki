@@ -1,17 +1,8 @@
-import type { TourSection, TourSections } from '@zaki/contracts';
+import type { SectionUpdate, TourSections } from '@zaki/contracts';
 import { D } from '@zaki/fiscal-engine';
 import { uuidv7 } from './id.js';
 import type { DeviceState } from './records.js';
 import type { Engine } from './writer.js';
-
-/** One part of the preparation as the office sends it. */
-export type SectionUpdate = {
-  readonly [K in TourSection]: {
-    readonly name: K;
-    readonly hash: string;
-    readonly data: TourSections[K];
-  };
-}[TourSection];
 
 /** Hashes of what the phone already has, so only the rest travels. */
 export const knownSections = async (engine: Engine): Promise<Record<string, string>> =>

@@ -11,5 +11,6 @@ export * from './treasury.js';
 export { prints, printTemplates } from './printing.js';
 export { customFields } from './custom-fields.js';
 export * from './payroll.js';
+export * from './accounting.js';
 export * from './fiscal.js';
 export * from './audit.js';

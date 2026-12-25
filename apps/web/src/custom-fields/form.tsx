@@ -20,6 +20,7 @@ import { useState, type ReactNode } from 'react';
 import { useApi } from '../api.js';
 import { compare } from '../decimal.js';
 import { useSession } from '../session.js';
+import { FULL, HALF, Part } from '../shared/form.js';
 import { useNames } from '../shared/names.js';
 import { useT, type T } from './messages.js';
 
@@ -28,7 +29,7 @@ import { useT, type T } from './messages.js';
  *
  *     const custom = useCustomFields('PARTNER', client);
  *     <CustomFieldsPart form={custom} error={update.error} readOnly={!mayEdit} />
- *     if (custom.check()) update.mutate({ body: { ...changes, ...custom.body } });
+ *     if (form.check() && custom.check()) update.mutate({ body: { ...changes, ...custom.body } });
  *
  * With no field, or without the feature, it shows nothing and sends nothing.
  */
@@ -75,6 +76,8 @@ export function useFieldsForm(
   const start = (field: CustomField) => (saved ? (saved[field.key] ?? null) : field.defaultValue);
 
   const changed = fields.filter((field) => {
+    // On a new record, an emptied field must be sent: left out, it takes the proposed value.
+    if (!saved && field.key in typed) return true;
     const now = JSON.stringify(toWire(field, value(field)));
     return now !== JSON.stringify(saved?.[field.key] ?? null);
   });
@@ -94,6 +97,8 @@ export function useFieldsForm(
     // A value that was only proposed is no work to lose.
     isDirty: changed.some((field) => field.key in typed),
     check: () => {
+      // An old record without a field that became required can still change its price.
+      if (saved && changed.length === 0) return true;
       setChecked(true);
       const isRight = fields.every((field) => problemIn(t, field, value(field), isDraft) === null);
       if (!isRight) focusFirstProblem();
@@ -216,17 +221,17 @@ export function CustomFieldsInputs({
   });
 }
 
-/** With its own title, or nothing at all. */
-export function CustomFieldsPart({
-  part,
-  ...inputs
-}: Parameters<typeof CustomFieldsInputs>[0] & {
-  /** The titled part of the form it goes into. */
-  part: (title: string, children: ReactNode) => ReactNode;
-}) {
+/** A part of a full-page form, or nothing at all. */
+export function CustomFieldsPart(
+  inputs: Pick<Parameters<typeof CustomFieldsInputs>[0], 'form' | 'error' | 'readOnly'>,
+) {
   const t = useT();
   if (inputs.form.fields.length === 0) return null;
-  return part(t('form.title'), <CustomFieldsInputs {...inputs} />);
+  return (
+    <Part title={t('form.title')}>
+      <CustomFieldsInputs {...inputs} half={HALF} full={FULL} />
+    </Part>
+  );
 }
 
 export function CustomFieldInput({

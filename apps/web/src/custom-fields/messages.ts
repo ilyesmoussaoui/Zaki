@@ -69,7 +69,7 @@ const fr = {
   'edit.key': 'Nom dans les modèles d’impression',
   'edit.retire': 'Retirer',
 
-  'form.title': 'Autres informations',
+  'form.title': 'Champs personnalisés',
   'form.choose': 'Choisir',
   'form.empty': 'Non renseigné',
   'form.choice': 'Ce choix n’existe plus.',
@@ -144,7 +144,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'edit.key': 'الاسم في نماذج الطباعة',
   'edit.retire': 'سحب',
 
-  'form.title': 'معلومات أخرى',
+  'form.title': 'الحقول المخصصة',
   'form.choose': 'اختر',
   'form.empty': 'غير مذكور',
   'form.choice': 'هذا الخيار لم يعد موجودا.',

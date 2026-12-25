@@ -3,6 +3,7 @@ import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
+import { purchases } from './purchases/index.js';
 import { sales } from './sales/index.js';
 import { stock } from './stock/index.js';
 
@@ -25,6 +26,7 @@ const settings: AreaScreens = {
 export const SCREENS: Partial<AreaScreens> = {
   ...settings,
   ...sales,
+  ...purchases,
   ...stock,
   ...clients,
   ...customFields,
