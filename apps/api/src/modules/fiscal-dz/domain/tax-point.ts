@@ -19,6 +19,8 @@ export function declaredPeriod(
 }
 
 export interface PurchaseTax {
+  /** Paid to customs. The declaration (D10) is the proof, and customs have no NIF to show. */
+  readonly isImport: boolean;
   readonly documentNumber: string | null;
   readonly documentDate: IsoDate | null;
   readonly supplier: {
@@ -39,7 +41,9 @@ export function deductionRefusal(
 ): NonDeductibleReason | null {
   if (tax.refused) return tax.refused;
   const { supplier } = tax;
-  const identity = [supplier.name, supplier.nif, supplier.address, tax.documentNumber];
+  const identity = tax.isImport
+    ? [tax.documentNumber]
+    : [supplier.name, supplier.nif, supplier.address, tax.documentNumber];
   if (!tax.documentDate || identity.some((value) => !value?.trim())) return 'MISSING_IDENTITY';
   if (declared.slice(0, 7) > catchUpDeadline(content, tax.documentDate).lastPeriod) {
     return 'EXPIRED';

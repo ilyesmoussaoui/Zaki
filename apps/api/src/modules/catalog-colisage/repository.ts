@@ -108,17 +108,24 @@ export async function findPackagingByBarcode(
 }
 
 export interface FamilyFacts {
+  readonly nameFr: string;
+  readonly nameAr: string | null;
   readonly parentId: string | null;
   readonly minMarginRate: string | null;
 }
 export async function familyTree(tx: TenantTx): Promise<Map<string, FamilyFacts>> {
   const rows = await tx.productFamily.findMany({
-    select: { id: true, parentId: true, minMarginRate: true },
+    select: { id: true, nameFr: true, nameAr: true, parentId: true, minMarginRate: true },
   });
   return new Map(
     rows.map((row) => [
       row.id,
-      { parentId: row.parentId, minMarginRate: row.minMarginRate?.toFixed(4) ?? null },
+      {
+        nameFr: row.nameFr,
+        nameAr: row.nameAr,
+        parentId: row.parentId,
+        minMarginRate: row.minMarginRate?.toFixed(4) ?? null,
+      },
     ]),
   );
 }

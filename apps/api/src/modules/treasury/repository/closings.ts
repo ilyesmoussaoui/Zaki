@@ -252,3 +252,21 @@ export async function listClosings(
     nextCursor,
   };
 }
+
+/** Days of a cashbox with cash movements that no closing covers. */
+export async function openCashDays(
+  tx: TenantTx,
+  dossierId: string,
+  { from, to }: { readonly from: string; readonly to: string },
+): Promise<number> {
+  const days = await tx.treasuryTransaction.groupBy({
+    by: ['accountId', 'transactionDate'],
+    where: {
+      dossierId,
+      closingId: null,
+      transactionDate: { gte: toDbDate(from), lte: toDbDate(to) },
+      account: { kind: 'CASHBOX' },
+    },
+  });
+  return days.length;
+}

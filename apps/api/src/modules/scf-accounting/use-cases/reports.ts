@@ -63,10 +63,11 @@ export function getLedger(
   });
 }
 
-/** A figure may still move: some month is open, or an operation waits to be posted. */
+/** A figure may still move: some month is not locked, as a closed one can be reopened, or an operation waits. */
 async function isProvisional(tx: TenantTx, c: repo.Company, { from, to }: Range): Promise<boolean> {
   const periods = await repo.findPeriods(tx, c);
-  if (periods.some((p) => p.startsOn <= to && p.endsOn >= from && p.status === 'OPEN')) return true;
+  if (periods.some((p) => p.startsOn <= to && p.endsOn >= from && p.status !== 'LOCKED'))
+    return true;
   const waiting = await tx.accountingFact.count({
     where: {
       dossierId: c.dossierId,

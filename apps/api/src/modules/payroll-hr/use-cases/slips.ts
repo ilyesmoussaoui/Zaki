@@ -1,4 +1,4 @@
-import { D, Decimal, toAmount, type LegalRuleset } from '@zaki/fiscal-engine';
+import { D, Decimal, toAmount, ZERO, type LegalRuleset } from '@zaki/fiscal-engine';
 import type { Prisma } from '../../../platform/database/index.js';
 import {
   exact,
@@ -32,6 +32,7 @@ export interface ComputedSlip {
   readonly figures: SlipFigures;
   readonly variables: Readonly<Record<string, string>>;
   readonly issues: readonly SlipIssue[];
+  readonly paysCommissions: boolean;
 }
 
 const identityOf = ({ row, contract }: StaffMember): SlipIdentity => ({
@@ -99,6 +100,7 @@ export async function computeMonth(
   ruleset: LegalRuleset,
   rules: TimeRules,
   standing: ReadonlyMap<string, SlipFigures> | null,
+  commissions: ReadonlyMap<string, Decimal>,
 ): Promise<{ slips: ComputedSlip[]; withoutContract: StaffMember[] }> {
   const { tenantId, dossierId } = scope;
   const [from, to] = [firstDay(month), lastDay(month)];
@@ -175,6 +177,7 @@ export async function computeMonth(
         ...common.filter((item) => !own.has(item.id)).map((item) => applied(item, undefined)),
         ...[...own.values()].map((assignment) => applied(assignment.payItem, assignment)),
       ],
+      commissions: commissions.get(row.id) ?? ZERO,
       advances: standing ? kept : (advances.get(row.id) ?? []),
       keepAdvances: standing !== null,
     });
@@ -185,6 +188,7 @@ export async function computeMonth(
         identity: identityOf(member),
         figures: figuresOf(slip),
         variables: slip.variables,
+        paysCommissions: slip.paysCommissions,
         issues: [...slip.issues, ...contractIssues(member, month)],
       },
     ];
@@ -269,7 +273,7 @@ export async function standingMonth(
   tx: TenantTx,
   { tenantId, dossierId }: Scope,
   month: Period,
-): Promise<Map<string, { figures: SlipFigures; last: StoredSlip }>> {
+): Promise<Map<string, { figures: SlipFigures; commissions: Decimal; last: StoredSlip }>> {
   const rows = await tx.payslip.findMany({
     where: {
       tenantId,
@@ -285,8 +289,11 @@ export async function standingMonth(
   }
   return new Map(
     [...byEmployee].flatMap(([id, slips]) => {
-      const last = slips.at(-1);
-      return last ? [[id, { figures: addUp(slips.map(figuresFrom)), last }] as const] : [];
+      const [first, last] = [slips[0], slips.at(-1)];
+      if (!first || !last) return [];
+      // Commissions are paid once, by the ordinary run. A correction only repeats them.
+      const commissions = D(computationFrom(first).variables.COMMISSIONS ?? '0');
+      return [[id, { figures: addUp(slips.map(figuresFrom)), commissions, last }] as const];
     }),
   );
 }

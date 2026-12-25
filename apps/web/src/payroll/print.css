@@ -1,0 +1,22 @@
+/* The printer gets the paper alone, without the desk around it. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body:has(> .payslip-print) > :not(.payslip-print) {
+    display: none !important;
+  }
+  .payslip-print > * {
+    break-after: page;
+    break-inside: avoid;
+  }
+  .payslip-print > *:last-child {
+    break-after: auto;
+  }
+}
+@media screen {
+  .payslip-print {
+    display: none;
+  }
+}

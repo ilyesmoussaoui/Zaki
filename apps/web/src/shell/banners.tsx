@@ -2,7 +2,7 @@ import { algiersDate, formatDate, formatInstant } from '@zaki/i18n';
 import { Notice } from '@zaki/ui';
 import { useEffect } from 'react';
 import { call, session } from '../api.js';
-import { useReachable } from '../connection.js';
+import { useCopyDate, useReachable } from '../connection.js';
 import { useT } from '../messages.js';
 import { useSession } from '../session.js';
 
@@ -12,6 +12,7 @@ const RETRY_MS = 5000;
 export function Banners() {
   const t = useT();
   const reachable = useReachable();
+  const copyDate = useCopyDate();
   const { me, access } = useSession();
   const { lifecycle, license } = access.snapshot;
 
@@ -45,7 +46,9 @@ export function Banners() {
     <>
       {!reachable && (
         <Notice tone="offline" className="px-4" title={t('banner.offline')}>
-          {t('banner.offlineHint')}
+          {copyDate
+            ? t('banner.offlineCopy', { time: formatInstant(copyDate.toISOString()) })
+            : t('banner.offlineHint')}
         </Notice>
       )}
       {me.impersonation && (

@@ -3,7 +3,7 @@ import type { DossierContext, ValidationScope } from '../../platform/kernel/inde
 import type { AuditIsca } from '../audit-isca/index.js';
 import type { Catalog } from '../catalog-colisage/index.js';
 import type { FiscalDz } from '../fiscal-dz/index.js';
-import type { Inventory } from '../inventory/index.js';
+import type { Inventory, PackagingDeposits } from '../inventory/index.js';
 import type { Partners } from '../partners/index.js';
 
 export interface SalesDeps {
@@ -11,6 +11,8 @@ export interface SalesDeps {
   readonly partners: Partners;
   readonly catalog: Catalog;
   readonly inventory: Inventory;
+  /** Returnable crates and bottles. Answers zero while `packaging_deposits` is off. */
+  readonly deposits: PackagingDeposits;
   readonly fiscal: FiscalDz;
   readonly audit: AuditIsca;
   readonly quota: InvoiceQuotaPort;

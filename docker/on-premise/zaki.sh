@@ -17,11 +17,12 @@ confirm() {
   read -r -p "$1 [yes/no] " answer
   [ "$answer" = yes ] || fail 'Nothing was changed.'
 }
-backup_job() { docker compose run --rm --no-deps -T backup /bin/sh /backup.sh "$@"; }
+backup_job() { docker compose run --rm --no-deps -T backup "$@"; }
 installed() { [ -f .env ] || fail 'Zaki is not installed here. Run: ./zaki.sh install'; }
 
 check_machine() {
   command -v docker > /dev/null || fail 'Docker is missing. See https://docs.docker.com/engine/install/'
+  command -v openssl > /dev/null || fail 'openssl is missing. Install the package of that name.'
   docker info > /dev/null 2>&1 || fail 'Docker is not running, or this user may not use it.'
   docker compose version > /dev/null 2>&1 || fail 'The "docker compose" plugin is missing.'
   local memory disk
@@ -77,9 +78,10 @@ EOF
   load_images
   say 'Starting'
   start
-  cmd_certificate > /dev/null || true
   say "Zaki is running. Open https://$address and type the activation code."
-  echo "Browsers trust it once zaki-certificate.crt is installed on each computer."
+  echo "In the desktop application, type $address and compare the code below."
+  echo "A browser trusts the server once this certificate is installed on its computer:"
+  cmd_certificate
   echo "Backups go to $(pwd)/backups every night at 21:00. Set BACKUP_DIR in .env to a second disk."
 }
 
@@ -171,6 +173,9 @@ cmd_certificate() {
   installed
   docker compose exec -T web cat /data/caddy/pki/authorities/local/root.crt > zaki-certificate.crt
   echo "$(pwd)/zaki-certificate.crt"
+  # The desktop application shows the same code, so that nobody connects to a false server.
+  echo "Code of this server: $(openssl x509 -in zaki-certificate.crt -outform DER |
+    openssl dgst -sha256 -r | cut -c1-20 | tr a-f A-F | sed 's/..../& /g')"
 }
 
 cmd_logs() { installed; docker compose logs --tail 200 "$@"; }
@@ -183,7 +188,7 @@ cmd_help() {
 ./zaki.sh restore <backup name>   puts a backup back; the server then needs a new activation code
 ./zaki.sh restore from-cloud      fills this server again from the cloud's copy
 ./zaki.sh update <folder>         installs a new version; returns to the old one if it fails
-./zaki.sh certificate             writes the certificate to install on the computers
+./zaki.sh certificate             writes the certificate for browsers, and shows the server's code
 ./zaki.sh logs [service]          the last messages, for your vendor
 EOF
 }
