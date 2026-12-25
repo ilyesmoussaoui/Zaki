@@ -36,7 +36,7 @@ import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { LedgerPage, PagedTable } from '../shared/ledger.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { useWarehouses } from './levels.js';
+import { useWarehouses } from './use-warehouses.js';
 import { useT } from './messages.js';
 import { inPacks } from './packs.js';
 
