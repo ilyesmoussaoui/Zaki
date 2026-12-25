@@ -28,11 +28,12 @@ import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { useNames } from '../shared/names.js';
+import { SheetHead } from '../shared/sheet.js';
 import { TotalsLines } from './aside.js';
 import { hrefOf, NEXT, type SalesDocument } from './documents.js';
 import { lineFrom } from './draft.js';
 import type { Receipt } from './editor.js';
-import { ChainStrip, ClientBlock, HeadFacts, SheetHead } from './head.js';
+import { ChainStrip, ClientBlock, HeadFacts } from './head.js';
 import { useLineColumns, type LineRow } from './lines.js';
 import { useT } from './messages.js';
 import { DocumentStatus } from './status.js';
@@ -221,7 +222,7 @@ export function DocumentView({
               )}
             </>
           }
-          client={
+          party={
             <ClientBlock
               client={record.data}
               fallback={{ name: document.clientName, nameAr: document.clientNameAr }}

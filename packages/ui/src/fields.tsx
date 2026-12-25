@@ -158,9 +158,7 @@ export function SearchField({
   const t = useCommonT();
   const input = useRef<HTMLInputElement>(null);
   useShortcuts(
-    quiet
-      ? []
-      : [{ combo: 'F2', label: t('action.search'), run: () => input.current?.focus() }],
+    quiet ? [] : [{ combo: 'F2', label: t('action.search'), run: () => input.current?.focus() }],
   );
   return (
     <label className="relative min-w-[240px] flex-1">
