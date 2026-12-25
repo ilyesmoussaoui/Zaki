@@ -188,7 +188,9 @@ export const customerServer = z.object({
   report: serverReport.nullable(),
 });
 /** `code` is shown once and stored nowhere. */
-const withCode = customerServer.extend({ activation: z.object({ code: z.string(), expiresAt: instant }) });
+const withCode = customerServer.extend({
+  activation: z.object({ code: z.string(), expiresAt: instant }),
+});
 const serverParams = idParams.extend({ serverId: uuid });
 
 export const servers = {

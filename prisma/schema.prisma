@@ -7080,6 +7080,8 @@ model ReplicationTenant {
   lastContactAt DateTime?       @map("last_contact_at") @db.Timestamptz(3)
   /// Health of the server: version, last backup, disk space
   report        Json?           @db.JsonB
+  /// Copying starts when every transaction that began before this one has ended
+  startedXid    Unsupported("xid8") @default(dbgenerated("pg_current_xact_id()")) @map("started_xid")
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -7151,6 +7153,9 @@ model NodeEnrollment {
   graceDays      Int       @map("grace_days")
   /// The lost server whose records the new one takes over
   replacesNodeId String?   @map("replaces_node_id") @db.Uuid
+  /// Where the lost server's batches ended in the cloud
+  replacedSeq    BigInt?   @map("replaced_seq")
+  replacedHash   String?   @map("replaced_hash") @db.Char(64)
   createdById    String    @map("created_by_id") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 

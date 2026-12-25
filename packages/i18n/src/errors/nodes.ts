@@ -32,9 +32,9 @@ export const nodesErrorMessages: Catalogs<typeof fr> = {
     'errors.node.file_invalid': 'هذا الملف تالف أو غير مخصص لهذا الخادم.',
     'errors.node.backup_behind_cloud':
       'في السحابة بيانات أحدث من هذه النسخة الاحتياطية. استعد البيانات من السحابة.',
-    'errors.node.backup_diverged':
-      'هذه النسخة الاحتياطية لا تطابق بيانات السحابة. اتصل بالمورّد.',
-    'errors.tenant.managed_by_server': 'تُدار هذه الشركة من خادمها الخاص. قم بالتعديل على ذلك الخادم.',
+    'errors.node.backup_diverged': 'هذه النسخة الاحتياطية لا تطابق بيانات السحابة. اتصل بالمورّد.',
+    'errors.tenant.managed_by_server':
+      'تُدار هذه الشركة من خادمها الخاص. قم بالتعديل على ذلك الخادم.',
     'errors.node.batch_out_of_order': 'إرسال ناقص: تنتظر السحابة الإرسال رقم {expected}.',
     'errors.node.diverged': 'لم يعد الخادم والسحابة متطابقين. اتصل بالمورّد.',
     'errors.node.batch_refused':

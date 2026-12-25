@@ -17,6 +17,7 @@ CREATE TABLE "replication_tenants" (
     "bundle_hash" CHAR(64),
     "last_contact_at" TIMESTAMPTZ(3),
     "report" JSONB,
+    "started_xid" xid8 NOT NULL DEFAULT pg_current_xact_id(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -65,6 +66,8 @@ CREATE TABLE "node_enrollments" (
     "license_days" INTEGER NOT NULL,
     "grace_days" INTEGER NOT NULL,
     "replaces_node_id" UUID,
+    "replaced_seq" BIGINT,
+    "replaced_hash" CHAR(64),
     "created_by_id" UUID NOT NULL,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
