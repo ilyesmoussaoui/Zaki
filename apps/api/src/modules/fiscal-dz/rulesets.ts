@@ -1,4 +1,10 @@
-import { rulesetHash, toAmount, type LegalRuleset, type RulesetContent } from '@zaki/fiscal-engine';
+import {
+  rulesetHash,
+  toAmount,
+  type Finding,
+  type LegalRuleset,
+  type RulesetContent,
+} from '@zaki/fiscal-engine';
 import type { Prisma, TenantTx } from '../../platform/database/index.js';
 import { AppError } from '../../platform/kernel/index.js';
 import { fromDbDate, toDbDate, type IsoDate } from './domain/dates.js';
@@ -62,7 +68,7 @@ export const toContent = (row: Row): RulesetContent => ({
   })),
 });
 
-function toRuleset(row: Row): LegalRuleset {
+function read(row: Row) {
   const content = toContent(row);
   const header = {
     code: row.code,
@@ -71,12 +77,16 @@ function toRuleset(row: Row): LegalRuleset {
     effectiveFrom: fromDbDate(row.effectiveFrom),
     effectiveTo: row.effectiveTo && fromDbDate(row.effectiveTo),
   };
-  const contentSha256 = rulesetHash(header, content);
+  return { id: row.id, ...header, ...content, contentSha256: rulesetHash(header, content) };
+}
+
+function toRuleset(row: Row): LegalRuleset {
+  const ruleset = read(row);
   // Rates that no longer match what was published must not reach an invoice.
-  if (contentSha256 !== row.contentSha256) {
+  if (ruleset.contentSha256 !== row.contentSha256) {
     throw new AppError('fiscal.ruleset_invalid', { params: { code: row.code } });
   }
-  return { id: row.id, ...header, ...content, contentSha256 };
+  return ruleset;
 }
 
 /**
@@ -105,4 +115,30 @@ export async function rulesetById(tx: TenantTx, id: string): Promise<LegalRulese
   });
   if (!row) throw new AppError('resource.not_found');
   return toRuleset(row);
+}
+
+/** Published rulesets whose stored rates no longer give the published hash. */
+export async function rulesetDefects(tx: TenantTx): Promise<Finding[]> {
+  const rows = await tx.legalRuleset.findMany({
+    where: { status: { not: 'DRAFT' } },
+    include: rulesetParts,
+    orderBy: [{ code: 'asc' }, { version: 'asc' }],
+  });
+  return rows.flatMap((row) => {
+    const { code, version, contentSha256: found } = read(row);
+    if (found === row.contentSha256) return [];
+    return [
+      {
+        code: 'RULESET_MISMATCH' as const,
+        sequenceNo: null,
+        recordType: null,
+        recordId: row.id,
+        detail: {
+          ruleset: `${code} v${version}`,
+          expected: row.contentSha256 ?? '',
+          found,
+        },
+      },
+    ];
+  });
 }

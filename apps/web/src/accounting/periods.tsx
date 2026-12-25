@@ -21,7 +21,7 @@ import { useAction, useApi } from '../api.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { AFTER_ENTRY } from './entry-page.js';
+import { AFTER_ENTRY } from './after-entry.js';
 import { useT } from './messages.js';
 import { Money, PeriodChip, useExport } from './parts.js';
 import { entryHref, JOURNALS, ledgerHref } from './paths.js';

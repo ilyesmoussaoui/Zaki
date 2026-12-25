@@ -24,33 +24,12 @@ import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { useSession } from '../session.js';
 import { BookTable } from './book-table.js';
+import { AFTER_ENTRY, useLeave } from './after-entry.js';
 import { EntryEditor } from './entry-editor.js';
 import { useT } from './messages.js';
 import { Clip, AccountName, Money } from './parts.js';
-import { entryHref, JOURNALS, ledgerHref } from './paths.js';
+import { entryHref, ledgerHref } from './paths.js';
 import type { Books } from './range.js';
-
-export const AFTER_ENTRY = [
-  api.journalEntries.list,
-  api.journalEntries.get,
-  api.accountingPeriods.years,
-  api.accountingControls.get,
-  api.accountLedger.get,
-  api.trialBalance.get,
-  api.trialBalance.partners,
-  api.lettering.lines,
-  api.lettering.partners,
-  api.financialStatements.get,
-];
-
-/** Back to the page the entry was opened from, which may be the ledger or the balance. */
-export function useLeave() {
-  const [, navigate] = useLocation();
-  return () => {
-    if (window.history.length > 1 && window.history.state !== null) window.history.back();
-    else navigate(JOURNALS);
-  };
-}
 
 export function EntryPage({ id, books }: { id: string; books: Books }) {
   const { can } = useSession();

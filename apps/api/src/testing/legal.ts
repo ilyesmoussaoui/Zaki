@@ -1,7 +1,12 @@
 import { rulesetHash } from '@zaki/fiscal-engine';
 import type { EntitlementSnapshot } from '@zaki/contracts';
+import { generateKeyPairSync } from 'node:crypto';
+import { createAuditIsca, type AuditIscaModule } from '../modules/audit-isca/index.js';
+import { CHAIN_SERIALIZERS } from '../erp.js';
+import { rulesetDefects } from '../modules/fiscal-dz/index.js';
 import { rulesetParts, toContent } from '../modules/fiscal-dz/rulesets.js';
 import { fiscalDateOf, type DossierContext } from '../platform/kernel/index.js';
+import type { Database } from '../platform/database/index.js';
 import type { TestDatabase } from './database.js';
 import { newId, type TestTenant } from './fixtures.js';
 
@@ -61,4 +66,20 @@ export function dossierContext(
     fiscalDate: fiscalDateOf(now),
     entitlements: entitlements ?? ({} as EntitlementSnapshot),
   };
+}
+
+/** The real chain module, on a cloud server that looks after every customer of the database. */
+export function testAuditIsca(db: Database, options: { clock?: () => Date } = {}): AuditIscaModule {
+  return createAuditIsca({
+    db,
+    own: { kind: 'CLOUD' },
+    sealKey: generateKeyPairSync('ed25519').privateKey,
+    serializers: CHAIN_SERIALIZERS,
+    rulesetDefects,
+    tenants: () =>
+      db.withPlatform(async (tx) =>
+        (await tx.tenant.findMany({ select: { id: true } })).map((row) => row.id),
+      ),
+    clock: options.clock ?? (() => new Date()),
+  });
 }

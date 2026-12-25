@@ -198,6 +198,14 @@ const fr = {
     one: '{count} tournée n’est pas clôturée.',
     other: '{count} tournées ne sont pas clôturées.',
   },
+  'preflight.enable_check_portfolio.checks_waiting': {
+    one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
+    other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
+  },
+  'preflight.scf_accounting.open_period': {
+    one: '{count} mois comptable n’est pas verrouillé.',
+    other: '{count} mois comptables ne sont pas verrouillés.',
+  },
   'preflight.not_checked':
     'Aucune vérification automatique pour ce module : assurez-vous que le client n’a rien en cours.',
   'preflight.other': {
@@ -774,6 +782,20 @@ const app: Catalogs<typeof fr> = {
       many: '{count} جولة لم تُقفل.',
       other: '{count} جولة لم تُقفل.',
     },
+    'preflight.enable_check_portfolio.checks_waiting': {
+      one: 'صك أو سفتجة واحدة لم تُحصّل ولم تُرجع بعد.',
+      two: 'صكّان أو سفتجتان لم تُحصّلا ولم تُرجعا بعد.',
+      few: '{count} صكوك أو سفاتج لم تُحصّل ولم تُرجع بعد.',
+      many: '{count} صكا أو سفتجة لم تُحصّل ولم تُرجع بعد.',
+      other: '{count} صك أو سفتجة لم تُحصّل ولم تُرجع بعد.',
+    },
+    'preflight.scf_accounting.open_period': {
+      one: 'شهر محاسبي واحد غير مؤمّن.',
+      two: 'شهران محاسبيان غير مؤمّنين.',
+      few: '{count} أشهر محاسبية غير مؤمّنة.',
+      many: '{count} شهرا محاسبيا غير مؤمّن.',
+      other: '{count} شهر محاسبي غير مؤمّن.',
+    },
     'preflight.not_checked': 'لا يوجد تحقق آلي لهذه الوحدة: تأكد أن لا شيء قيد التنفيذ عند الزبون.',
     'preflight.other': {
       one: '{module}: عنصر واحد قيد التنفيذ.',
@@ -1349,4 +1371,8 @@ export type T = Translator<typeof source>;
 export const useT = createUseT(messages);
 
 /** Blockers and warnings with a sentence of their own. */
-export const preflightKeys = ['preflight.cash_van_dsd.open_tour'] as const;
+export const preflightKeys = [
+  'preflight.cash_van_dsd.open_tour',
+  'preflight.enable_check_portfolio.checks_waiting',
+  'preflight.scf_accounting.open_period',
+] as const;

@@ -10,6 +10,47 @@ export interface Catalog {
    * validation. Bonus goods come back separately: the caller adds them as their own lines.
    */
   price(tx: TenantTx, ctx: DossierContext, request: PriceRequest): Promise<PriceResult>;
+
+  /** The same rules worked out ahead, for a van that sells without network. */
+  tariffsFor(tx: TenantTx, ctx: DossierContext, request: TariffRequest): Promise<Tariffs>;
+}
+
+export interface TariffRequest {
+  readonly date: string;
+  readonly clients: readonly { readonly partnerId: string; readonly priceTierId: string | null }[];
+  readonly productIds: readonly string[];
+}
+export interface Tariffs {
+  readonly tariffs: readonly Tariff[];
+  /** Tariff of each client. */
+  readonly tariffOf: ReadonlyMap<string, string>;
+}
+/** `steps` feed `priceLine()` of the fiscal engine as one source, `promotions` as its offers. */
+export interface Tariff {
+  readonly id: string;
+  readonly prices: readonly {
+    readonly packagingId: string;
+    /** Rising quantities. The last one reached applies. */
+    readonly steps: readonly {
+      readonly minQuantity: string;
+      readonly unitPriceHt: string;
+      readonly discountRate: string;
+      readonly priceListItemId: string | null;
+    }[];
+  }[];
+  readonly promotions: readonly {
+    readonly id: string;
+    readonly kind: $Enums.PromotionKind;
+    readonly productId: string;
+    /** Packaging that is counted. Null: base units. */
+    readonly packagingId: string | null;
+    readonly buyQuantity: string;
+    readonly freeProductId: string | null;
+    readonly freePackagingId: string | null;
+    readonly freeQuantity: string | null;
+    readonly discountValue: string | null;
+    readonly isRepeatable: boolean;
+  }[];
 }
 
 export interface ProductFacts {

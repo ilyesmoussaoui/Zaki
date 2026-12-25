@@ -1,6 +1,6 @@
 # partners
 
-Clients and suppliers as legal persons, and the money owed in both directions. Sales adds the client's commercial terms, purchasing the supplier's.
+Clients and suppliers as legal persons, and the money owed in both directions. Sales adds the client's commercial terms, purchasing the supplier's. `createPartners({ CUSTOMER, SUPPLIER })` takes the listener that follows the settlement of each side's documents.
 
 | | |
 |---|---|

@@ -49,7 +49,11 @@ export function FactQueue({ books }: { books: Books }) {
   const mayPost = can(api.accountingFacts.post);
 
   const problemText = ({ problem }: Api.AccountingFact) =>
-    problem && t(`errors.${isErrorCode(problem.code) ? problem.code : 'server.unexpected'}`);
+    problem &&
+    t.fromServer(
+      `errors.${isErrorCode(problem.code) ? problem.code : 'server.unexpected'}`,
+      problem.params,
+    );
   const refresh = () =>
     Promise.all(
       AFTER_POSTING.map((endpoint) => client.invalidateQueries({ queryKey: keyOf(endpoint) })),

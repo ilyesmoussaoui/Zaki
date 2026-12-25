@@ -29,7 +29,7 @@ import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { useNames } from '../shared/names.js';
 import { PrimaryAction } from '../shell/primary-action.js';
-import { AFTER_ENTRY, useLeave } from './entry-page.js';
+import { AFTER_ENTRY, useLeave } from './after-entry.js';
 import { useT } from './messages.js';
 import { AccountName, AccountPicker, Money } from './parts.js';
 import { entryHref, JOURNALS } from './paths.js';
