@@ -1,6 +1,7 @@
 import type { api, BodyOf } from '@zaki/contracts';
 import {
   g50FilingPayload,
+  sum,
   toAmount,
   type G50FilingRecord,
   type LegalRuleset,
@@ -323,6 +324,13 @@ export async function file(
       period: month,
       tvaCollected: t.collected,
       tvaDeductible: toAmount(now.m.computed.totals.deductible.plus(t.deductibleLate)),
+      tvaDeductibleCapitalGoods: toAmount(
+        sum(
+          now.m.groups
+            .filter((g) => g.kind === 'TVA_DEDUCTIBLE' && g.isDeductible && g.isCapitalGood)
+            .map((g) => g.amount),
+        ),
+      ),
       tvaRegularisation: t.regularisation,
       creditBroughtForward: t.creditBroughtForward,
       creditCarriedForward: t.creditCarriedForward,
