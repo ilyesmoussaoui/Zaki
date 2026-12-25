@@ -186,8 +186,8 @@ export type Packaging = z.infer<typeof packaging>;
  */
 export const packagingInput = z.object({
   /**
-   * Set to keep an existing level. Its quantity can then no longer change, because prices and
-   * documents refer to it: leave the level out and send a new one instead.
+   * Set to keep an existing level. Its size in base units can no longer change, because prices
+   * and documents refer to it: leave the level out and send a new one instead.
    */
   id: uuid.optional(),
   level: packagingLevel,
@@ -348,14 +348,20 @@ export const products = {
     status: 201,
     idempotent: true,
   }),
-  /** `packagings`, when sent, is the complete new set. A level left out is retired. */
+  /**
+   * `packagings`, when sent, is the complete new set. A level left out is retired. The kind and
+   * the base unit never change: stock already recorded would mean something else.
+   */
   update: endpoint({
     id: 'products.update',
     method: 'PATCH',
     path: '/api/v1/products/:id',
     access: manageProducts,
     params: idParams,
-    body: productInput.partial().extend({ packagings: packagingsInput.optional(), version }),
+    body: productInput
+      .omit({ kind: true, baseUnitId: true })
+      .partial()
+      .extend({ packagings: packagingsInput.optional(), version }),
     response: product,
   }),
   /** Blocked: no longer sold or bought, still counted. Archived: also hidden from lists. */

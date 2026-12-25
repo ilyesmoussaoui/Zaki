@@ -49,6 +49,7 @@ export const printParty = z.object({
   bankAccount: text,
 });
 export type PrintParty = z.infer<typeof printParty>;
+export type PrintPartyInput = z.input<typeof printParty>;
 
 /** Position and hash in the audit chain. `null` on a draft or a document that is not chained. */
 export const printProof = z

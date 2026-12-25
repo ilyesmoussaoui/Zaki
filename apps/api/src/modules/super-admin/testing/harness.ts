@@ -63,6 +63,7 @@ export async function startSuperAdmin(startAt = '2026-06-15T09:00:00Z') {
     db: t.db,
     cache,
     entitlements,
+    provisionCompany: async () => undefined,
     auth: {
       provisionTenant: auth.provisionTenant,
       // Enrolling an authenticator is auth-rbac's business. Here one code is right.

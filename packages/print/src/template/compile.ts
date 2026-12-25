@@ -13,6 +13,7 @@ const TAGS = new Set([
   ...['table', 'caption', 'colgroup', 'col', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
   ...['dl', 'dt', 'dd', 'ul', 'ol', 'li'],
 ]);
+const TABLE_PART = /<(caption|colgroup|col|thead|tbody|tfoot|tr|th|td)\b/gi;
 const VOID_TAGS = new Set(['br', 'hr', 'col']);
 
 /** Attribute names with the values they may hold. Anything else is refused. */
@@ -98,6 +99,7 @@ export function compileTemplate(html: string, checkStyle?: StyleChecker): Compil
     },
   });
 
+  let tableParts = 0;
   const convert = (node: Tree.ChildNode, depth: number): TemplateNode | null => {
     const line = node.sourceCodeLocation?.startLine ?? null;
     if (node.nodeName === '#comment') return null;
@@ -113,6 +115,8 @@ export function compileTemplate(html: string, checkStyle?: StyleChecker): Compil
       report('HTML_MALFORMED', 'nesting-too-deep', line);
       return null;
     }
+
+    if (node.sourceCodeLocation && `<${node.tagName}`.match(TABLE_PART)) tableParts += 1;
 
     const attributes: [string, string][] = [];
     const directives = new Map<string, string>();
@@ -160,6 +164,9 @@ export function compileTemplate(html: string, checkStyle?: StyleChecker): Compil
   const compiled = fragment.childNodes
     .map((node) => convert(node, 0))
     .filter((node) => node !== null);
+  // Outside a table the parser drops these tags without calling it an error.
+  const written = html.replace(/<!--[\s\S]*?-->/g, '').match(TABLE_PART)?.length ?? 0;
+  if (written > tableParts) report('HTML_MALFORMED', 'table-part-outside-table', null);
   if (issues.length) throw new TemplateError(issues);
   return compiled;
 }

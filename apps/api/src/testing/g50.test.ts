@@ -207,6 +207,7 @@ describe('the G50 of January 2027', () => {
     expect(event?.payload).toMatchObject({
       period: '2027-01',
       tvaDeductible: '155800.0000',
+      tvaDeductibleCapitalGoods: '19000.0000',
       totalPayable: '59957.0000',
     });
 

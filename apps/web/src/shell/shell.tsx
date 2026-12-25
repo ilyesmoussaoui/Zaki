@@ -19,8 +19,17 @@ import { Banners } from './banners.js';
 import { Header } from './header.js';
 import { KeyboardHelp } from './keyboard-help.js';
 import { Palette } from './palette.js';
+import { PrimaryActionProvider, PrimaryActionSlot } from './primary-action.js';
 
 export function Shell() {
+  return (
+    <PrimaryActionProvider>
+      <Frame />
+    </PrimaryActionProvider>
+  );
+}
+
+function Frame() {
   const t = useT();
   const { access, dossier } = useSession();
   const [, navigate] = useLocation();
@@ -112,7 +121,7 @@ export function Shell() {
           </Switch>
         </Suspense>
       </main>
-      <ShortcutBar className="sticky bottom-0" />
+      <ShortcutBar className="sticky bottom-0 z-10" end={<PrimaryActionSlot />} />
       {open === 'palette' && (
         <Palette
           sections={[...sections, settings]}

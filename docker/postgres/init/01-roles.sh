@@ -19,6 +19,9 @@ ALTER DATABASE :"db" OWNER TO zaki_owner;
 REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"db" TO zaki_app, zaki_platform, zaki_readonly;
 
+-- Lets one owner function, zaki_load_rows, fill an empty server with an existing history.
+GRANT SET ON PARAMETER session_replication_role TO zaki_owner;
+
 ALTER SCHEMA public OWNER TO zaki_owner;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO zaki_app, zaki_platform, zaki_readonly;

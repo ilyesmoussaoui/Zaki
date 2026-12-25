@@ -1,28 +1,12 @@
+import { PAPERS, type Paper, TEMPLATE_KINDS, type TemplateKind } from '@zaki/contracts';
 import type { PrintSnapshot } from './model/index.js';
 
-/** `paper_format` in the database. */
-export const PAPERS = ['A4', 'A5', 'THERMAL_80', 'THERMAL_58'] as const;
-export type Paper = (typeof PAPERS)[number];
+export { PAPERS, type Paper, TEMPLATE_KINDS, type TemplateKind };
+
 export const isThermal = (paper: Paper): paper is 'THERMAL_80' | 'THERMAL_58' =>
   paper === 'THERMAL_80' || paper === 'THERMAL_58';
 /** Printable dots across the roll at 203 dpi. One CSS pixel is one dot. */
 export const THERMAL_DOTS = { THERMAL_80: 576, THERMAL_58: 384 } as const;
-
-/** Layouts a tenant may replace: `print_document_kind`, without the payslip. */
-export const TEMPLATE_KINDS = [
-  'DEVIS',
-  'BC',
-  'BL',
-  'FACTURE',
-  'AVOIR',
-  'THERMAL_RECEIPT',
-  'LOADING_MANIFEST',
-  'TRANSFER_SLIP',
-  'PAYMENT_RECEIPT',
-  'CUSTOMER_STATEMENT',
-  'Z_REPORT',
-] as const;
-export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
 
 /** `null` for the documents that only have the standard layout: orders and receipts of goods. */
 export function templateKindOf(snapshot: PrintSnapshot, paper: Paper): TemplateKind | null {
