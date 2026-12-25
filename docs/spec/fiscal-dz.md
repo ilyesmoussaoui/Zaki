@@ -101,6 +101,10 @@ Rules:
 | CACOBATPH leave, employer | 12.21 | 12.21 | 12.21 | A (fund's own FAQ) |
 | CACOBATPH weather, each side | 0.375 | 0.375 | 0.375 | A (fund's own FAQ) |
 | Training tax / apprenticeship tax | not seeded | 1 / 1, half-yearly | 1 / 1 | B |
+| `irg_occasional_rate` | 10 | 10 | 10 | A |
+| `irg_deductible_schemes` | `CNAS` | `CNAS` | `CNAS` | C |
+| `annual_leave_days_per_month` | 2.5 | 2.5 | 2.5 | B |
+| `social_due_days` | 30 | 30 | 30 | B |
 
 TVA codes: `TVA19`, `TVA9`, `EXO` (exempt by law) and `FRANCHISE` (buyer entitled to purchase without TVA, supporting document required). A dossier under the single flat-rate tax (`IFU`) cannot charge TVA (art. 64 CTCA); every line uses `IFU_NONE`.
 
@@ -575,7 +579,33 @@ Unlike stamp duty, these rates apply **slice by slice**.
 
 Full slip, gross 60,000.00, all taxable and subject to contributions: CNAS 5,400.00; taxable 54,600.00; IRG 7,042.00; **net 47,558.00**. Employer CNAS 15,600.00. In construction, the employer also pays 7,326.00 for leave and 225.00 for weather.
 
-Left for Phase 5 with a payroll accountant: which bonuses are taxable or subject to contributions, occasional payments and back pay, rounding of `R` to 10 DA used in some IRG tables, whether the 0.375 % reduces `R`, and ATS and DAS layouts.
+### 10.3 Bonuses, arrears and allowances
+
+Each rubrique says whether it is subject to contributions and how it is taxed (`irg_rule`).
+
+| Pay | Contributions | Tax | Grade |
+|---|---|---|---|
+| Salary, monthly bonuses, overtime, absences | Yes | `MONTHLY`: with the salary, by slices | A |
+| Bonus not paid every month | Yes | `OCCASIONAL`: `irg_occasional_rate` (10 %) of the bonus net of CNAS, no reduction. LF 2022 art. 31, art. 104-II-3-b CIDTA | A |
+| Arrears over `n` months | Yes | `BACK_PAY`: `n × (IRG(R + net arrears ÷ n) − IRG(R))`. Art. 128-3 CIDTA | B |
+| Meal and transport allowances | No | `MONTHLY` | C |
+| Reimbursed expenses | No | `NONE` | B |
+
+Gross 78,000.00 with a quarterly bonus of 18,000.00: CNAS 7,020.00; IRG 7,042.00 + 10 % × 16,380.00 = 1,638.00; net 62,300.00.
+
+`irg_deductible_schemes` names the contributions that reduce taxable pay. It holds `CNAS`; adding `CACOBATPH_WEATHER` also deducts the 0.375 %.
+
+### 10.4 Declarations
+
+| File | Layout from | Grade |
+|---|---|---|
+| CNAS DAS: `D<yy>E<employer>.TXT` and `D<yy>S<employer>.TXT`, fixed width, amounts in centimes | "Guide télé-déclaration", teledeclaration.cnas.dz | B |
+| CACOBATPH DAS: `<employer>_DAS_<year>.txt`, 31 fields and `;` | Manual of the DAS software 1.0.47 | B |
+| ATS: the twelve months before the stoppage | Usual content of the form | C |
+
+The CNAS guide does not state padding or encoding. We write numbers with zeros on the left, text with spaces on the right, in capitals without accents, and CRLF line ends. Test one file on the portal before the first real declaration.
+
+Left to confirm with a payroll accountant: the allowances above, whether the 0.375 % reduces `R`, rounding of `R` to 10 DA used in some IRG tables, the contributions of apprentices, `social_due_days` (30), leave of 2.5 days a month taken in calendar days, and the ATS layout.
 
 ---
 
