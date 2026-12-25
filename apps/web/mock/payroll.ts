@@ -178,6 +178,12 @@ const VARIABLES = (
     ['ANCIENNETE', 'Années entières d’ancienneté', 'سنوات الأقدمية الكاملة', '6'],
     ['ENFANTS', 'Enfants à charge', 'الأطفال المكفولون', '2'],
     [
+      'COMMISSIONS',
+      'Commissions arrêtées et pas encore payées',
+      'العمولات المقفلة غير المدفوعة',
+      '8500',
+    ],
+    [
       'BRUT',
       'Total des gains des rubriques précédentes',
       'مجموع المكاسب في العناصر السابقة',
@@ -236,6 +242,11 @@ export const payroll: MockArea = () => {
       irgRule: 'OCCASIONAL',
     }),
     rubrique('230', 'Rappel de salaire', 'مستحقات أجر سابقة', { irgRule: 'BACK_PAY' }),
+    rubrique('240', 'Commissions sur encaissements', 'عمولات على التحصيلات', {
+      method: 'FORMULA',
+      formula: 'COMMISSIONS',
+      appliesToAll: true,
+    }),
     rubrique('300', 'Indemnité de panier', 'تعويض الوجبة', {
       method: 'UNITS_TIMES_RATE',
       formula: 'JOURS_PRESENCE',
@@ -679,6 +690,9 @@ export const payroll: MockArea = () => {
         add(item, on.times(rate ?? '0').div(100), { base: on, rate });
       } else add(item, D(own.value ?? item.value ?? '0'));
     }
+    // Only the sales team earns them.
+    if (who.department === 'Ventes')
+      add(byCode('240'), base.times(Number(period.slice(5)) + 6).div(100));
     for (const code of ['300', '310']) {
       const item = byCode(code);
       const units = D(String(attended));

@@ -124,6 +124,16 @@ export const DEFAULT_RUBRIQUES: readonly RubriqueTemplate[] = [
     irgRule: 'BACK_PAY',
   },
   {
+    // Taxed with the month's pay, a draft choice to confirm with an accountant.
+    ...earning,
+    code: '240',
+    labelFr: 'Commissions sur encaissements',
+    labelAr: 'عمولات على التحصيلات',
+    method: 'FORMULA',
+    formula: 'COMMISSIONS',
+    appliesToAll: true,
+  },
+  {
     ...allowance,
     code: '300',
     labelFr: 'Indemnité de panier',

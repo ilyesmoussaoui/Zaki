@@ -636,6 +636,8 @@ const fr = {
   'issue.contract_changed': 'Contrat changé le {date}, le nouveau s’applique à tout le mois.',
   'issue.contract_ended': 'Contrat terminé le {date}.',
   'issue.net_to_recover': 'Doit rendre {amount}.',
+  'issue.commissions_unpaid':
+    'Commissions de {amount} non payées par ce bulletin. Elles restent dues.',
   'issue.no_account': 'Ni RIB ni CCP',
   'issue.employer_missing_field': 'L’entreprise n’a pas de donnée valable : {field}.',
   'issue.missing_field': 'Manque : {field}.',
@@ -1348,6 +1350,7 @@ const ar = {
   'issue.contract_changed': 'تغير العقد يوم {date}، ويُطبق الجديد على الشهر كله.',
   'issue.contract_ended': 'انتهى العقد يوم {date}.',
   'issue.net_to_recover': 'عليه إرجاع {amount}.',
+  'issue.commissions_unpaid': 'عمولات بقيمة {amount} لا يدفعها هذا الكشف. تبقى مستحقة.',
   'issue.no_account': 'لا RIB ولا CCP',
   'issue.employer_missing_field': 'معلومة غير صالحة للمؤسسة: {field}.',
   'issue.missing_field': 'ناقص: {field}.',
