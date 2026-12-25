@@ -53,8 +53,11 @@ export interface ImportedMovement {
   readonly date: string;
   /** Null for a check put in the portfolio, whose balance the van cannot know. */
   readonly balanceAfter: string | null;
+  /** As the van hashed it. */
+  readonly settles: Settles;
   readonly stamp: ChainStamp;
 }
+type Settles = { entryId: string; reference: string | null; amount: string }[];
 
 /** The only place that writes `treasury_transactions`. */
 export async function recordMovement(
@@ -107,9 +110,24 @@ export async function recordMovement(
     reversesId: m.reverses?.id ?? null,
     reference: m.reference ?? null,
     label: m.label,
+    settles: imported ? [...imported.settles] : await settledBy(deps, tx, v, m),
     createdById: v.userId,
   };
-  const stamp = imported?.stamp ?? (await hash(deps, tx, v, m, row));
+  const record = transactionRecord({
+    ...row,
+    account: m.account,
+    payment: m.payment ?? null,
+    instrument: m.instrument ?? null,
+    ruleset: m.ruleset ?? null,
+  });
+  const stamp =
+    imported?.stamp ??
+    (await deps.auditIsca.append(tx, v, {
+      type: 'TREASURY_TRANSACTION',
+      id: row.id,
+      documentNumber: m.payment?.number ?? null,
+      payload: transactionPayload(record),
+    }));
   const { occurredAt, chainId, sequenceNo, prevHash, recordHash } = stamp;
   const saved = await tx.treasuryTransaction.create({
     data: { ...row, occurredAt, chainId, sequenceNo, prevHash, recordHash },
@@ -146,35 +164,23 @@ export async function recordMovement(
   return saved;
 }
 
-async function hash(
+/** The invoices this payment settles now. A reversal settles nothing. */
+async function settledBy(
   deps: TreasuryDeps,
   tx: TenantTx,
   v: ValidationScope,
   m: Movement,
-  row: Omit<
-    Parameters<typeof transactionRecord>[0],
-    'account' | 'payment' | 'instrument' | 'ruleset'
-  >,
-): Promise<ChainStamp> {
-  const entries = m.payment
-    ? await deps.partners.ledger.paymentEntries(tx, v, { paymentIds: [m.payment.id] })
-    : [];
-  const record = transactionRecord(
-    {
-      ...row,
-      account: m.account,
-      payment: m.payment ?? null,
-      instrument: m.instrument ?? null,
-      ruleset: m.ruleset ?? null,
-    },
-    entries,
-  );
-  return deps.auditIsca.append(tx, v, {
-    type: 'TREASURY_TRANSACTION',
-    id: row.id,
-    documentNumber: m.payment?.number ?? null,
-    payload: transactionPayload(record),
-  });
+): Promise<Settles> {
+  if (!m.payment || m.reverses) return [];
+  const entries = await deps.partners.ledger.paymentEntries(tx, v, { paymentIds: [m.payment.id] });
+  return entries
+    .flatMap((e) => e.matches)
+    .filter((match) => !match.released)
+    .map(({ counterpartEntryId, reference, amount }) => ({
+      entryId: counterpartEntryId,
+      reference,
+      amount,
+    }));
 }
 
 async function refuseOverdueDay(tx: TenantTx, v: ValidationScope, oldestOpenDay: string | null) {

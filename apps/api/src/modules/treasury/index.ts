@@ -43,10 +43,7 @@ export function createTreasury(deps: TreasuryDeps): TreasuryModule {
     serializers: [
       {
         type: 'TREASURY_TRANSACTION',
-        payloads: (tx, ids) =>
-          transactionPayloads(tx, ids, (company, paymentIds) =>
-            deps.partners.ledger.paymentEntries(tx, company, { paymentIds }),
-          ),
+        payloads: transactionPayloads,
       },
       { type: 'DAILY_CLOSING', payloads: closingPayloads },
     ],

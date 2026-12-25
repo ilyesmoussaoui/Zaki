@@ -72,8 +72,8 @@ export interface VanDetails {
   /** Of the receipt or voucher. Null for a movement without a number. */
   readonly number: { readonly seriesCode: string; readonly value: bigint } | null;
   /**
-   * What the client wanted to settle. The hashed record leaves `allocations` empty, because a
-   * van does not know the entries of the office ledger.
+   * What the client wanted to settle, by document: a van does not know the entries of the
+   * office ledger. `allocations` in the hashed record are kept as they are.
    */
   readonly settles: readonly { readonly salesDocumentId: string; readonly amount: string }[];
   readonly check: {
@@ -94,4 +94,6 @@ export type VanAnomaly =
   | { readonly code: 'BALANCE_DIFFERS'; readonly expected: string; readonly found: string }
   /** The invoice was already paid. The rest stays as an advance. */
   | { readonly code: 'PARTLY_UNALLOCATED'; readonly amount: string }
-  | { readonly code: 'STAMP_DIFFERS'; readonly expected: string; readonly found: string };
+  | { readonly code: 'STAMP_DIFFERS'; readonly expected: string; readonly found: string }
+  /** The van used other legal rates than the ones published for that day. */
+  | { readonly code: 'RULESET_DIFFERS'; readonly expected: string; readonly found: string };
