@@ -477,6 +477,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.4.0
         version: 6.4.0(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4))
+      '@zaki/print':
+        specifier: workspace:*
+        version: link:../../packages/print
       '@zaki/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig

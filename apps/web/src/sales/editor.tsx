@@ -557,17 +557,20 @@ export function DraftEditor({
         </PrimaryAction>
       )}
 
-      {open === 'details' && (
+      {(open === 'details' || validation.lacksCustomField) && (
         <DetailsDialog
           type={type}
           document={document}
           header={header}
+          error={validation.refusal?.error}
           onSave={(change) => {
             store.setHeader(change);
             setOpen(null);
+            validation.clear();
           }}
           onClose={() => {
             setOpen(null);
+            validation.clear();
           }}
         />
       )}

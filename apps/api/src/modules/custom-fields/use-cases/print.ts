@@ -14,7 +14,7 @@ import {
 import { checkTemplate } from '@zaki/print/check';
 import { RendererError, type PdfRenderer } from '@zaki/print/node';
 import { encodeEscPos } from '@zaki/print/thermal';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { recordAudit, type Database, type TenantTx } from '../../../platform/database/index.js';
 import {
   AppError,
@@ -22,7 +22,6 @@ import {
   type DossierContext,
   type TenantContext,
 } from '../../../platform/kernel/index.js';
-import { printedValue } from '../domain/printed-value.js';
 import type { CompanyPrintSource, PrintSources } from '../ports.js';
 import {
   countOtherPrints,
@@ -31,8 +30,8 @@ import {
   firstSalesPrint,
   lockPrints,
   printAction,
-  printedDefinitions,
 } from '../repository.js';
+import { customFieldsToPrint } from '../values.js';
 
 type Request = z.output<typeof api.prints.payment.body>;
 type Kind = Parameters<typeof checkTemplate>[0];
@@ -60,7 +59,6 @@ export interface PrintDeps {
   readonly fontCss: () => string;
 }
 
-const record = z.record(z.string(), z.unknown());
 const invalid = (path: string) =>
   new AppError('request.invalid', { fields: [{ path, code: 'unsupported' }] });
 
@@ -193,22 +191,6 @@ export function createPrintUseCases(deps: PrintDeps) {
     }
   }
 
-  async function printedFields(
-    tx: TenantTx,
-    tenantId: string,
-    stored: unknown,
-    locale: Request['locale'],
-  ) {
-    const values = record.safeParse(stored).data ?? {};
-    if (Object.keys(values).length === 0) return [];
-    return (await printedDefinitions(tx, tenantId)).flatMap((field) => {
-      const value = printedValue(field, values[field.key], locale);
-      return value === null
-        ? []
-        : [{ key: field.key, labelFr: field.labelFr, labelAr: field.labelAr, value }];
-    });
-  }
-
   const withCompany =
     <T extends object>(
       source: ((tx: TenantTx, ctx: DossierContext, id: string) => Promise<T | null>) | undefined,
@@ -227,15 +209,15 @@ export function createPrintUseCases(deps: PrintDeps) {
         load: async (tx, dossier) => {
           const found = await sources.salesDocument?.(tx, dossier, id);
           if (!found) return null;
-          const isOn = isOpen(
-            { module: 'wholesale_core', flag: 'enable_custom_fields' },
-            ctx.entitlements,
-          );
+          const fields = await customFieldsToPrint(tx, ctx, found.customFields, request.locale);
           return {
             ...found,
-            customFields: isOn
-              ? await printedFields(tx, ctx.tenantId, found.customFields, request.locale)
-              : [],
+            customFields: fields.document,
+            // Lines come in their order, numbered from one.
+            lines: found.lines.map((line, index) => ({
+              ...line,
+              customFields: fields.line(index + 1),
+            })),
           };
         },
       }),

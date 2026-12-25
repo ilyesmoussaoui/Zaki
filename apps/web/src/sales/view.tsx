@@ -19,6 +19,7 @@ import { formatAmount } from '@zaki/i18n';
 import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
+import { useCustomFacts } from '../custom-fields/form.js';
 import { isPositive, isZero, subtract } from '../decimal.js';
 import { useSession } from '../session.js';
 import { PrimaryAction } from '../shell/primary-action.js';
@@ -62,6 +63,7 @@ export function DocumentView({
   const [, navigate] = useLocation();
   const container = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<'credit' | 'close' | 'discard' | null>(null);
+  const custom = useCustomFacts('SALES_DOCUMENT', document);
   const warehouses = useApi(api.warehouses.list, {});
   const record = useApi(
     api.clients.get,
@@ -279,6 +281,11 @@ export function DocumentView({
           minWidth={900}
         />
         <div className="mt-auto space-y-1.5 px-5 py-3 text-[13px] text-ink2">
+          {custom.map((fact) => (
+            <p key={fact.label} className="text-ink">
+              <span className="text-ink2">{fact.label}</span> {fact.value}
+            </p>
+          ))}
           {document.notes && <p className="text-ink">{document.notes}</p>}
           {document.amountInWords && (
             <p className="text-ink">{name(document.amountInWords.fr, document.amountInWords.ar)}</p>
