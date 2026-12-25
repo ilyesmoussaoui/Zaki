@@ -11,7 +11,12 @@ import {
   type AuditIsca,
   type ChainSerializer,
 } from './modules/audit-isca/index.js';
-import { rulesetDefects } from './modules/fiscal-dz/index.js';
+import {
+  createFiscalDz,
+  g50Serializer,
+  rulesetDefects,
+  type DeclarationProbe,
+} from './modules/fiscal-dz/index.js';
 import { createCompany } from './modules/company/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
@@ -77,7 +82,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
   const { files } = storage;
   if (!config.cloudNode) throw new Error('The cloud needs its node key');
   /** Each module that validates records adds the function that rebuilds them from its rows. */
-  const serializers: ChainSerializer[] = [];
+  const serializers: ChainSerializer[] = [g50Serializer];
   const auditIsca = createAuditIsca({
     db,
     own: { kind: 'CLOUD' },
@@ -92,6 +97,16 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       ),
     clock: () => new Date(),
   });
+  /** What each module knows that matters before a return is filed. */
+  const probes: DeclarationProbe[] = [auditIsca.declarationCheck];
+  const fiscalDz = createFiscalDz({
+    db,
+    chain: auditIsca.calls,
+    probes,
+    // Without the client directory a statement uses the identity printed on the last invoice,
+    // and says that it was never verified.
+    clients: () => Promise.resolve(new Map()),
+  });
   return {
     modules: [
       entitlements.module,
@@ -100,6 +115,7 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
       storage.module,
       createCompany({ db, files }),
       auditIsca.module,
+      fiscalDz,
     ],
     sessions: auth.sessions,
     snapshots: entitlements.snapshots,

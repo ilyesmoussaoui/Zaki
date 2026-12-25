@@ -15,10 +15,18 @@ export interface AuditIscaModule {
   readonly calls: AuditIsca;
   /** The latest legal record of a customer. A local server checks its own clock with it. */
   lastRecordedAt(tenantId: string): Promise<Date | null>;
+  /** What a person should know about the chain before filing a return. */
+  readonly declarationCheck: typeof integrity.declarationCheck;
 }
 
 export function createAuditIsca(given: Deps): AuditIscaModule {
-  const deps: Deps = { ...given, serializers: [chainEvents, ...given.serializers] };
+  const deps: Deps = {
+    ...given,
+    // Read at each check: the modules that bring them need this one first, so they join later.
+    get serializers() {
+      return [chainEvents, ...given.serializers];
+    },
+  };
   const chain = chainCalls(deps.own);
   return {
     calls: { ...chain, recordEvent: eventRecorder(chain.append), takeOver: takeOver(chain) },
@@ -27,6 +35,7 @@ export function createAuditIsca(given: Deps): AuditIscaModule {
         const last = await tx.iscaChainEntry.aggregate({ _max: { occurredAt: true } });
         return last._max.occurredAt;
       }),
+    declarationCheck: integrity.declarationCheck,
     module: {
       name: 'audit-isca',
       routes: [
