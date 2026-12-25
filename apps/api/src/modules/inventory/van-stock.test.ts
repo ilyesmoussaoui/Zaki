@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stockOperationSerializer } from './use-cases/chain-serializer.js';
 import { stockSlipPrint } from '@zaki/print';
 import { stockTransferPrint } from './index.js';
-import { createWorld, ok, type World } from './testing/world.js';
-import { goods, salesDocument, warehouse } from './testing/fixtures.js';
+import { createWorld, ok, type World } from '../../testing/trade/world.js';
+import { goods, salesDocument, warehouse } from '../../testing/trade/fixtures.js';
 
 let w: World;
 beforeAll(async () => {

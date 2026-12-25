@@ -14,26 +14,29 @@ import {
 } from '@zaki/contracts';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { createMemoryCache } from '../../../platform/cache/index.js';
-import type { TenantTx } from '../../../platform/database/index.js';
-import { buildServer } from '../../../platform/http/index.js';
+import { createMemoryCache } from '../../platform/cache/index.js';
+import type { TenantTx } from '../../platform/database/index.js';
+import { buildServer } from '../../platform/http/index.js';
 import {
   fiscalDateOf,
   type ApiModule,
   type DossierContext,
   type TenantIdentity,
   type ValidationScope,
-} from '../../../platform/kernel/index.js';
+} from '../../platform/kernel/index.js';
+import { createTenant, createTestDatabase, giveHomeNode, publishLegalRulesets } from '../index.js';
+import { createAuditIsca } from '../../modules/audit-isca/index.js';
 import {
-  createTenant,
-  createTestDatabase,
-  giveHomeNode,
-  publishLegalRulesets,
-} from '../../../testing/index.js';
-import { createAuditIsca } from '../../audit-isca/index.js';
-import { createCatalog, provisionCatalog, tvaRatesFrom } from '../../catalog-colisage/index.js';
-import { fiscalDz, type FiscalDz } from '../../fiscal-dz/index.js';
-import { createInventory, provisionInventory, type InventoryDeps } from '../index.js';
+  createCatalog,
+  provisionCatalog,
+  tvaRatesFrom,
+} from '../../modules/catalog-colisage/index.js';
+import { fiscalDz, type FiscalDz } from '../../modules/fiscal-dz/index.js';
+import {
+  createInventory,
+  provisionInventory,
+  type InventoryDeps,
+} from '../../modules/inventory/index.js';
 
 export interface Answer<T> {
   readonly status: number;

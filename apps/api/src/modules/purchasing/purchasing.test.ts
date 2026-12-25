@@ -1,8 +1,8 @@
 import { api, EVENTS } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { purchaseDocumentPrint as printed } from '@zaki/print';
-import { goods, warehouse } from '../inventory/testing/fixtures.js';
-import { createWorld, ok, type Customer, type World } from '../inventory/testing/world.js';
+import { goods, warehouse } from '../../testing/trade/fixtures.js';
+import { createWorld, ok, type Customer, type World } from '../../testing/trade/world.js';
 import { createPartners, type Partners } from '../partners/index.js';
 import {
   countInvoicesInDraft,
