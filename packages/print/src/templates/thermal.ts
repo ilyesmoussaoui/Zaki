@@ -119,7 +119,10 @@ ${company('company')}
 <h1 class="center">{{title}}</h1>
 <p class="number center">${n('number')}</p>
 <p class="center">${n('issueDate')}</p>
-<section class="party"><p>{{t.customer}}{{t.colon}} <b>{{partner.name}}</b></p></section>
+<section class="party">
+  <p data-if="partner.name">{{partnerLabel}}{{t.colon}} <b>{{partner.name}}</b></p>
+  <p data-if="label">{{t.reason}}{{t.colon}} {{label}}</p>
+</section>
 <section class="facts">
   <p>{{t.paymentMode}}{{t.colon}} <b>{{payment.mode}}</b></p>
   <p data-if="payment.reference">{{t.paymentReference}}{{t.colon}} ${n('payment.reference')}</p>
@@ -128,7 +131,7 @@ ${company('company')}
 </section>
 <section class="sums">
   <div class="row" data-each="allocations"><span>${n('number')} {{t.dated}} ${n('date')}</span>${n('amount')}</div>
-  ${row('unallocated', 'unallocated')}${row('paidAmount', 'amount', ' strong')}${row('stampDuty', 'stampDuty')}
+  ${row('unallocated', 'unallocated')}${row('paidAmount', 'amount', ' strong')}${row('stampDuty', 'stampDuty')}${row('stampCredit', 'stampCredit')}
   <div class="row net"><span>{{totalLabel}}</span>${n('total')}</div>
   ${row('balanceAfter', 'balanceAfter')}
 </section>
@@ -186,7 +189,8 @@ ${company('company')}
 <p class="center small">{{t.closedAt}} ${n('closedAt')}</p>
 <section class="party">
   ${row('opening', 'cash.opening')}${row('receipts', 'cash.receipts')}${row('stampReceived', 'cash.stampDuty')}
-  ${row('refunds', 'cash.refunds')}${row('expenses', 'cash.expenses')}${row('transfers', 'cash.transfers')}
+  ${row('refunds', 'cash.refunds')}${row('expenses', 'cash.expenses')}
+  ${row('supplierPayments', 'cash.supplierPayments')}${row('transfers', 'cash.transfers')}${row('otherMovements', 'cash.other')}
   ${row('expected', 'cash.expected', ' strong')}
   <div class="row net"><span>{{t.counted}}</span>${n('cash.counted')}</div>
   ${row('difference', 'cash.difference', ' strong')}

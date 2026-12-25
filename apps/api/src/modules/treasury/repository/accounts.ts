@@ -23,22 +23,38 @@ export interface AccountPosition {
   readonly oldestOpenDay: string | null;
 }
 
+async function balanceOf(
+  tx: TenantTx,
+  account: Pick<AccountRow, 'id' | 'kind' | 'dossierId'>,
+): Promise<Decimal> {
+  const where = { accountId: account.id, dossierId: account.dossierId };
+  if (account.kind === 'VAN_CASHBOX' || account.kind === 'CHECK_PORTFOLIO') {
+    // Vans write here from their own chains, hours later, so no row is surely the last one.
+    const sums = await tx.treasuryTransaction.groupBy({
+      by: ['direction'],
+      where,
+      _sum: { amount: true },
+    });
+    return sums.reduce((total, { direction, _sum }) => {
+      const amount = _sum.amount ? dec(_sum.amount) : ZERO;
+      return direction === 'IN' ? total.plus(amount) : total.minus(amount);
+    }, ZERO);
+  }
+  // Only the company's own chain writes here, so its order is the true one.
+  const last = await tx.treasuryTransaction.findFirst({
+    where,
+    orderBy: { sequenceNo: 'desc' },
+    select: { balanceAfter: true },
+  });
+  return last ? dec(last.balanceAfter) : ZERO;
+}
+
 export async function positionOf(
   tx: TenantTx,
   account: Pick<AccountRow, 'id' | 'kind' | 'dossierId'>,
 ): Promise<AccountPosition> {
   const where = { accountId: account.id, dossierId: account.dossierId };
-  const last = await tx.treasuryTransaction.findFirst({
-    where,
-    // The position in the company's chain is the true order. A van's cashbox is written by
-    // two chains, one after the other, so there the clock decides.
-    orderBy:
-      account.kind === 'VAN_CASHBOX'
-        ? [{ occurredAt: 'desc' }, { sequenceNo: 'desc' }]
-        : { sequenceNo: 'desc' },
-    select: { balanceAfter: true },
-  });
-  const balance = last ? dec(last.balanceAfter) : ZERO;
+  const balance = await balanceOf(tx, account);
   if (!isCashbox(account)) return { balance, lastClosedOn: null, oldestOpenDay: null };
   const closing = await tx.dailyClosing.findFirst({
     where,

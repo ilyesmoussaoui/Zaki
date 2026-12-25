@@ -131,8 +131,9 @@ export const paymentReceiptSheet: TemplateSource = {
 <article class="sheet">
 ${headBlock('company', `${NUMBER}<div class="dates">${fact('date', 'issueDate')}</div>`)}
 <section class="who">
-  <p class="partner">{{t.customer}}{{t.colon}} <b>{{partner.name}}</b></p>
-  <p>{{partner.address}}</p>
+  <p class="partner" data-if="partner.name">{{partnerLabel}}{{t.colon}} <b>{{partner.name}}</b></p>
+  <p data-if="partner.address">{{partner.address}}</p>
+  <p data-if="label"><b>{{t.reason}}{{t.colon}}</b> {{label}}</p>
 </section>
 <section class="split">
   <div>
@@ -143,7 +144,7 @@ ${headBlock('company', `${NUMBER}<div class="dates">${fact('date', 'issueDate')}
     <p data-if="cashier"><b>{{t.cashier}}{{t.colon}}</b> {{cashier}}</p>
   </div>
   <div class="sums">
-    ${amount('paidAmount', 'amount')}${amount('stampDuty', 'stampDuty')}
+    ${amount('paidAmount', 'amount')}${amount('stampDuty', 'stampDuty')}${amount('stampCredit', 'stampCredit')}
     <div class="net"><span class="label">{{totalLabel}}</span>${n('total')}</div>
   </div>
 </section>
@@ -241,7 +242,8 @@ ${headBlock(
     <h2>{{t.cashMovements}}</h2>
     ${amount('opening', 'cash.opening')}${amount('receipts', 'cash.receipts')}
     ${amount('stampReceived', 'cash.stampDuty')}${amount('refunds', 'cash.refunds')}
-    ${amount('expenses', 'cash.expenses')}${amount('transfers', 'cash.transfers')}
+    ${amount('expenses', 'cash.expenses')}${amount('supplierPayments', 'cash.supplierPayments')}
+    ${amount('transfers', 'cash.transfers')}${amount('otherMovements', 'cash.other')}
     <div class="row strong"><span>{{t.expected}}</span>${n('cash.expected')}</div>
     <div class="net"><span class="label">{{t.counted}}</span>${n('cash.counted')}</div>
     <div class="row strong"><span>{{t.difference}}</span>${n('cash.difference')}</div>

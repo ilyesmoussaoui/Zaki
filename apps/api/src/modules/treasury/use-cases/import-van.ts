@@ -42,6 +42,7 @@ export async function importTransaction(
     id: record.id,
     date: record.transactionDate,
     balanceAfter: record.balanceAfter === null ? null : toAmount(record.balanceAfter),
+    settles: record.allocations.map((a) => ({ ...a, amount: toAmount(a.amount) })),
     stamp,
   };
   if (record.balanceAfter !== null) {
@@ -84,6 +85,13 @@ export async function importTransaction(
   const { number } = details;
   if (!number) throw new Error(`Van payment ${payment.number} came without its number`);
   const ruleset = await deps.fiscalDz.rulesetOn(tx, v.fiscalDate);
+  if (record.ruleset?.contentSha256 !== ruleset.contentSha256) {
+    anomalies.push({
+      code: 'RULESET_DIFFERS',
+      expected: `${ruleset.code} v${ruleset.version}`,
+      found: record.ruleset ? `${record.ruleset.code} v${record.ruleset.version}` : '-',
+    });
+  }
   const received = record.direction === 'IN';
   const stampDuty: StampDuty | null = received
     ? {
@@ -114,6 +122,7 @@ export async function importTransaction(
     reference: record.reference,
     groupId: payment.groupId,
     refundOfId: payment.refundOfId,
+    cashLimitReason: payment.cashLimitReason,
     ...(expense && payment.expenseId ? { expenseId: payment.expenseId, expense } : {}),
     ruleset,
     label: record.label,
