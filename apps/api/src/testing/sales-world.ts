@@ -11,7 +11,7 @@ import {
   type ModuleKey,
   type PermissionKey,
 } from '@zaki/contracts';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { createMemoryCache } from '../platform/cache/index.js';
 import type { Database, TenantTx } from '../platform/database/index.js';
@@ -23,36 +23,22 @@ import {
   type ValidationScope,
 } from '../platform/kernel/index.js';
 import { createTenant, createTestDatabase } from './index.js';
-import { dossierContext, giveHomeNode, publishLegalRulesets } from './legal.js';
-import {
-  createAuditIsca,
-  type AuditIsca,
-  type ChainSerializer,
-} from '../modules/audit-isca/index.js';
+import { dossierContext, giveHomeNode, publishLegalRulesets, testAuditIsca } from './legal.js';
 import {
   createCatalog,
   provisionCatalog,
   tvaRatesFrom,
 } from '../modules/catalog-colisage/index.js';
-import { fiscalDz, rulesetDefects } from '../modules/fiscal-dz/index.js';
-import {
-  createInventory,
-  provisionInventory,
-  stockOperationSerializer,
-} from '../modules/inventory/index.js';
+import { fiscalDz } from '../modules/fiscal-dz/index.js';
+import { createInventory, provisionInventory } from '../modules/inventory/index.js';
+import type { AuditIsca } from '../modules/audit-isca/index.js';
 import { createPartners, type Partners } from '../modules/partners/index.js';
-import {
-  closingSerializer,
-  createTreasury,
-  transactionSerializer,
-  type TreasuryModule,
-} from '../modules/treasury/index.js';
+import { createTreasury, type TreasuryModule } from '../modules/treasury/index.js';
 import {
   clientTerms,
   createSales,
   createSalesSettlement,
   sales,
-  salesDocumentSerializer,
   type SalesDeps,
 } from '../modules/sales-wholesale/index.js';
 
@@ -101,21 +87,7 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
   const { db } = t;
   const clock = { now: new Date('2026-06-15T09:00:00.000Z') };
   const cache = createMemoryCache(() => clock.now.getTime());
-  const serializers: readonly ChainSerializer[] = [
-    salesDocumentSerializer,
-    stockOperationSerializer,
-    transactionSerializer,
-    closingSerializer,
-  ];
-  const proof = createAuditIsca({
-    db,
-    own: { kind: 'CLOUD' },
-    sealKey: generateKeyPairSync('ed25519').privateKey,
-    serializers,
-    rulesetDefects,
-    tenants: async () => [],
-    clock: () => clock.now,
-  });
+  const proof = testAuditIsca(db, { clock: () => clock.now });
   const audit = proof.calls;
   const partners = createPartners({ CUSTOMER: createSalesSettlement(fiscalDz) });
   const stock = createInventory({ db, audit, fiscal: fiscalDz });

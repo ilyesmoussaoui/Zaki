@@ -29,13 +29,22 @@ import {
   payrollRunSerializer,
 } from './modules/payroll-hr/index.js';
 import {
+  countInvoicesInDraft,
   createPurchasing,
-  purchaseReader,
   purchaseDocumentPrint,
   purchaseDocumentSerializer,
+  purchaseReader,
   supplierSettlements,
 } from './modules/purchasing/index.js';
 import { commissionsPreflight, createCommissions } from './modules/sales-commissions/index.js';
+import {
+  checkPortfolioPreflight,
+  closingSerializer,
+  createTreasury,
+  openCashDaysProbe,
+  transactionSerializer,
+  treasuryBalancesOn,
+} from './modules/treasury/index.js';
 import {
   clientDirectory,
   clientTerms,
@@ -46,14 +55,6 @@ import {
   salesPrintSources,
   uninvoicedDeliveries,
 } from './modules/sales-wholesale/index.js';
-import {
-  checkPortfolioPreflight,
-  closingSerializer,
-  createTreasury,
-  openCashDaysProbe,
-  transactionSerializer,
-  treasuryBalancesOn,
-} from './modules/treasury/index.js';
 import { createScfAccounting, periodLockSerializer } from './modules/scf-accounting/index.js';
 import type { ProvisionCompany } from './modules/super-admin/index.js';
 import type { Database } from './platform/database/index.js';
@@ -75,8 +76,8 @@ export const CHAIN_SERIALIZERS: readonly ChainSerializer[] = [
 /** What has to be finished before a module or an option may be switched off. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   multiWarehousePreflight,
-  payrollPreflight,
   checkPortfolioPreflight,
+  payrollPreflight,
   commissionsPreflight,
 ];
 
@@ -84,6 +85,19 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
 export const provisionCompany: ProvisionCompany = async (tx, company) => {
   await provisionCatalog(tx, company);
   await provisionInventory(tx, company);
+};
+
+const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
+  snapshot: ctx.entitlements,
+  key: 'max_monthly_invoices',
+  fiscalDate,
+});
+
+const purchasesNotEntered: DeclarationProbe = async (tx, scope) => {
+  const count = await countInvoicesInDraft(tx, scope);
+  return count === 0
+    ? []
+    : [{ code: 'PURCHASES_NOT_ENTERED', severity: 'WARNING', count, params: {} }];
 };
 
 /** The business modules, the same in the cloud and on a customer's server. */
@@ -123,11 +137,6 @@ export function createErp(parts: {
     sales,
     purchases: purchaseReader,
   });
-  const invoice = (ctx: DossierContext, fiscalDate: string): QuotaRequest => ({
-    snapshot: ctx.entitlements,
-    key: 'max_monthly_invoices',
-    fiscalDate,
-  });
   const commissions = createCommissions({
     db,
     auditIsca: audit,
@@ -138,6 +147,7 @@ export function createErp(parts: {
   const probes: DeclarationProbe[] = [
     auditIsca.declarationCheck,
     uninvoicedDeliveries,
+    purchasesNotEntered,
     openCashDaysProbe,
   ];
   return [
@@ -149,11 +159,11 @@ export function createErp(parts: {
     purchasing.module,
     createSales({
       db,
+      audit,
       partners,
       catalog: catalog.catalog,
       inventory: stock.inventory,
       fiscal: fiscalDz,
-      audit,
       quota: {
         take: async (tx, ctx, date) => void (await consumeQuota(tx, invoice(ctx, date))),
         record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
