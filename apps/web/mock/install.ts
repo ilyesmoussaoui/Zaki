@@ -93,10 +93,10 @@ const PLANS: Record<string, EntitlementSnapshot> = {
 const AREAS: readonly MockArea[] = [
   catalog,
   clients,
-  sales,
-  company,
-  salesReps,
   reports,
+  company,
+  sales,
+  salesReps,
   customFields,
   printTemplates,
   prints,
@@ -113,6 +113,7 @@ const AREAS: readonly MockArea[] = [
   server,
   commissions,
   owner,
+  // After `company`, whose answers come first.
   // After `company`, whose answers come first.
 ];
 
