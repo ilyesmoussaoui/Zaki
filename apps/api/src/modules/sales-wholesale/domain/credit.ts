@@ -1,12 +1,7 @@
-import { D, max, text4, ZERO, type Money } from './money.js';
+import type { Balance } from '../../partners/index.js';
+import { text4, ZERO, type Money } from './money.js';
 
-/** The figures kept in `partner_balances`, under one row lock. */
-export interface Balance {
-  /** Sum of the ledger. Negative when we owe the client. */
-  readonly balance: Money;
-  readonly uninvoiced: Money;
-  readonly checks: Money;
-}
+export type { Balance };
 export const NO_BALANCE: Balance = { balance: ZERO, uninvoiced: ZERO, checks: ZERO };
 
 export interface CreditTerms {
@@ -67,5 +62,3 @@ export function decideCredit(
     isExceeded: policy !== 'UNLIMITED' && added.gt(ZERO) && after.gt(terms.creditLimit),
   };
 }
-
-export const atLeastZero = (value: Money): Money => max(value, D('0'));
