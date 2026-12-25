@@ -223,6 +223,7 @@ function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
     },
     totalHt: ht,
     totalTtc: ttc,
+    owedAmount: ttc,
     costTotal: cost,
     marginTotal: subtract(ht, cost),
     credit: {
@@ -261,6 +262,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     issueDate: TODAY,
     dueDate: type === 'FACTURE' ? day(client.paymentTermDays) : null,
     salesRepId: null,
+    customFields: { quai: 'B2', fragile: true },
     clientId,
     clientCode: client.code,
     clientName: client.legalName,
@@ -268,6 +270,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     channel: 'OFFICE',
     totalHt: '0',
     totalTtc: '0',
+    owedAmount: '0',
     settledAmount: '0',
     creditedAmount: '0',
     settlementStatus: 'UNPAID',
@@ -291,6 +294,8 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     notes: null,
     internalNotes: null,
     lines: [],
+    packagingDeposits: [],
+    packagingDepositTotal: '0',
     taxes: [],
     totals: {
       grossHt: '0',

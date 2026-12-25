@@ -1,6 +1,6 @@
 import type { KeyObject } from 'node:crypto';
 import type { Cache } from '../../platform/cache/index.js';
-import type { Database, TenantTx } from '../../platform/database/index.js';
+import type { Database, PlatformTx, TenantTx } from '../../platform/database/index.js';
 import type { DossierContext } from '../../platform/kernel/index.js';
 import type { ObjectStore } from '../../platform/storage/index.js';
 import type { CloudEntitlements, LocalEntitlements, TrustedKeys } from '../entitlements/index.js';
@@ -46,9 +46,16 @@ export interface LocalDeps {
   readonly fetch?: typeof fetch;
 }
 
+/** What a new company needs before its first sale. Joined from the modules that own it. */
+export type ProvisionCompany = (
+  tx: PlatformTx,
+  company: { readonly tenantId: string; readonly dossierId: string; readonly now: Date },
+) => Promise<void>;
+
 export interface ActiveDeps extends LocalDeps {
   readonly identity: ServerIdentity;
   readonly entitlements: Pick<LocalEntitlements, 'installLicense'>;
+  readonly provisionCompany: ProvisionCompany;
 }
 
 export interface SetupDeps extends LocalDeps {

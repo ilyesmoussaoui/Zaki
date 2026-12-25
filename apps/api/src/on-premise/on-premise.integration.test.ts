@@ -162,6 +162,38 @@ describe('a customer who moves from the cloud to their own server', () => {
     expect(await w.t.sql(read, [who.tenantId])).toEqual(wanted);
   });
 
+  it('prepares a company that the vendor adds, and gives it to this server', async () => {
+    const change = { quotas: { max_dossiers: { limit: 2 } } };
+    const rights = `/tenants/${who.tenantId}/entitlements`;
+    const preview = await w.vendorCall('POST', `${rights}/preview`, change);
+    const { previewToken } = preview.body;
+    const reason = 'Deuxième société';
+    await w.vendorCall('PUT', rights, { ...change, previewToken, reason });
+    const answer = await w.vendorCall('POST', `/tenants/${who.tenantId}/dossiers`, {
+      code: 'DEUX',
+      legalName: 'EURL Deux',
+      legalForm: 'EURL',
+      rc: '16/00-7654321B27',
+      nif: '001699999999999',
+      nis: '001616010000002',
+      ai: '16010000002',
+      address: '2 rue Larbi Ben M’hidi, Alger',
+      shareCapital: '100000',
+      wilayaCode: '16',
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+    await running.sync();
+    await running.sync();
+    const read = `
+      SELECT w.code, n.kind::text FROM dossiers d
+        JOIN warehouses w ON w.tenant_id = d.tenant_id AND w.dossier_id = d.id
+        JOIN sync_nodes n ON n.tenant_id = d.tenant_id AND n.id = d.home_node_id
+       WHERE d.tenant_id = $1 AND d.code = 'DEUX'`;
+    const wanted = [{ code: 'DEPOT', kind: 'LOCAL_SERVER' }];
+    expect(await server.t.sql(read, [who.tenantId])).toEqual(wanted);
+    expect(await w.t.sql(read, [who.tenantId])).toEqual(wanted);
+  });
+
   it('sends the content of files, checked against their hash', async () => {
     const files = running.app.files;
     const bytes = Buffer.from('%PDF-1.7 chèque');

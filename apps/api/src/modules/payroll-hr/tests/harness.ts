@@ -26,7 +26,7 @@ import {
   type TestTenant,
 } from '../../../testing/index.js';
 import { fiscalDz } from '../../fiscal-dz/index.js';
-import { createPayrollHr } from '../index.js';
+import { createPayrollHr, type CommissionDue } from '../index.js';
 
 export interface Answer<T> {
   readonly status: number;
@@ -65,6 +65,8 @@ export async function createWorld(start = '2027-02-01T09:00:00Z') {
     takeSpace: async () => undefined,
   });
   const audit = testAuditIsca(t.db);
+  /** Stands for the module that closes commission statements. */
+  const commissions: { due: CommissionDue[]; paid: string[] } = { due: [], paid: [] };
   const app = await buildServer({
     config: {
       publicUrl: 'https://zaki.test',
@@ -92,7 +94,20 @@ export async function createWorld(start = '2027-02-01T09:00:00Z') {
       }),
     },
     modules: [
-      createPayrollHr({ db: t.db, files: storage.files, audit: audit.calls, fiscal: fiscalDz }),
+      createPayrollHr({
+        db: t.db,
+        files: storage.files,
+        audit: audit.calls,
+        fiscal: fiscalDz,
+        commissions: {
+          due: async (_tx, _ctx, { month }) =>
+            commissions.due.filter(
+              (d) => d.month <= month && !commissions.paid.includes(d.statementId),
+            ),
+          markPaid: async (_tx, _v, { statementIds }) =>
+            void commissions.paid.push(...statementIds),
+        },
+      }),
     ],
     clock: () => now,
   });
@@ -138,6 +153,7 @@ export async function createWorld(start = '2027-02-01T09:00:00Z') {
 
   return {
     t,
+    commissions,
     signIn,
     company: async (): Promise<TestTenant> => {
       const tenant = await createTenant(t);

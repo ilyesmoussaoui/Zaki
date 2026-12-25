@@ -1,6 +1,7 @@
 import { api } from '@zaki/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { customerBalanceOn } from '../../partners/index.js';
 import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
 
 let w: World;
@@ -199,6 +200,9 @@ describe('what clients owe', () => {
     });
     const { buckets } = ok(await c.call(api.clients.aging, { params: { id: client.id } }));
     expect(buckets.total).toBe(statement.closingBalance);
+    const onDay = (asOf: string) => c.read((tx) => customerBalanceOn(tx, c.context(), asOf));
+    expect(await onDay('2026-06-14')).toBe('1000.0000');
+    expect(await onDay('2026-06-15')).toBe(statement.closingBalance);
     expect((await ask('2026-06-30', '2026-06-01')).problem.fields).toEqual([
       { path: 'to', code: 'before_start' },
     ]);

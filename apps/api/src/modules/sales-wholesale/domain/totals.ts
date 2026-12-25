@@ -87,11 +87,11 @@ export function computeTotals(
  */
 export function serviceTvaDue(
   tax: Pick<TaxRow, 'serviceHt' | 'serviceTva'>,
-  ttc: Money,
+  owed: Money,
   settled: { readonly before: Money; readonly after: Money },
 ): { readonly base: Money; readonly tva: Money } {
   const reached = (total: Money, upTo: Money) =>
-    ttc.eq(ZERO) || upTo.gte(ttc) ? total : round2(total.times(upTo).div(ttc));
+    owed.eq(ZERO) || upTo.gte(owed) ? total : round2(total.times(upTo).div(owed));
   const step = (total: Money) =>
     reached(total, settled.after).minus(reached(total, settled.before));
   return { base: step(tax.serviceHt), tva: step(tax.serviceTva) };

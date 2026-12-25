@@ -59,6 +59,7 @@ export function move(
   const movement: Movement = {
     id: uuid(),
     ...refOf(product),
+    lot: null,
     operationId: uuid(),
     type,
     reference,

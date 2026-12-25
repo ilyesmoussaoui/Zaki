@@ -17,6 +17,7 @@ import { creditNoteUseCases } from './use-cases/credit-notes.js';
 import { draftingUseCases } from './use-cases/drafting.js';
 import { draftUseCases } from './use-cases/drafts.js';
 import { receivableUseCases } from './use-cases/receivables.js';
+import { createRep, listReps, readRep, updateRep } from './use-cases/reps.js';
 import { validationUseCases } from './use-cases/validate.js';
 import { viewUseCases } from './use-cases/view.js';
 
@@ -28,12 +29,18 @@ export function salesRoutes(deps: SalesDeps): Route[] {
   const drafting = draftingUseCases(deps);
   const drafts = draftUseCases(drafting);
   const conversions = conversionUseCases(deps, drafting);
-  const creditNotes = creditNoteUseCases();
+  const creditNotes = creditNoteUseCases(deps);
   const { validate } = validationUseCases(deps);
   const view = viewUseCases(deps);
   const within = <T>(ctx: TenantContext, work: (tx: TenantTx) => Promise<T>) =>
     deps.db.withTenant(ctx, work);
   return [
+    route(api.salesReps.list, ({ query }, ctx) => within(ctx, (tx) => listReps(tx, ctx, query))),
+    route(api.salesReps.get, ({ params }, ctx) => within(ctx, (tx) => readRep(tx, ctx, params.id))),
+    routeOnce(api.salesReps.create, ({ body }, ctx, tx) => createRep(tx, ctx, body)),
+    route(api.salesReps.update, ({ params, body }, ctx) =>
+      within(ctx, (tx) => updateRep(tx, ctx, params.id, body)),
+    ),
     route(api.clients.list, ({ query: { cursor, ...filter } }, ctx) =>
       within(ctx, (tx) =>
         listClients(tx, inDossier(ctx), {

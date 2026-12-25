@@ -5,6 +5,7 @@ import { inventoryPermissions, inventoryRoles } from './permissions/inventory.js
 import { purchasingPermissions, purchasingRoles } from './permissions/purchasing.js';
 import { importsPermissions, importsRoles } from './permissions/imports.js';
 import { treasuryPermissions, treasuryRoles } from './permissions/treasury.js';
+import { commissionPermissions, commissionRoles } from './permissions/commissions.js';
 import { fiscalPermissions, fiscalRoles } from './permissions/fiscal.js';
 import { printingPermissions, printingRoles } from './permissions/printing.js';
 import { payrollPermissions, payrollRoles } from './permissions/payroll.js';
@@ -27,6 +28,7 @@ export const PERMISSIONS = {
   ...purchasingPermissions,
   ...importsPermissions,
   ...treasuryPermissions,
+  ...commissionPermissions,
   ...fiscalPermissions,
   ...printingPermissions,
   ...payrollPermissions,
@@ -51,6 +53,7 @@ const granted = (code: Exclude<SystemRoleCode, 'OWNER'>): readonly PermissionKey
   ...(purchasingRoles[code] ?? []),
   ...(importsRoles[code] ?? []),
   ...(treasuryRoles[code] ?? []),
+  ...(commissionRoles[code] ?? []),
   ...(fiscalRoles[code] ?? []),
   ...(printingRoles[code] ?? []),
   ...(payrollRoles[code] ?? []),

@@ -11,6 +11,8 @@ export * from './imports.js';
 export * from './clients.js';
 export * from './sales.js';
 export * from './treasury.js';
+export * from './sales-reps.js';
+export * from './commissions.js';
 export { prints, printTemplates } from './printing.js';
 export { customFields } from './custom-fields.js';
 export * from './payroll.js';

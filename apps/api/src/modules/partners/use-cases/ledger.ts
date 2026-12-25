@@ -251,6 +251,8 @@ export function createLedger(listeners: SettlementListeners): PartnerLedger {
       }));
     },
 
+    customerMatches: (tx, ctx, request) => store.findCustomerMatches(tx, ctx, request),
+
     statement: (tx, ctx, { partnerId, side, ...period }) =>
       store.readStatement(tx, ctx, { partnerId, side }, period),
   };

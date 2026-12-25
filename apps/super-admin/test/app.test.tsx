@@ -162,3 +162,34 @@ describe('language', () => {
     expect(screen.getByRole('heading', { name: messages.ar['nav.tenants'] })).toBeTruthy();
   });
 });
+
+describe('a customer’s own server', () => {
+  const find = (mode: string) => {
+    const found = records.find(
+      ({ tenant }) => tenant.deploymentMode === mode && tenant.status === 'ACTIVE',
+    );
+    if (!found) throw new Error(`No sample customer in ${mode}`);
+    return found.tenant.id;
+  };
+
+  it('is prepared with a name, and its code is shown once', async () => {
+    const user = open(`/tenants/${find('CLOUD')}/server`);
+    expect(await screen.findByText(messages.fr['server.none'])).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: messages.fr['server.prepare'] }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText(messages.fr['server.name']), 'Dépôt de Blida');
+    await user.click(dialog.getByRole('button', { name: messages.fr['server.prepare'] }));
+    const code = '7K2M-90QX-4BTV-R3HF';
+    expect(await screen.findByText(code)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: messages.fr['action.close'] }));
+    expect(screen.queryByText(code)).toBeNull();
+    expect(await screen.findByText('Dépôt de Blida')).toBeTruthy();
+  });
+
+  it('shows how it is doing, and warns before it is replaced', async () => {
+    const user = open(`/tenants/${find('HYBRID_LOCAL')}/server`);
+    expect(await screen.findByText('212 Go')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: messages.fr['server.replace'] }));
+    expect(await screen.findByText(messages.fr['server.replaceText'])).toBeTruthy();
+  });
+});

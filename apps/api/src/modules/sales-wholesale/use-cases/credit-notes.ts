@@ -20,8 +20,10 @@ import {
   requireDocument,
   type DocumentRow,
 } from '../repository/documents.js';
+import type { SalesDeps } from '../ports.js';
 import { linkSources, requireStep } from './drafting.js';
 import { createEmptyDraft } from './drafts.js';
+import { packagingUseCases } from './packaging.js';
 
 type Input = z.output<typeof api.salesDocuments.creditNote.body>;
 
@@ -83,7 +85,8 @@ export function creditOrRefuse(
   }
 }
 
-export function creditNoteUseCases() {
+export function creditNoteUseCases(deps: SalesDeps) {
+  const packaging = packagingUseCases(deps);
   return {
     async create(
       tx: TenantTx,
@@ -190,6 +193,20 @@ export function creditNoteUseCases() {
         })),
         [invoice],
       );
+      const deposit = await packaging.onCreditNote(tx, d, {
+        id,
+        partnerId: invoice.partnerId,
+        invoice,
+        reason: input.reason,
+        returnsGoods: input.returnsGoods,
+        lines: drafted.map(({ credited, row }) => ({
+          packagingId: correction ? null : row.packagingId,
+          packagingQuantity: text4(credited.packagingQuantity),
+          quantity: text4(credited.quantity),
+          sourceLineId: row.id,
+        })),
+        chosen: input.packagingDeposits,
+      });
       await tx.salesDocument.updateMany({
         where: { id, dossierId: d.dossierId },
         data: {
@@ -202,7 +219,8 @@ export function creditNoteUseCases() {
           totalHt: text4(amounts.ht),
           totalTva: text4(amounts.tva),
           totalTtc: text4(amounts.ttc),
-          netPayable: text4(amounts.ttc),
+          packagingDepositTotal: text4(deposit),
+          netPayable: text4(amounts.ttc.plus(deposit)),
         },
       });
       return id;

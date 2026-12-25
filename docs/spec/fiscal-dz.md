@@ -736,7 +736,7 @@ Example, January 2027:
 14. The 10-year retention rule and its exact source.
 
 ### Imports (`import_d10`), for an Algerian accountant
-18. Solidarity contribution on imports: 3 % in 2026 (LF 2026 art. 136, B). Confirm it for 2027. We store no rate: the user copies the receipt.
+18. Solidarity contribution on imports: 3 % since 2025 (LF 2025 art. 178, B; another source cites LF 2026 art. 136). Confirm it for 2027. We store no rate: the user copies the receipt.
 19. The 2 % advance on goods imported for resale as they are (LF 2022 art. 113) is treated as an asset, never as a cost. Confirm this and the account.
 20. Goods and debt are valued at the rate of the invoice. The rate of the declaration only serves duties and import TVA.
 21. An exchange difference at payment goes to gain or loss (766, 666) and does not change the cost of the stock.

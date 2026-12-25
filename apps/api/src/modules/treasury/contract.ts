@@ -1,9 +1,45 @@
 import type { api } from '@zaki/contracts';
 import type { DailyClosingRecord, TreasuryTransactionRecord } from '@zaki/fiscal-engine';
 import type { TenantTx } from '../../platform/database/index.js';
-import type { DossierContext, ValidationScope } from '../../platform/kernel/index.js';
+import type { z } from 'zod';
+import type {
+  DossierContext,
+  TenantContext,
+  ValidationScope,
+} from '../../platform/kernel/index.js';
 import type { ChainStamp } from '../audit-isca/index.js';
 import type { PaymentPart, SettlementPort } from '../sales-wholesale/index.js';
+
+/** When money really came in. For commissions, which are earned on it. */
+export interface Collections {
+  /**
+   * The day each payment became money: its date, or for a client's check the day the bank paid
+   * it or the day it was endorsed. Null while the check is held or after it was refused.
+   */
+  collectedOn(
+    tx: TenantTx,
+    ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
+    paymentIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null>>;
+  /** Payments whose check became money between two dates, both included. */
+  checksCollected(
+    tx: TenantTx,
+    ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
+    period: { readonly from: string; readonly to: string },
+  ): Promise<readonly string[]>;
+  /** Those that were undone. */
+  reversedPayments(
+    tx: TenantTx,
+    ctx: Pick<DossierContext, 'tenantId' | 'dossierId'>,
+    paymentIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /** Records and pays an expense, as the expenses screen does. */
+  payExpense(
+    tx: TenantTx,
+    ctx: TenantContext,
+    expense: z.output<typeof api.expenses.create.body>,
+  ): Promise<{ readonly paymentId: string }>;
+}
 
 /** What treasury offers to sales and to vans. */
 export interface Treasury extends SettlementPort {

@@ -18,7 +18,7 @@ export {
   type TemplateIssueCode,
 } from '../template/errors.js';
 
-/** Together, the samples of a kind fill every mention the law may ask for. */
+/** Together, the samples of a kind fill every mention the law may ask for. The last is shown. */
 const SAMPLES_OF_KIND: Readonly<Record<TemplateKind, readonly PrintSnapshotInput[]>> = {
   DEVIS: [samples.sampleDevis],
   BC: [samples.sampleBc],
@@ -26,10 +26,10 @@ const SAMPLES_OF_KIND: Readonly<Record<TemplateKind, readonly PrintSnapshotInput
   FACTURE: [samples.sampleFacture, samples.sampleFullFacture],
   AVOIR: [samples.sampleAvoir],
   THERMAL_RECEIPT: [
-    samples.sampleFacture,
-    samples.sampleFullFacture,
-    samples.sampleBl,
     samples.sampleAvoir,
+    samples.sampleBl,
+    samples.sampleFullFacture,
+    samples.sampleFacture,
   ],
   LOADING_MANIFEST: [samples.sampleLoading],
   TRANSFER_SLIP: [samples.sampleTransfer],
@@ -83,7 +83,8 @@ export function templateFields(
   keys: readonly CustomKey[] = [],
 ): TemplateField[] {
   const fields = new Map<string, TemplateField>();
-  for (const sample of SAMPLES_OF_KIND[kind]) {
+  // The document of the preview comes first, so that the examples are what is seen there.
+  for (const sample of SAMPLES_OF_KIND[kind].toReversed()) {
     const { view, legal } = buildView(printSnapshot.parse(withCustomKeys(sample, keys)), 'fr');
     const required = new Set(legal.flatMap((entry) => entry.split('|')));
     const add = (path: string, use: TemplateField['use'], example: string | null) => {

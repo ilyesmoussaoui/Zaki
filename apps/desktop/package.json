@@ -1,0 +1,34 @@
+{
+  "name": "@zaki/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tauri shell around the client ERP: printers, scanners and an offline copy.",
+  "scripts": {
+    "dev:ui": "vite",
+    "build:ui": "tsc -p tsconfig.json --noEmit && vite build",
+    "tauri": "tauri",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@zaki/i18n": "workspace:*",
+    "@zaki/ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@zaki/tsconfig": "workspace:*",
+    "jsdom": "31.3.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  }
+}

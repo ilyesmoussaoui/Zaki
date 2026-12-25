@@ -5,7 +5,6 @@ import {
   type CustomFieldEntity,
   type CustomFieldOption,
   type CustomFieldType,
-  type CustomFieldValue,
 } from '@zaki/contracts';
 import { D } from '@zaki/fiscal-engine';
 import type { z } from 'zod';
@@ -42,7 +41,7 @@ function withValues(options: Options): CustomFieldOption[] {
 }
 
 /** Refuses settings that contradict each other or the type. */
-function checked<T extends FieldDefinition & { defaultValue: CustomFieldValue }>(field: T): T {
+function checked<T extends FieldDefinition>(field: T): T {
   const { type, options, rules, defaultValue } = field;
   if (HAS_OPTIONS.has(type)) {
     if (options.length === 0) throw invalid('options', 'required');

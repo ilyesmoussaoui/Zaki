@@ -14,6 +14,7 @@ const field = (type: CustomFieldType, more: Partial<FieldDefinition> = {}): Fiel
   ],
   rules: { min: null, max: null, maxLength: null },
   isRequired: false,
+  defaultValue: null,
   ...more,
 });
 const bounds = { min: '0', max: '99999999999999.5', maxLength: null };
@@ -76,6 +77,14 @@ describe('a record', () => {
     expect(mergeValues(definitions, before, { quai: null }, { allowMissing: true }).values).toEqual(
       { fragile: false, retired: 'old' },
     );
+  });
+
+  it('starts with the proposed values, unless they were emptied', () => {
+    const proposing = [field('TEXT', { key: 'quai', defaultValue: 'A' })];
+    const start = (input: Record<string, null>) =>
+      mergeValues(proposing, null, input, { allowMissing: false }).values;
+    expect(start({})).toEqual({ quai: 'A' });
+    expect(start({ quai: null })).toEqual({});
   });
 
   it('names each problem once', () => {
