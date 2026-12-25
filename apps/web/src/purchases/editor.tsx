@@ -27,6 +27,7 @@ import { useAllPages } from '../shared/all-pages.js';
 import { useAutosave } from '../shared/autosave.js';
 import { ChoiceDialog } from '../shared/choice-dialog.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
+import { InView } from '../shared/in-view.js';
 import { useNames } from '../shared/names.js';
 import { ChoiceFact, DateFact, SheetHead, TextFact } from '../shared/sheet.js';
 import { useNextUnit } from '../shared/units.js';
@@ -500,7 +501,11 @@ export function PurchaseEditor({
             }}
           />
         )}
-        {refused && <ErrorNotice error={refusal} />}
+        {refused && (
+          <InView>
+            <ErrorNotice error={refusal} />
+          </InView>
+        )}
         {!refused && identity && supplier && (
           <Notice
             tone="warn"

@@ -4,8 +4,10 @@ import { keyOf } from '@zaki/ui/data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { call } from '../api.js';
+import { call, useApi } from '../api.js';
+import { useSession } from '../session.js';
 import { ApprovalDialog, approvableBy } from '../shared/approval.js';
+import { InView } from '../shared/in-view.js';
 import { isAway, sure } from '../shared/sure.js';
 import type { SalesDocument } from './documents.js';
 import { useT } from './messages.js';
@@ -100,16 +102,18 @@ export function RefusalNotice({ validation }: { validation: Validation }) {
   const { refusal, again } = validation;
   if (!refusal || problemOf(refusal.error).approvable) return null;
   return (
-    <ErrorNotice
-      error={refusal.error}
-      {...(again
-        ? {
-            onRetry: () => {
-              void again();
-            },
-          }
-        : {})}
-    />
+    <InView key={refusal.attempt.key}>
+      <ErrorNotice
+        error={refusal.error}
+        {...(again
+          ? {
+              onRetry: () => {
+                void again();
+              },
+            }
+          : {})}
+      />
+    </InView>
   );
 }
 
@@ -143,6 +147,33 @@ export function RefusalApproval({ validation }: { validation: Validation }) {
   );
 }
 
+const IDENTITY = {
+  legalName: 'identity.legalName',
+  legalForm: 'identity.legalForm',
+  activityLabel: 'identity.activityLabel',
+  address: 'identity.address',
+  rc: 'identity.rc',
+  nif: 'identity.nif',
+  nis: 'identity.nis',
+} as const;
+const isIdentity = (field: string): field is keyof typeof IDENTITY => field in IDENTITY;
+
+/** The fields of the client that the law wants and that are empty, by name. */
+function useMissing(clientId: string): string {
+  const t = useT();
+  const { can } = useSession();
+  const { data } = useApi(
+    api.clients.get,
+    { params: { id: clientId } },
+    { enabled: can(api.clients.get) },
+  );
+  return (data?.warnings ?? [])
+    .flatMap(({ code, field }) =>
+      code === 'missing' && isIdentity(field) ? [t(IDENTITY[field])] : [],
+    )
+    .join(t('identity.separator'));
+}
+
 /** What the server will refuse, said while there is still time to fix it. */
 export function Blockers({
   blockers,
@@ -153,7 +184,8 @@ export function Blockers({
 }) {
   const t = useT();
   const [first] = blockers;
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+  const missing = useMissing(clientId);
   if (!first) return null;
   const aboutClient = first.startsWith('CLIENT_');
   return (
@@ -163,7 +195,7 @@ export function Blockers({
         aboutClient && (
           <Button
             onClick={() => {
-              navigate(`/clients/directory/${clientId}`);
+              navigate(`/clients/directory/${clientId}?back=${encodeURIComponent(location)}`);
             }}
           >
             {t('blocker.openClient')}
@@ -172,7 +204,10 @@ export function Blockers({
       }
     >
       {blockers.map((item) => (
-        <p key={item}>{t(`blocker.${item}`)}</p>
+        <p key={item}>
+          {t(`blocker.${item}`)}
+          {item === 'CLIENT_IDENTITY_INCOMPLETE' && missing && <b> {missing}</b>}
+        </p>
       ))}
     </Notice>
   );

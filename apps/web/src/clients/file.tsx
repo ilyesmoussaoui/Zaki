@@ -118,6 +118,8 @@ function ClientForm({ client }: { client?: Api.Client }) {
     refresh: [...LISTS, api.clients.get, api.clients.verifications],
     onDone: () => {
       toast(t('file.saved'));
+      const back = wayBack(search);
+      if (back) navigate(back);
     },
   });
   const failure = create.error ?? update.error;
