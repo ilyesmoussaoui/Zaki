@@ -9,14 +9,17 @@ import { roles, session, users, type Me, type Role, type User } from '../src/api
 import { createMockFetch, makeSnapshot, MockProblem, route } from '@zaki/ui/testing';
 import { accounting } from './accounting.js';
 import { catalog } from './catalog.js';
+import { commissions } from './commissions.js';
 import { clients } from './clients.js';
 import { payroll } from './payroll.js';
 import { customFields } from './custom-fields.js';
+import { company } from './company.js';
 import { fiscal } from './fiscal.js';
 import { printTemplates } from './print-templates.js';
 import { purchasing } from './purchasing.js';
 import { sales } from './sales.js';
 import { server } from './server.js';
+import { salesReps } from './sales-reps.js';
 import { stock } from './stock.js';
 import { treasury } from './treasury.js';
 import { found, nothing, uuid, type MockArea } from './kit.js';
@@ -82,6 +85,8 @@ const AREAS: readonly MockArea[] = [
   customFields,
   printTemplates,
   sales,
+  company,
+  salesReps,
   purchasing,
   stock,
   treasury,
@@ -89,6 +94,7 @@ const AREAS: readonly MockArea[] = [
   payroll,
   accounting,
   server,
+  commissions,
 ];
 
 export function createState(): MockState {

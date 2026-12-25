@@ -306,6 +306,11 @@ describe('Phase 1, end to end', () => {
     );
     expect(await change({ blAuthorizationNo: '14/2026' })).toBe('400 request.invalid');
     expect(await change({ logoFileId: tenantId })).toBe('400 request.invalid');
+    // Heavier than what the print engine accepts: it would stop every invoice from printing.
+    const heavy = new Uint8Array(api.LOGO_MAX_BYTES + 1);
+    heavy.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { id } = await call(api.files.upload, { query: { name: 'grand.png' }, body: heavy });
+    expect(await change({ logoFileId: id })).toBe('400 request.invalid');
     const html = new TextEncoder().encode('<html><script>alert(1)</script>');
     expect(await failure(call(api.files.upload, { query: { name: 'logo.png' }, body: html }))).toBe(
       '400 request.invalid',

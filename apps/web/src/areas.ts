@@ -5,8 +5,11 @@ import { clients } from './clients/index.js';
 import { payroll } from './payroll/index.js';
 import { customFields } from './custom-fields/index.js';
 import { printTemplates } from './print-templates/index.js';
+import { commissions } from './commissions/index.js';
+import { company } from './company/index.js';
 import { purchases } from './purchases/index.js';
 import { sales } from './sales/index.js';
+import { salesReps } from './sales-reps/index.js';
 import { stock } from './stock/index.js';
 import { treasury } from './treasury/index.js';
 
@@ -30,6 +33,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...settings,
   ...sales,
   ...payroll,
+  ...commissions,
   ...purchases,
   ...stock,
   ...treasury,
@@ -37,4 +41,6 @@ export const SCREENS: Partial<AreaScreens> = {
   ...accounting,
   ...customFields,
   ...printTemplates,
+  ...company,
+  ...salesReps,
 };

@@ -93,6 +93,19 @@ const longDate: Record<Locale, Intl.DateTimeFormat> = {
 export const formatLongDate = (isoDate: string, locale: Locale): string =>
   longDate[locale].format(new Date(`${isoDate}T00:00:00Z`));
 
+const longMonth: Record<Locale, Intl.DateTimeFormat> = {
+  fr: new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+  ar: new Intl.DateTimeFormat('ar-DZ-u-nu-latn', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
+  en: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+};
+/** `"2026-06"` → `juin 2026`, `جوان 2026`. */
+export const formatMonth = (month: string, locale: Locale): string =>
+  longMonth[locale].format(new Date(`${month}-01T00:00:00Z`));
+
 /**
  * Reads a typed date: `25/12/2026`, `25-12-26`, `25122026` or `25/12` for the year of `today`.
  * Day first, as everyone writes it in Algeria. Returns `YYYY-MM-DD`, or `null`.
