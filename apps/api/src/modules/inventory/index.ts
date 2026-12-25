@@ -10,9 +10,6 @@ import { vanStock } from './use-cases/van-stock.js';
 
 export type * from './contract.js';
 export type * from './ports.js';
-<<<<<<< HEAD
-export { multiWarehousePreflight } from './use-cases/preflight.js';
-=======
 export {
   depositsPreflight,
   lotsPreflight,
@@ -20,7 +17,6 @@ export {
 } from './use-cases/preflight.js';
 export { packagingDeposits } from './use-cases/deposits/documents.js';
 export { createPackagingDeposits } from './use-cases/deposits/index.js';
->>>>>>> origin/main
 export { stockTransferPrint } from './use-cases/print.js';
 export { stockOperationSerializer } from './use-cases/chain-serializer.js';
 export { stockValueOn };
