@@ -15,7 +15,10 @@ export function problemOf(error: unknown): Problem {
 
 export function useProblemText() {
   const t = useCommonT();
-  return (error: unknown): string => t(`errors.${problemOf(error).code}`);
+  return (error: unknown): string => {
+    const { code, params } = problemOf(error);
+    return t.fromServer(`errors.${code}`, params);
+  };
 }
 
 export function ErrorNotice({

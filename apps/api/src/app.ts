@@ -6,6 +6,8 @@ import {
 } from './modules/entitlements/index.js';
 import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
 import { createSuperAdmin, impersonationPort } from './modules/super-admin/index.js';
+import { provisionCatalog } from './modules/catalog-colisage/index.js';
+import { provisionInventory } from './modules/inventory/index.js';
 import { createCompany } from './modules/company/index.js';
 import { createFiles, diskStore, type Files } from './platform/storage/index.js';
 import type {
@@ -55,6 +57,10 @@ export function createApp({ config, db, cache }: Omit<Runtime, 'log'>): App {
     cache,
     entitlements: entitlements.cloud,
     auth,
+    provisionCompany: async (tx, company) => {
+      await provisionCatalog(tx, company);
+      await provisionInventory(tx, company);
+    },
   });
   const storage = createFiles({
     db,

@@ -1,14 +1,9 @@
 import type { CanonicalValue } from '../canonical.js';
 import { toAmount, type Amount } from '../decimal.js';
+import { rulesetStamp, type RulesetStamp } from './ruleset-stamp.js';
 
-/** Which legal rates applied. Null where none did, for example a transfer between accounts. */
-export interface RulesetStamp {
-  readonly code: string;
-  readonly version: number;
-  readonly contentSha256: string;
-}
-const rulesetOf = (r: RulesetStamp | null): CanonicalValue =>
-  r && { code: r.code, version: String(r.version), content_sha256: r.contentSha256 };
+/** Null where no rate applied, for example a transfer between accounts. */
+const rulesetOf = (r: RulesetStamp | null): CanonicalValue => r && rulesetStamp(r);
 
 export interface TreasuryTransactionRecord {
   readonly id: string;
