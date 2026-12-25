@@ -25,7 +25,6 @@ export interface Slice {
   readonly from: string;
   readonly rate: string;
   readonly base: Decimal;
-  /** Exact. Only the total of a scale is rounded. */
   readonly amount: Decimal;
 }
 export interface LadderResult {
@@ -38,7 +37,7 @@ export interface LadderResult {
 const share = (base: Decimal, tier: Tier): Slice => ({
   ...tier,
   base,
-  amount: base.times(tier.rate).div('100'),
+  amount: roundMoney(base.times(tier.rate).div('100')),
 });
 
 function slicesOf(mode: TierMode, tiers: readonly Tier[], base: Decimal): Slice[] {
@@ -65,7 +64,7 @@ export function applyLadder(mode: TierMode, ladder: Ladder, base: Decimal): Ladd
   return {
     familyId: ladder.familyId,
     base,
-    amount: roundMoney(sum(signed.map((s) => s.amount))),
+    amount: sum(signed.map((s) => s.amount)),
     slices: signed,
   };
 }

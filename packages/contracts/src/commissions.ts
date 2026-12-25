@@ -221,6 +221,8 @@ export const commissionDetail = commissionRow.extend({
   ladders: z.array(
     z.object({
       family: familyRef.nullable(),
+      /** The whole scale, to show how far the next tier is. */
+      tiers: z.array(tier),
       base: decimalString.nullable(),
       amount: decimalString,
       slices: z.array(slice.extend({ base: decimalString.nullable() })),

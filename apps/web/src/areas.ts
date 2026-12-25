@@ -1,7 +1,10 @@
-import { lazy, type ComponentType } from 'react';
+import { lazy } from 'react';
 import type { AreaScreens } from './area-screens.js';
 import { clients } from './clients/index.js';
+import { commissions } from './commissions/index.js';
+import { purchases } from './purchases/index.js';
 import { sales } from './sales/index.js';
+import { stock } from './stock/index.js';
 
 const settings: AreaScreens = {
   '/settings/account': lazy(async () => ({
@@ -19,8 +22,11 @@ const settings: AreaScreens = {
 };
 
 /** One line per area. A page without a screen here says when it comes. */
-export const SCREENS: Readonly<Partial<Record<string, ComponentType>>> = {
+export const SCREENS: Partial<AreaScreens> = {
   ...settings,
   ...sales,
+  ...commissions,
+  ...purchases,
+  ...stock,
   ...clients,
 };
