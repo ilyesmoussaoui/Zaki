@@ -112,6 +112,8 @@ export interface VanDetails {
    * office ledger. `allocations` in the hashed record are kept as they are.
    */
   readonly settles: readonly { readonly salesDocumentId: string; readonly amount: string }[];
+  /** The BL it was received with: no debt yet, so its money waits for the invoice. */
+  readonly deliveryId?: string;
   readonly check: {
     readonly issuedOn: string;
     readonly drawerName: string | null;

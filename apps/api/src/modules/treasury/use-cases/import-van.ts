@@ -127,6 +127,7 @@ export async function importTransaction(
     ruleset,
     label: record.label,
     shares,
+    deliveryId: details.deliveryId,
     newInstrument:
       record.instrument && details.check
         ? {

@@ -16,6 +16,7 @@ import type { CollectResult, SalesDeps } from '../ports.js';
 import { assessment } from './assess.js';
 import { packagingUseCases } from './packaging.js';
 import { planPayment, type PlannedPayment } from './payment.js';
+import { availablePrepayments, modeOfPrepaid, prepaidBy, usePrepayments } from './prepayments.js';
 import { freezeCosts, postingUseCases } from './posting.js';
 import { validationRules, type Approvals } from './rules.js';
 
@@ -99,9 +100,12 @@ export function validationUseCases(deps: SalesDeps) {
       const taxes = await rules.requireSameTotals(tx, v, document, ruleset, body.expectedTotalTtc);
       await rules.requireSources(tx, v, document);
       await packaging.requireSame(tx, v, document);
+      const prepayments = await availablePrepayments(tx, v, ledger, document);
+      const [owed, prepaid] = [owedOf(document), prepaidBy(prepayments)];
       const payment = body.payment
-        ? planPayment(await fiscal.rulesetOn(tx, v.fiscalDate), body.payment, owedOf(document))
+        ? planPayment(await fiscal.rulesetOn(tx, v.fiscalDate), body.payment, { owed, prepaid })
         : null;
+      const terms = payment ?? (prepaid.gte(owed) ? modeOfPrepaid(prepayments) : null);
       let approvals: Approvals = {};
       let reasons: ReadonlyMap<string, string> = new Map();
       if (type !== 'AVOIR') {
@@ -112,7 +116,11 @@ export function validationUseCases(deps: SalesDeps) {
       const released = await assess.released(tx, v, document);
 
       await posting.writeParties(tx, v, document, client);
-      await posting.writeLegalFields(tx, v, document, client, ruleset, reasons, payment, approvals);
+      await posting.writeLegalFields(tx, v, document, client, ruleset, reasons, {
+        terms,
+        stampDuty: payment?.stampDuty ?? ZERO,
+        approvals,
+      });
       const legal = await fiscal.allocateNumber(tx, v, { documentType: type, issueDate: date });
       const moved = await posting.moveStock(tx, v, document);
       await packaging.move(tx, v, document);
@@ -129,6 +137,7 @@ export function validationUseCases(deps: SalesDeps) {
       const sealed = await posting.seal(tx, v, id, legal, costs);
       await posting.followSources(tx, v, sealed);
       if (type === 'AVOIR' && entryId) await posting.settleInvoice(tx, v, sealed, entryId);
+      if (entryId) await usePrepayments(tx, v, ledger, entryId, prepayments);
       await posting.announce(tx, v, sealed);
       const receipts = payment ? await collect(tx, v, sealed, entryId, payment) : [];
 

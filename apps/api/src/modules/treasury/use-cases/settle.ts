@@ -24,6 +24,8 @@ export interface SettleRequest {
   readonly cashLimitReason?: string | undefined;
   readonly notes?: string | undefined;
   readonly instalmentId?: string;
+  /** The BL this money is received with, kept for its invoice. */
+  readonly deliveryId?: string;
 }
 export interface Settled {
   readonly groupId: string;
@@ -74,6 +76,7 @@ export async function settle(
       label: isReceipt ? 'Règlement client' : 'Règlement fournisseur',
       shares: plan.byPart[index] ?? [],
       newInstrument: part.instrument,
+      deliveryId: request.deliveryId,
     });
     payments.push(created);
     if (created.instrument) {

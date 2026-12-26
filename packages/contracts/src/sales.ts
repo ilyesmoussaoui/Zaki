@@ -293,6 +293,20 @@ export const salesDocument = salesDocumentSummary.extend({
   lines: z.array(salesLine),
   taxes: z.array(taxLine),
   totals: documentTotals,
+  /**
+   * Received before this invoice, with its BL. A draft shows what validation will use, a
+   * validated invoice what it used. It is not to be collected again, nor is its stamp duty.
+   */
+  prepayments: z.array(
+    z.object({
+      /** Of the receipt, or of the avoir that cancelled an earlier invoice of the same BL. */
+      number: z.string(),
+      date: fiscalDate,
+      amount: decimalString,
+      /** Of the whole receipt. */
+      stampDuty: decimalString,
+    }),
+  ),
   /** Returnable packaging. Outside HT and TVA, inside `netPayable`. */
   packagingDeposits: gated(z.array(documentDeposit), withDeposits),
   /** Counted by hand. Send the rows back at each save, or they are worked out again. */

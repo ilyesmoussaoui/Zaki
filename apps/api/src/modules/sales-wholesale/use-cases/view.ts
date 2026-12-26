@@ -23,6 +23,7 @@ import {
   type SummaryRow,
 } from '../repository/documents.js';
 import type { SalesDeps } from '../ports.js';
+import { prepaymentsOf } from './prepayments.js';
 import { assessment, isNewSale, leavesStock, sourceOf, type LineCost } from './assess.js';
 
 type View = z.input<typeof api.salesDocument>;
@@ -69,7 +70,7 @@ function originOf(line: DocumentRow['salesDocumentLines'][number]): LineView['so
 }
 
 export function viewUseCases(deps: SalesDeps) {
-  const { inventory, fiscal, deposits } = deps;
+  const { inventory, fiscal, deposits, partners } = deps;
   const assess = assessment(deps);
 
   /** Lines that would take more than is free in their depot. */
@@ -325,6 +326,12 @@ export function viewUseCases(deps: SalesDeps) {
           stampDuty: row.stampDuty.toFixed(4),
           netPayable: row.netPayable.toFixed(4),
         },
+        prepayments: (await prepaymentsOf(tx, d, partners.ledger, row)).map((item) => ({
+          number: item.number,
+          date: item.date,
+          amount: text4(item.amount),
+          stampDuty: text4(item.stampDuty),
+        })),
         packagingDeposits: [...((await deposits.read(tx, [id])).get(id) ?? [])],
         packagingDepositsTyped: row.packagingDepositsTyped,
         packagingDepositTotal: row.packagingDepositTotal.toFixed(4),

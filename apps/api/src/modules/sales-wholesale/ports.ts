@@ -38,7 +38,7 @@ export interface SettlementPort {
 export interface CollectRequest {
   readonly partnerId: string;
   readonly salesDocumentId: string;
-  /** The debt to settle. Null for a BL, whose payment stays unallocated until it is invoiced. */
+  /** The debt to settle. Null for a BL, whose payment waits for its invoice (`prepayments.ts`). */
   readonly debitEntryId: string | null;
   readonly parts: readonly PaymentPart[];
 }

@@ -1,9 +1,9 @@
 import { Amount, AmountField, Box, Button, cx, DateField, Line, Rate, TextField } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
-import { algiersDate, parseDecimalInput } from '@zaki/i18n';
+import { algiersDate, formatAmount, formatDate, parseDecimalInput } from '@zaki/i18n';
 import { useId, type ReactNode, type Ref } from 'react';
 import { useApi } from '../api.js';
-import { compare, isNegative, isZero, subtract } from '../decimal.js';
+import { compare, isNegative, isZero, subtract, sum } from '../decimal.js';
 import { PackagingLines } from '../packaging/index.js';
 import { useSession } from '../session.js';
 import { CreditMeter } from '../shared/credit-meter.js';
@@ -68,6 +68,56 @@ export function TotalsLines({ document }: { document: SalesDocument }) {
   );
 }
 
+/** What is left once the money received with the BLs is taken off. */
+export const dueOf = (document: SalesDocument): string =>
+  subtract(document.owedAmount, sum(document.prepayments.map(({ amount }) => amount)));
+
+/** The receipts written with the BLs. A monthly invoice may have dozens. */
+export function PrepaidNote({ document }: { document: SalesDocument }) {
+  const t = useT();
+  const { prepayments } = document;
+  return (
+    <span className="block text-label font-normal text-ink2">
+      {prepayments.length > 4
+        ? t('prepaid.receipts', { count: prepayments.length })
+        : prepayments.map(({ number, date, stampDuty }) => (
+            <span key={number} className="block">
+              {t(isZero(stampDuty) ? 'prepaid.receipt' : 'prepaid.receiptWithStamp', {
+                number,
+                date: formatDate(date),
+                stamp: formatAmount(stampDuty),
+              })}
+            </span>
+          ))}
+    </span>
+  );
+}
+
+/** The money received before this invoice, so that nobody asks for it again. */
+export function PrepaidLines({ document }: { document: SalesDocument }) {
+  const t = useT();
+  const { prepayments } = document;
+  if (prepayments.length === 0) return null;
+  return (
+    <Line label={t('prepaid.title')} note={<PrepaidNote document={document} />}>
+      <span>−</span>
+      <Amount value={sum(prepayments.map(({ amount }) => amount))} />
+    </Line>
+  );
+}
+
+/** Takes the place of the payment form when the BLs were paid in full. */
+export function PrepaidBox({ document }: { document: SalesDocument }) {
+  const t = useT();
+  return (
+    <Box title={t('payment.title')}>
+      <TotalsLines document={document} />
+      <PrepaidLines document={document} />
+      <p className="mt-2 border-t border-rule pt-2 text-[13px]">{t('prepaid.nothing')}</p>
+    </Box>
+  );
+}
+
 export const MODES = [
   'CASH',
   'CHECK',
@@ -82,7 +132,7 @@ export const modeOf = (terms: SalesDocument['paymentTerms']): Mode =>
 
 export interface PaymentDraft {
   accountId: string;
-  /** Towards the invoice. Null: all of it. */
+  /** Towards the invoice. Null: all that is left of it. */
   amount: string | null;
   /** Cash put on the counter. Only used to work out the change. */
   received: string;
@@ -106,7 +156,7 @@ export function usePayment(document: SalesDocument | null, mode: Mode, draft: Pa
   const { placesFor, ready } = usePlaces({ enabled: possible });
   const choices = mode === 'ON_CREDIT' ? [] : placesFor(mode);
   const account = choices.find(({ id }) => id === draft.accountId) ?? choices[0];
-  const owed = document?.owedAmount ?? '0';
+  const owed = document ? dueOf(document) : '0';
   const amount = draft.amount === null ? owed : parseDecimalInput(draft.amount);
   const active = possible && mode !== 'ON_CREDIT' && account !== undefined && !isZero(owed);
   const quote = useApi(

@@ -66,6 +66,39 @@ const deviceOf = async ({ company }: Road) =>
 const codes = async ({ company }: Road) =>
   ok(await company.call(api.vanAnomalies.list)).items.map((a) => a.code);
 
+it('never charges again in the office a BL paid on the road', async () => {
+  const road = await onTheRoad();
+  const { company, client, van } = road;
+  await sellCans(road, van, '10');
+  await sellCans(road, van, '5');
+  await sendAll(van);
+  const { items } = ok(await company.call(api.salesDocuments.list, { query: { type: 'BL' } }));
+  expect(items).toHaveLength(2);
+  const money = () =>
+    company.read((tx) =>
+      tx.payment.findMany({ where: { dossierId: company.dossierId, direction: 'IN' } }),
+    );
+  const before = await money();
+  expect(before).toHaveLength(2);
+  for (const { id, owedAmount } of items) {
+    const draft = ok(
+      await company.call(api.salesDocuments.convert, { params: { id }, body: { to: 'FACTURE' } }),
+    );
+    expect(draft.prepayments).toMatchObject([{ amount: owedAmount }]);
+    const { document, receipts } = ok(await company.validate(draft));
+    expect(receipts).toEqual([]);
+    expect(document).toMatchObject({
+      settlementStatus: 'PAID',
+      settledAmount: owedAmount,
+      totals: { stampDuty: '0.0000' },
+    });
+  }
+  expect(await money()).toHaveLength(2);
+  expect(ok(await company.call(api.clients.exposure, { params: { id: client.id } }))).toMatchObject(
+    { balance: '0.0000', total: '0.0000' },
+  );
+});
+
 it('stops a phone whose records were changed, and takes them once they are right again', async () => {
   const road = await onTheRoad();
   const { company, fleet, van, tour } = road;

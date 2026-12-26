@@ -13,6 +13,7 @@ import {
   sampleCancelledFacture,
   sampleDraft,
   sampleExpense,
+  samplePrepaidFacture,
   sampleFacture,
   sampleStatement,
   sampleRefund,
@@ -53,6 +54,24 @@ describe('standard layouts', () => {
       expect(missingLegalFields(document.legal, document.view, slots, result.shown)).toEqual([]);
     },
   );
+
+  it('says what was paid with the BL, and asks for no stamp duty again', () => {
+    const text = (input: PrintSnapshotInput, locale: 'fr' | 'ar', paper: Paper) =>
+      render(input, { locale, paper })
+        .html.replace(/<style[\s\S]*?<\/style>/g, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ');
+    for (const paper of ['A4', 'THERMAL_80'] as const) {
+      const french = text(samplePrepaidFacture, 'fr', paper);
+      expect(french).toMatch(/Déjà payé \(DA\) -400 671,50/);
+      expect(french).toMatch(/Reste à payer \(DA\) 0,00/);
+      expect(french).toContain('REC-V03-2026-000017');
+      expect(french).toContain('Droit de timbre déjà acquitté sur le reçu.');
+      expect(french).not.toContain('Droit de timbre dû');
+      expect(text(samplePrepaidFacture, 'ar', paper)).toContain('الباقي للدفع (دج) 0,00');
+      expect(text(sampleFacture, 'fr', paper)).not.toContain('Déjà payé');
+    }
+  });
 
   it('prints identifiers as text, with their leading zeros', () => {
     const { html } = render(sampleFacture);

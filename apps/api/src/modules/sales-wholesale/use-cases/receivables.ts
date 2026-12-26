@@ -66,7 +66,8 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
           kind: entry.kind,
           reference: entry.reference,
           label: entry.label,
-          salesDocumentId: entry.salesDocumentId,
+          // Money received with a BL names it, but the line is a receipt.
+          salesDocumentId: entry.kind === 'PAYMENT' ? null : entry.salesDocumentId,
           paymentId: entry.paymentId,
           debit: text4(isDebit ? amount : ZERO),
           credit: text4(isDebit ? ZERO : amount.negated()),
