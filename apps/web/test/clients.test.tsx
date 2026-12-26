@@ -71,7 +71,9 @@ it('takes a client off the list of checks once both numbers are verified', async
 it('counts the deliveries still to invoice in what a client owes', async () => {
   const user = userEvent.setup();
   open('/clients/statements');
-  await user.click(await screen.findByRole('link', { name: /Mitidja Distribution/ }));
+  const row = await screen.findByRole('link', { name: /Mitidja Distribution/ });
+  expect(row.closest('[role=row], tr')?.textContent).toMatch(/418.200,00.*3.831.000,00/);
+  await user.click(row);
   const line = (await screen.findByText('Livraisons à facturer')).parentElement;
   expect(line?.textContent).toMatch(/418.200,00/);
   // 3 412 800 of invoices, 418 200 of deliveries.

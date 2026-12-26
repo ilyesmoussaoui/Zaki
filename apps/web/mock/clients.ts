@@ -313,7 +313,9 @@ export const clients: MockArea = () => [
     return { id };
   }),
   route(api.receivables.aging, ({ query }) => {
-    const rows = CLIENTS.filter(({ balance }) => isPositive(balance))
+    const rows = CLIENTS.filter(
+      ({ balance, uninvoiced }) => isPositive(balance) || isPositive(uninvoiced),
+    )
       .map((client) => ({
         clientId: client.id,
         code: client.code,
@@ -324,14 +326,19 @@ export const clients: MockArea = () => [
           openItemsOf(client)
             .map(({ dueDate }) => dueDate)
             .sort()[0] ?? null,
-        buckets: buckets(client),
+        buckets: {
+          ...buckets(client),
+          uninvoicedDeliveries: client.uninvoiced,
+          totalDue: add(client.balance, client.uninvoiced),
+        },
         checks: client.checks,
       }))
       .filter(
         ({ buckets: b }) =>
-          query.onlyOverdue === 'false' || isPositive(subtract(b.total, b.notDue)),
+          query.onlyOverdue === 'false' ||
+          isPositive(sum([b.d0to30, b.d31to60, b.d61to90, b.over90])),
       );
-    const total = (key: keyof api.AgingBuckets) => sum(rows.map((row) => row.buckets[key]));
+    const total = (key: keyof api.DebtBuckets) => sum(rows.map((row) => row.buckets[key]));
     return {
       asOf: TODAY,
       totals: {
@@ -342,6 +349,8 @@ export const clients: MockArea = () => [
         over90: total('over90'),
         unallocated: total('unallocated'),
         total: total('total'),
+        uninvoicedDeliveries: total('uninvoicedDeliveries'),
+        totalDue: total('totalDue'),
       },
       items: rows,
       nextCursor: null,
