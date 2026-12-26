@@ -195,6 +195,8 @@ it('hands a loaded tour to the phone that replaces a lost one before departure',
       body: { reason: 'Téléphone perdu au dépôt', acceptsLoss: true },
     }),
   );
+  expect(await lost.pull()).toBe('device.revoked');
+  expect(lost.link().sync).toMatchObject({ phase: 'BLOCKED', reason: 'REVOKED' });
   const van = await pair(company, fleet.vehicle);
   await van.pull();
   await startTour(van.engine, { checks: [], openingCash: '2000', odometer: null });

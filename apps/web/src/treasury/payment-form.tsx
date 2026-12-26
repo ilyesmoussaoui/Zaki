@@ -166,7 +166,8 @@ export function PaymentForm() {
   );
   const body = JSON.parse(asked) as BodyOf<typeof api.payments.quoteReceipt> &
     BodyOf<typeof api.payments.quoteSupplierPayment>;
-  const ready = partyId !== '' && priced.length > 0;
+  // The deferred body is one render behind, and a quote of nothing is refused.
+  const ready = priced.length > 0 && body.partnerId !== '' && body.parts.length > 0;
   const receiptQuote = useApi(
     api.payments.quoteReceipt,
     { body },

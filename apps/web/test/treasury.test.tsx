@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PURCHASES } from '../mock/purchasing.js';
 import { compare } from '../src/decimal.js';
 import { open } from './helpers.js';
@@ -59,6 +59,29 @@ describe('a payment', () => {
     await user.type(screen.getByLabelText('Montant'), '1000');
     await screen.findAllByText(/^1\s000,00$/);
     expect(settled().filter(([isAsked, isEmpty]) => isAsked === isEmpty)).toEqual([]);
+  });
+
+  it('asks for no quote before there is an amount', async () => {
+    const asked = PURCHASES.find(
+      (doc) =>
+        doc.type === 'FACTURE_FOURNISSEUR' &&
+        doc.status === 'VALIDATED' &&
+        compare(doc.netPayable, doc.settledAmount) > 0,
+    );
+    if (!asked) throw new Error('The sample needs an open supplier invoice.');
+    open(`/purchases/invoices/${asked.id}`);
+    const bodies: string[] = [];
+    const answer = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (/quotes$/.test(String(input)) && typeof init?.body === 'string') bodies.push(init.body);
+      return answer(input, init);
+    });
+    await screen.findAllByText(asked.number ?? '');
+    await cashier().keyboard('{F10}');
+    await waitFor(() => {
+      expect(bodies.length).toBeGreaterThan(0);
+    });
+    expect(bodies.filter((body) => body.includes('"parts":[]'))).toEqual([]);
   });
 
   it('will not record a cheque without its number and its bank', async () => {

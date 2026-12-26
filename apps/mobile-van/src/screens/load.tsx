@@ -2,7 +2,7 @@ import { D, sum, toAmount } from '@zaki/fiscal-engine';
 import { formatAmount, formatDate, parseDecimalInput } from '@zaki/i18n';
 import { EmptyState, Figure, TextField } from '@zaki/ui';
 import { useState } from 'react';
-import { useVan } from '../day.js';
+import { useLink, useVan } from '../day.js';
 import { startTour } from '../engine/index.js';
 import { useT } from '../messages.js';
 import { LinkBanner } from '../ui/banner.js';
@@ -13,6 +13,7 @@ import { MenuButton } from './menu.js';
 /** Nothing to do yet: the office is preparing the load. */
 export function NoTourScreen() {
   const { van } = useVan();
+  const { sync } = useLink(van);
   const t = useT();
   const { run, busy } = useAct();
   return (
@@ -28,7 +29,10 @@ export function NoTourScreen() {
       }
     >
       <div className="p-4">
-        <EmptyState title={t('none.title')}>{t('none.text')}</EmptyState>
+        {/* A withdrawn phone never gets a load. The banner says what to do. */}
+        {sync.phase !== 'BLOCKED' && (
+          <EmptyState title={t('none.title')}>{t('none.text')}</EmptyState>
+        )}
       </div>
     </Screen>
   );
