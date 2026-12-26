@@ -163,6 +163,8 @@ export function customerStatementView(
     );
   }
   const { aging } = statement;
+  const uninvoiced = new Decimal(statement.uninvoicedDeliveries ?? '0');
+  const due = balance.plus(uninvoiced);
   return {
     ...PLAIN,
     title: t('CUSTOMER_STATEMENT'),
@@ -185,8 +187,10 @@ export function customerStatementView(
       entries,
       totalDebit: formatAmount(debit.toFixed(4)),
       totalCredit: formatAmount(credit.toFixed(4)),
-      closingLabel: t(balance.isNegative() ? 'balanceInFavour' : 'balanceDue'),
-      closingBalance: formatAmount(balance.abs().toFixed(4)),
+      accountBalance: uninvoiced.isZero() ? '' : formatAmount(balance.toFixed(4)),
+      uninvoicedDeliveries: uninvoiced.isZero() ? '' : formatAmount(uninvoiced.toFixed(4)),
+      closingLabel: t(due.isNegative() ? 'balanceInFavour' : 'balanceDue'),
+      closingBalance: formatAmount(due.abs().toFixed(4)),
       hasAging: aging !== null,
       aging: {
         notDue: aging ? formatAmount(aging.notDue) : '',

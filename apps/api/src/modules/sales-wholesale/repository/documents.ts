@@ -106,12 +106,13 @@ export async function takeDraft(
  * How much of each line later validated documents have used, in base units.
  *
  * A price correction gives no quantity back. A cancelled invoice whose goods stayed with the
- * client leaves its delivery to be invoiced again.
+ * client leaves its delivery to be invoiced again. With `asOf`, later documents do not count.
  */
 export async function usedQuantities(
   tx: TenantTx,
   c: Company,
   lineIds: readonly string[],
+  asOf: string | null = null,
 ): Promise<Map<string, Money>> {
   const rows = await tx.$queryRaw<{ id: string; used: string }[]>`
     SELECT k.source_line_id AS id, sum(k.quantity - coalesce(freed.quantity, 0))::text AS used
@@ -128,9 +129,11 @@ export async function usedQuantities(
          WHERE source.type = 'BL' AND r.tenant_id = k.tenant_id AND r.source_line_id = t.id
            AND avoir.type = 'AVOIR' AND avoir.status = 'VALIDATED'
            AND avoir.avoir_reason = 'CANCELLATION' AND a.warehouse_id IS NULL
+           AND (${asOf}::date IS NULL OR avoir.issue_date <= ${asOf}::date)
       ) freed ON true
      WHERE k.tenant_id = ${c.tenantId}::uuid AND k.dossier_id = ${c.dossierId}::uuid
        AND k.source_line_id = ANY (${[...lineIds]}::uuid[]) AND target.status = 'VALIDATED'
+       AND (${asOf}::date IS NULL OR target.issue_date <= ${asOf}::date)
        AND (target.avoir_reason IS NULL OR target.avoir_reason NOT IN ('PRICE_CORRECTION', 'DISCOUNT'))
      GROUP BY k.source_line_id`;
   const used = new Map(rows.map((row) => [row.id, D(row.used)]));

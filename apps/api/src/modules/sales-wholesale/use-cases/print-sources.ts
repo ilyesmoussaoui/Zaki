@@ -9,6 +9,7 @@ import type { SalesDeps } from '../ports.js';
 import { findClient } from '../repository/clients.js';
 import { findDocuments, type DocumentRow } from '../repository/documents.js';
 import { buyerOf, sellerOf, type Party } from './parties.js';
+import { uninvoicedOn } from './uninvoiced.js';
 
 const printed = (party: Party): PrintPartyInput => ({
   legalName: party.legalName,
@@ -177,6 +178,7 @@ export function salesPrintSources({
       const closing = entries.reduce((total, entry) => total.plus(D(entry.amount)), D(opening));
       const aging = age(await partners.ledger.openItems(tx, d, { ...account, asOf: to }), to);
       const isCurrent = to >= d.fiscalDate;
+      const uninvoiced = await uninvoicedOn(tx, d, partners.ledger, clientId, to);
       const { checksInPortfolio } = await partners.ledger.balance(tx, d, account);
       return {
         type: 'CUSTOMER_STATEMENT',
@@ -193,6 +195,7 @@ export function salesPrintSources({
           amount,
         })),
         closingBalance: text4(closing),
+        uninvoicedDeliveries: text4(uninvoiced),
         aging: {
           notDue: text4(aging.notDue),
           days0To30: text4(aging.d0to30),

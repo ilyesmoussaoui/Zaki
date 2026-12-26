@@ -4,7 +4,6 @@ import type { DossierContext } from '../../../platform/kernel/index.js';
 import { marginOf } from '../../catalog-colisage/index.js';
 import { daysBetween, fromDbDate } from '../domain/calendar.js';
 import { decideCredit, type Balance, type CreditDecision } from '../domain/credit.js';
-import { uninvoicedOf } from '../domain/flow.js';
 import { checkedNumbers, missingFields, type IdentityField } from '../domain/identity.js';
 import { D, owedOf, sum, ZERO, type Money } from '../domain/money.js';
 import { changedPrices, discountsMore, unitNet, type OfferedLine } from '../domain/pricing.js';
@@ -17,6 +16,7 @@ import {
   type LineRow,
 } from '../repository/documents.js';
 import type { SalesDeps } from '../ports.js';
+import { leftToInvoice } from './uninvoiced.js';
 
 /** The line that a document delivers, invoices or credits. A line comes from one at most. */
 export const sourceOf = (line: LineRow) => line.salesLineLinksAsTargetLine[0]?.sourceLine ?? null;
@@ -272,15 +272,7 @@ export async function exposureDrop(
   return sum(
     deliveries.map((delivery) => {
       const at = (more: ReadonlyMap<string, Money>) =>
-        uninvoicedOf(
-          delivery.salesDocumentLines.map((line) => ({
-            tvaRate: D(line.tvaRate),
-            ht: D(line.lineHt),
-            quantity: D(line.quantity),
-            used: (used.get(line.id) ?? ZERO).plus(more.get(line.id) ?? ZERO),
-          })),
-          { ttc: D(delivery.totalTtc), deposit: D(delivery.packagingDepositTotal) },
-        );
+        leftToInvoice(delivery, (id) => (used.get(id) ?? ZERO).plus(more.get(id) ?? ZERO));
       return at(new Map()).minus(at(taken));
     }),
   );

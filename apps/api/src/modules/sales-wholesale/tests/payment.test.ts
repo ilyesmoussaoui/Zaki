@@ -93,6 +93,15 @@ describe('F9 with money', () => {
       uninvoiced: '1190.0000',
       total: '0.0000',
     });
+    const statement = await c.call(api.clients.statement, {
+      params: { id: client.id },
+      query: { from: '2026-06-01', to: '2026-06-30' },
+    });
+    expect(ok(statement)).toMatchObject({
+      closingBalance: '-1190.0000',
+      uninvoicedDeliveries: '1190.0000',
+      totalDue: '0.0000',
+    });
   });
 });
 

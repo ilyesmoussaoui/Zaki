@@ -638,6 +638,7 @@ export const sampleStatement: CustomerStatementPrintInput = {
     },
   ],
   closingBalance: '167754.99',
+  uninvoicedDeliveries: '23800',
   aging: {
     notDue: '123254.99',
     days0To30: '20000',
