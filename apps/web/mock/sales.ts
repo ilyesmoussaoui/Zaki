@@ -438,8 +438,7 @@ function seed(): Doc[] {
   const paid = found(docs.at(-1));
   paid.settledAmount = paid.owedAmount;
   make('BL', 1, -9, [line('JUS-1000', '120'), line('EAU-1500', '200')]);
-  make('BL', 1, -6, [line('TOM-0800', '40'), line('HUI-5000', '12')]);
-  const onTheRoad = make('BL', 4, -5, [line('COU-1000', '60')]);
+  const onTheRoad = make('BL', 1, -6, [line('TOM-0800', '40'), line('HUI-5000', '12')]);
   const duty = sampleStamp(onTheRoad.owedAmount);
   RECEIVED.push({
     lines: new Set(onTheRoad.lines.map(({ id }) => id)),
@@ -448,6 +447,7 @@ function seed(): Doc[] {
     left: onTheRoad.owedAmount,
     duty,
   });
+  make('BL', 4, -5, [line('COU-1000', '60')]);
   make('BC', 1, -2, [line('CAF-0250', '100'), line('GAU-0090', '50')]);
   make('DEVIS', 5, -2, [line('CAF-0250', '6'), line('SAV-0400', '4')]);
   const credited = make('FACTURE', 2, -4, [line('TOP-0500', '20'), line('COU-1000', '18')]);

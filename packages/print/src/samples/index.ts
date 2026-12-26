@@ -177,6 +177,22 @@ export const sampleFacture: SalesDocumentPrintInput = {
   proof: proof('18204'),
 };
 
+/** Its BL was paid in cash on the road: nothing more to collect, and no second stamp duty. */
+export const samplePrepaidFacture: SalesDocumentPrintInput = {
+  ...sampleFacture,
+  stampDuty: '0',
+  netPayable: '400671.5',
+  payment: { mode: 'CASH', date: '2026-12-22', isCollected: true },
+  prepayments: [
+    {
+      number: 'REC-V03-2026-000017',
+      issueDate: '2026-12-22',
+      amount: '400671.5',
+      stampDuty: '8014',
+    },
+  ],
+};
+
 export const sampleCancelledFacture: SalesDocumentPrintInput = {
   ...sampleFacture,
   cancelledBy: { number: 'AVO-2026-000093', issueDate: '2026-12-24' },
@@ -705,6 +721,7 @@ export const sampleZClosing: ZClosingPrintInput = {
 export const SAMPLES = {
   facture: sampleFacture,
   'facture-annulee': sampleCancelledFacture,
+  'facture-bl-paye': samplePrepaidFacture,
   'facture-recapitulative': sampleFullFacture,
   'facture-longue': sampleLongFacture(64),
   bl: sampleBl,
