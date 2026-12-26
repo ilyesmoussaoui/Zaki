@@ -1,5 +1,5 @@
 import { AppError } from '../../../platform/kernel/index.js';
-import { sum, toAmount, ZERO, type Decimal } from './amounts.js';
+import { roundMoney, sum, toAmount, ZERO, type Decimal } from './amounts.js';
 import { needsPartner } from './chart.js';
 import type { Component, PostingPlan, TreasuryAccountRef } from './facts.js';
 import { ruleId, RULES } from './rules.js';
@@ -37,7 +37,8 @@ export function assertUsable(account: LedgerAccount, partnerId: string | null): 
 
 /**
  * Turns the parts of an operation into the lines of one entry. Every part is balanced on its
- * own, so the entry is balanced whatever accounts the company chose.
+ * own, so the entry is balanced whatever accounts the company chose, and rounded on its own, so
+ * rounding never unbalances it.
  */
 export function buildLines(
   source: string,
@@ -61,8 +62,10 @@ export function buildLines(
   };
   for (const component of plan.components) {
     const [debit, credit] = sides(source, component, book);
-    add(debit, component.amount);
-    add(credit, component.amount.negated());
+    // Stock is worth its average cost, which has four decimals. Books are kept in centimes.
+    const amount = roundMoney(component.amount);
+    add(debit, amount);
+    add(credit, amount.negated());
   }
   return [...totals.values()]
     .filter(({ net }) => !net.isZero())

@@ -4,7 +4,7 @@ import { toDate, toText, yearLabel, yearPeriods, nextYearStart } from './domain/
 import { isMatched, isHeading, parentCode, SCF_CHART, accountType } from './domain/chart.js';
 import { group } from './domain/trial-balance.js';
 import type { ActiveRule, LedgerAccount } from './domain/posting.js';
-import { DEFAULT_RULES, JOURNALS, ruleId, type PostingSource } from './domain/rules.js';
+import { DEFAULT_RULES, JOURNALS, ruleId, RULES, type PostingSource } from './domain/rules.js';
 
 /** What every query needs. Row-level security covers the tenant, never the company. */
 export type Company = Pick<DossierContext, 'tenantId' | 'dossierId'>;
@@ -64,6 +64,15 @@ export async function seed(tx: TenantTx, c: Company): Promise<number> {
     })),
     skipDuplicates: true,
   });
+  await addMissingRules(tx, c);
+  return (await accountsByCode(tx, c)).size;
+}
+
+/**
+ * Writes the default rules a company does not have: all of them when its books open, and later
+ * the ones a new version of Zaki brought.
+ */
+export async function addMissingRules(tx: TenantTx, c: Company): Promise<void> {
   const accounts = await accountsByCode(tx, c);
   const journals = new Map((await findJournals(tx, c)).map((j) => [j.code, j.id]));
   await tx.postingRule.createMany({
@@ -77,7 +86,6 @@ export async function seed(tx: TenantTx, c: Company): Promise<number> {
     })),
     skipDuplicates: true,
   });
-  return accounts.size;
 }
 
 export const findAccounts = (tx: TenantTx, c: Company) =>
@@ -478,15 +486,23 @@ export async function loadBook(tx: TenantTx, c: Company): Promise<Book> {
     where: key(c),
     select: { ...accountFields, treasuryAccountId: true },
   });
-  const rules = await findRules(tx, c);
+  const byCode = new Map(accounts.map((a) => [a.code, a]));
+  // Rules that came with a newer version apply at once. Reading them never writes, because
+  // support may look at a company with a role that cannot.
+  const rules = new Map<string, ActiveRule>();
+  for (const [id, { debit, credit }] of RULES) {
+    const [from, to] = [byCode.get(debit), byCode.get(credit)];
+    if (from && to) rules.set(id, { debit: from, credit: to });
+  }
+  const own = await tx.postingRule.findMany({ where: key(c), include: ruleParts });
+  for (const r of own) {
+    const id = ruleId(r.source, r.eventKey);
+    if (r.isActive) rules.set(id, { debit: r.debitAccount, credit: r.creditAccount });
+    else rules.delete(id);
+  }
   return {
-    byCode: new Map(accounts.map((a) => [a.code, a])),
-    rules: new Map(
-      rules.map((r) => [
-        ruleId(r.source, r.eventKey),
-        { debit: r.debitAccount, credit: r.creditAccount },
-      ]),
-    ),
+    byCode,
+    rules,
     journals: new Map((await findJournals(tx, c)).map((j) => [j.code, j.id])),
     treasury: new Map(
       accounts.flatMap((a) => (a.treasuryAccountId ? [[a.treasuryAccountId, a]] : [])),

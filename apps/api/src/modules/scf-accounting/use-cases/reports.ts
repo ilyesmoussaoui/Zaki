@@ -202,12 +202,22 @@ export function getControls(
       key: Control['key'],
       accounting: Decimal,
       expected: string | null | undefined,
-      more: { accountCode?: string | null; detail?: string; gap?: Control['status'] } = {},
+      more: {
+        accountCode?: string | null;
+        detail?: string;
+        gap?: Control['status'];
+        /** A gap no larger than this comes from rounding to the centime. */
+        rounding?: Decimal;
+      } = {},
     ): Control => {
       const difference = expected == null ? null : accounting.minus(D(expected));
       return {
         key,
-        status: !difference ? 'UNAVAILABLE' : difference.isZero() ? 'OK' : (more.gap ?? 'ERROR'),
+        status: !difference
+          ? 'UNAVAILABLE'
+          : difference.abs().lte(more.rounding ?? ZERO)
+            ? 'OK'
+            : (more.gap ?? 'ERROR'),
         accounting: toAmount(accounting),
         expected: expected == null ? null : toAmount(expected),
         difference: difference ? toAmount(difference) : null,
@@ -232,6 +242,7 @@ export function getControls(
       where: { dossierId: c.dossierId, status: 'DRAFT', entryDate: until },
     });
     const wages = await queries.wagesPaidAsExpense(tx, c, range);
+    const rounding = await queries.stockRounding(tx, c, asOf);
     const { customers, suppliers, stockValue } = deps.subLedgers;
     // Deposits on packaging, and invoices to come, are not in the clients' ledger.
     const receivable = total('411', '413', '416', '4191');
@@ -245,9 +256,16 @@ export function getControls(
         count('DRAFTS', drafts, 'WARNING'),
         compare('CUSTOMERS', receivable, await customers?.(tx, c, asOf), { accountCode: '411' }),
         compare('SUPPLIERS', payable, await suppliers?.(tx, c, asOf), { accountCode: '401' }),
-        compare('STOCK', total('30'), await stockValue?.(tx, c, asOf), { accountCode: '30' }),
+        compare('STOCK', total('30'), await stockValue?.(tx, c, asOf), {
+          accountCode: '30',
+          rounding: rounding.stock,
+        }),
         ...(await treasuryControls(deps, tx, c, asOf, balances, compare)),
-        compare('GOODS_IN_TRANSIT', total('38'), '0', { accountCode: '380', gap: 'WARNING' }),
+        compare('GOODS_IN_TRANSIT', total('38'), '0', {
+          accountCode: '380',
+          gap: 'WARNING',
+          rounding: rounding.transit,
+        }),
         compare('SUSPENSE', total('47'), '0', { accountCode: '471', gap: 'WARNING' }),
         compare('TRANSFERS', total('58'), '0', { accountCode: '581', gap: 'WARNING' }),
         ...(wages

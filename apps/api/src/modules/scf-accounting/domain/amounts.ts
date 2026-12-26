@@ -1,6 +1,6 @@
-import { D, sum, toAmount, ZERO, type Amount, type Decimal } from '@zaki/fiscal-engine';
+import { D, roundMoney, sum, toAmount, ZERO, type Amount, type Decimal } from '@zaki/fiscal-engine';
 
-export { D, sum, toAmount, ZERO, type Amount, type Decimal };
+export { D, roundMoney, sum, toAmount, ZERO, type Amount, type Decimal };
 
 /** A balance split in the two columns of a report. */
 export const debitSide = (balance: Decimal): string => toAmount(balance.gt(0) ? balance : ZERO);

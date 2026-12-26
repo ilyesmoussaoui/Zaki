@@ -18,6 +18,7 @@ import { api, type api as Api } from '@zaki/contracts';
 import { algiersDate, formatAmount } from '@zaki/i18n';
 import { useState } from 'react';
 import { useAction, useApi } from '../api.js';
+import { isZero } from '../decimal.js';
 import { useSession } from '../session.js';
 import { ConfirmDialog } from '../shared/confirm-dialog.js';
 import { PrimaryAction } from '../shell/primary-action.js';
@@ -326,7 +327,12 @@ function PeriodAside({ period, year }: { period: Api.AccountingPeriod; year: Api
     .filter(({ status }) => status !== 'UNAVAILABLE')
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const hint = (control: Api.AccountingControl) => {
-    if (control.status === 'OK') return control.detail;
+    if (control.status === 'OK') {
+      const cents = control.difference && !isZero(control.difference) ? control.difference : null;
+      return cents
+        ? t('control.rounding', { amount: formatAmount(cents.replace(/^-/, '')) })
+        : control.detail;
+    }
     if (COUNTS.includes(control.key))
       return t('control.count', { count: Number(control.accounting) });
     const left = LEFT.includes(control.key);
