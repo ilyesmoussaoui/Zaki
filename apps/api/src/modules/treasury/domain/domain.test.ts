@@ -1,7 +1,14 @@
 import { cashDayTotals, countedTotal, D, isRoundingGap } from '@zaki/fiscal-engine';
 import { describe, expect, it } from 'vitest';
 import { settleInOrder, shareBetweenParts } from './allocation.js';
-import { addDays, cashDay, closingIsOverdue, daysLate, startOfDay } from './business-day.js';
+import {
+  addDays,
+  cashDay,
+  vanCashDay,
+  closingIsOverdue,
+  daysLate,
+  startOfDay,
+} from './business-day.js';
 import { mayBecome, nextStatuses } from './instrument.js';
 
 const ALL = [
@@ -54,6 +61,13 @@ describe('cash days', () => {
     expect(cashDay('2027-01-04', null)).toBe('2027-01-04');
     expect(cashDay('2027-01-04', '2027-01-03')).toBe('2027-01-04');
     expect(cashDay('2027-01-04', '2027-01-04')).toBe('2027-01-05');
+  });
+  it('keeps the cash of a van on the real day after each closing', () => {
+    expect(vanCashDay('2027-01-04', null)).toBe('2027-01-04');
+    expect(vanCashDay('2027-01-04', '2027-01-04')).toBe('2027-01-04');
+    // Closed ahead of the calendar before this rule: the date waits, it never goes back.
+    expect(vanCashDay('2027-01-04', '2027-01-06')).toBe('2027-01-06');
+    expect(vanCashDay('2027-01-07', '2027-01-06')).toBe('2027-01-07');
   });
   it('blocks from the grace time of the next day, not before', () => {
     const overdue = (now: string, oldestOpenDay: string | null = '2027-01-04') =>

@@ -4,7 +4,7 @@ import type { $Enums, Prisma, TenantTx } from '../../../platform/database/index.
 import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
 import type { ChainStamp } from '../../audit-isca/index.js';
-import { cashDay, closingIsOverdue } from '../domain/business-day.js';
+import { cashDay, vanCashDay, closingIsOverdue } from '../domain/business-day.js';
 import { invalidField, invalidState } from '../failures.js';
 import type { TreasuryDeps } from '../ports.js';
 import { isCashbox, positionOf, type AccountRow } from '../repository/accounts.js';
@@ -70,14 +70,14 @@ export async function recordMovement(
   if (m.account.archivedAt && !imported) throw invalidState('ARCHIVED');
   const position = await positionOf(tx, m.account);
   let date = imported?.date ?? m.date ?? v.fiscalDate;
-  // After a van closes its day, its next movements belong to tomorrow, as in any cashbox.
   if (date > v.fiscalDate && !imported) throw invalidField('date', 'in_future');
   if (m.closingDay) {
     date = m.closingDay;
   } else if (isCashbox(m.account) && !imported) {
     // A van's day is closed on the road, so the office cannot be late with it.
     if (m.account.kind === 'CASHBOX') await refuseOverdueDay(tx, v, position.oldestOpenDay);
-    date = cashDay(v.fiscalDate, position.lastClosedOn);
+    const dayOf = m.account.kind === 'VAN_CASHBOX' ? vanCashDay : cashDay;
+    date = dayOf(v.fiscalDate, position.lastClosedOn);
   }
   const computed =
     m.direction === 'IN' ? position.balance.plus(m.amount) : position.balance.minus(m.amount);

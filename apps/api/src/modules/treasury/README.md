@@ -22,7 +22,7 @@ Every change starts with `auditIsca.begin()`, which locks the company's chain. B
 
 ## Rules worth knowing
 
-- **Cash days.** After today's closing, cash belongs to the next day. The payment keeps its real date, which decides the stamp duty. A cashbox left open since an earlier day takes no more cash after the company's `closing_grace_time`.
+- **Cash days.** After today's closing, cash belongs to the next day. A van closes after each tour, so its cash keeps the real day and one day can have several closings, in the order of their numbers. The office emptying a van does not count as an open day. The payment keeps its real date, which decides the stamp duty. A cashbox left open since an earlier day takes no more cash after the company's `closing_grace_time`.
 - **Stamp duty** is added to cash received, never to cash paid. Money a supplier gives back in cash is cash received.
 - **Checks.** A received check settles the invoice at once and counts as exposure until the bank pays.
 

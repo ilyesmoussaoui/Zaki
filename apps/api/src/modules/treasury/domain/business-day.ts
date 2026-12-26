@@ -18,6 +18,13 @@ export const cashDay = (today: string, lastClosedOn: string | null): string =>
   lastClosedOn !== null && lastClosedOn >= today ? addDays(lastClosedOn, 1) : today;
 
 /**
+ * A van closes after each tour, so its cash keeps the real day, however many closings that day
+ * has. The date still never goes back before the last closing.
+ */
+export const vanCashDay = (today: string, lastClosedOn: string | null): string =>
+  lastClosedOn !== null && lastClosedOn > today ? lastClosedOn : today;
+
+/**
  * True once an earlier day should have been closed. `graceTime` is `HH:MM` on the day after
  * the open one; past it the cashbox takes no more money until the closing.
  */

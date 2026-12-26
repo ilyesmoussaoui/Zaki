@@ -360,26 +360,61 @@ it('announces cash missing from a van like that of any other cashbox', async () 
   ]);
 });
 
-it('works a second tour on a day whose cash is closed', async () => {
+it('closes the cash of every tour on the day it was driven', async () => {
   const road = await onTheRoad();
   const { company, fleet, van, tour } = road;
-  await sellCans(road, van, '10');
-  await closeRight(van);
-  await sendAll(van);
-  await reconcile(company, fleet, tour.id);
+  const drive = async (id: string, quantity: string) => {
+    await sellCans(road, van, quantity);
+    await closeRight(van);
+    await sendAll(van);
+    expect((await reconcile(company, fleet, id)).status).toBe('RECONCILED');
+  };
+  const leaveAgain = async (at: string) => {
+    setTime(world, at);
+    const next = await load(company, fleet, road.can);
+    await van.pull();
+    await startTour(van.engine, { checks: [], openingCash: next.openingCash, odometer: null });
+    return next.id;
+  };
+  await drive(tour.id, '10');
+  await drive(await leaveAgain('2026-06-15T11:00:00.000Z'), '20');
+  await drive(await leaveAgain('2026-06-15T14:00:00.000Z'), '30');
 
-  setTime(world, '2026-06-15T13:00:00.000Z');
-  const second = await load(company, fleet, road.can);
-  await van.pull();
-  await startTour(van.engine, { checks: [], openingCash: second.openingCash, odometer: null });
-  await sellCans(road, van, '20');
-  await closeRight(van);
-  await sendAll(van);
+  const accountId = fleet.vehicle.cashbox.id;
+  // Emptied by the office: the owner's evening summary must not wait for this van.
+  const boxOf = async () =>
+    ok(await company.call(api.ownerDashboard.get)).closings.find((c) => c.accountId === accountId);
+  expect(await boxOf()).toMatchObject({ state: 'CLOSED', since: null, difference: '0.0000' });
+
+  await drive(await leaveAgain('2026-06-16T07:00:00.000Z'), '5');
+  const { closings, days } = await company.read(async (tx) => ({
+    closings: await tx.dailyClosing.findMany({ where: { accountId }, orderBy: { zNumber: 'asc' } }),
+    days: await tx.treasuryTransaction.findMany({
+      where: { accountId },
+    }),
+  }));
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  expect(closings.map((z) => [Number(z.zNumber), day(z.coversFrom), day(z.businessDate)])).toEqual([
+    [1, '2026-06-15', '2026-06-15'],
+    [2, '2026-06-15', '2026-06-15'],
+    [3, '2026-06-15', '2026-06-15'],
+    [4, '2026-06-16', '2026-06-16'],
+  ]);
+  expect(new Set(days.map((m) => day(m.transactionDate)))).toEqual(
+    new Set(['2026-06-15', '2026-06-16']),
+  );
+  setTime(world, '2026-06-18T07:00:00.000Z');
+  const { items } = ok(await company.call(api.treasuryAccounts.list));
+  expect(items.find((a) => a.id === accountId)).toMatchObject({
+    balance: '0.0000',
+    overdueClosing: null,
+  });
+
   expect(await deviceOf(road)).toMatchObject({ status: 'ACTIVE', quarantine: null });
   expect(van.link().sync).toEqual({ phase: 'IDLE', pending: 0 });
-  expect(await tourOf(road, second.id)).toMatchObject({ status: 'RETURNED' });
-  expect((await reconcile(company, fleet, second.id)).status).toBe('RECONCILED');
   expect(await codes(road)).toEqual([]);
+  const { reports } = ok(await company.call(api.integrity.verify));
+  expect(new Set(reports.map((r) => r.result))).toEqual(new Set(['VALID']));
 });
 
 it('sells the lot that expires first, and counts each lot by itself', async () => {

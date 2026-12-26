@@ -204,7 +204,7 @@ export async function readClosing(
 export const lastClosing = (tx: TenantTx, account: { id: string; dossierId: string }) =>
   tx.dailyClosing.findFirst({
     where: { accountId: account.id, dossierId: account.dossierId },
-    orderBy: { businessDate: 'desc' },
+    orderBy: { zNumber: 'desc' },
   });
 
 const cursorKey = z.object({ d: z.iso.date(), id: z.uuid() });

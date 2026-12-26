@@ -4501,7 +4501,7 @@ model PaymentSchedule {
   @@map("payment_schedules")
 }
 
-/// Clôture Z. Append-only, hashed, one per cashbox and business day.
+/// Clôture Z. Append-only, hashed, numbered in order. One per business day at head office, one per tour in a van.
 model DailyClosing {
   tenantId           String   @map("tenant_id") @db.Uuid
   dossierId          String   @map("dossier_id") @db.Uuid
@@ -4553,9 +4553,9 @@ model DailyClosing {
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
-  @@unique([tenantId, dossierId, accountId, businessDate])
   @@unique([tenantId, dossierId, accountId, zNumber])
   @@unique([tenantId, dossierId, chainId, sequenceNo])
+  @@index([tenantId, dossierId, accountId, businessDate])
   @@map("daily_closings")
 }
 

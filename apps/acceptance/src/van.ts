@@ -3,6 +3,7 @@ import { D, toAmount } from '@zaki/fiscal-engine';
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
 import { createCashVan } from '../../api/src/modules/cash-van/index.js';
+import { createOwnerBoard } from '../../api/src/modules/reports-exports/index.js';
 import { createVanSales } from '../../api/src/modules/sales-wholesale/index.js';
 import { createWorld, ok, type Company, type World } from '../../api/src/testing/sales-world.js';
 import { closeTour, VanDatabase, type Counts } from '../../mobile-van/src/engine/index.js';
@@ -27,6 +28,13 @@ export async function createOffice() {
       sales: createVanSales(p),
       catalog: p.catalog,
       partners: p.partners,
+    }),
+    // What the owner reads about the vans. Nothing is sent from here.
+    createOwnerBoard({
+      ...p,
+      messaging: { telegram: null, whatsapp: null, privateAddresses: false },
+      signingKey: Buffer.alloc(32, 7),
+      log: { info: () => undefined, error: () => undefined },
     }),
   ]);
   let calls = 0;
