@@ -1,8 +1,10 @@
 import type { DENOMINATIONS, TourProduct } from '@zaki/contracts';
 import {
+  cashDayTotals,
   closeCash,
   D,
   dailyClosingPayload,
+  isRoundingGap,
   runningTotal,
   stockOperationPayload,
   sum,
@@ -179,13 +181,27 @@ export function cashSummary(input: {
   const ins = cash.filter((r) => r.direction === 'IN');
   const outs = cash.filter((r) => r.direction === 'OUT');
   const stamp = sum(ins.map((r) => r.stampDuty));
+  const totals = closeCash({
+    opening: input.opening,
+    entries: ins.map((r) => r.amount),
+    withdrawals: outs.map((r) => r.amount),
+    counted: input.counted,
+  });
+  const { rounding } = cashDayTotals(
+    D(input.opening),
+    cash.map(({ kind, direction, amount, stampDuty }) => ({
+      kind,
+      direction,
+      amount: D(amount),
+      stampDuty: D(stampDuty),
+    })),
+  );
+  const isRounding = isRoundingGap(totals.difference, rounding);
   return {
-    ...closeCash({
-      opening: input.opening,
-      entries: ins.map((r) => r.amount),
-      withdrawals: outs.map((r) => r.amount),
-      counted: input.counted,
-    }),
+    ...totals,
+    /** Only centimes that nobody could pay: the driver has nothing to explain. */
+    isRounding,
+    isGap: !totals.difference.isZero() && !isRounding,
     receipts: total(ins.filter((r) => r.kind === 'CUSTOMER_RECEIPT')).minus(stamp),
     stamp,
     expenses: total(outs.filter((r) => r.kind === 'EXPENSE')),
@@ -212,7 +228,7 @@ async function closeDay(
   const rows = await unclosed(w);
   const figures = cashSummary({ opening: cash.opening, rows, counted });
   const reason = input.reason.trim();
-  if (!figures.difference.isZero() && reason.length < 3) throw new Refusal('REASON_REQUIRED');
+  if (figures.isGap && reason.length < 3) throw new Refusal('REASON_REQUIRED');
 
   const correction = figures.difference.isZero()
     ? null
@@ -222,7 +238,7 @@ async function closeDay(
         method: 'CASH',
         amount: figures.difference.abs(),
         reference: null,
-        label: reason,
+        label: figures.isRounding ? `Arrondi de caisse du ${businessDate}` : reason,
         payment: null,
         allocations: [],
         instrument: null,
@@ -307,7 +323,7 @@ async function closeDay(
     expectedBalance: figures.expected,
     countedBalance: counted,
     difference: figures.difference,
-    differenceReason: figures.difference.isZero() ? null : reason,
+    differenceReason: figures.isGap ? reason : null,
     denominations: Object.fromEntries(
       Object.entries(input.counts).filter(([, count]) => count > 0),
     ),

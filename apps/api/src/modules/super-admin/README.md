@@ -24,6 +24,10 @@ Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../..
 - **Nobody is suspended by a program.** The hourly job marks unpaid customers `PAST_DUE`. They keep working, and `/renewals` shows whose grace period has ended. An administrator decides.
 - **Support access** lasts 30 minutes, is read-only at the database role, and appears in the customer's own journal with the agent's name and reason.
 
+## The publisher's commitment
+
+`publisher_commitments` holds the signed PDF of LF 2026, art. 58: one per customer and version. A row is final, so a mistake is corrected by the next version. The document never comes from us: a lawyer writes it, and the vendor signs and uploads it. A customer with their own server receives the row in the bundle, then the document through `serverLink.readFile`; one who only uses a USB key does not, and is given the paper.
+
 ## Legal rulesets
 
 1. A ruleset is edited as a draft. Its SHA-256 identifies the exact content.

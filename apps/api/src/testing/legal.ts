@@ -72,6 +72,7 @@ export function dossierContext(
 export function testAuditIsca(db: Database, options: { clock?: () => Date } = {}): AuditIscaModule {
   return createAuditIsca({
     db,
+    store: { get: () => Promise.resolve(null) },
     own: { kind: 'CLOUD' },
     sealKey: generateKeyPairSync('ed25519').privateKey,
     serializers: CHAIN_SERIALIZERS,

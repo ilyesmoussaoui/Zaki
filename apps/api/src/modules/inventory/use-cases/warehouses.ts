@@ -40,7 +40,7 @@ function present(row: Row, access: ReadonlyMap<string, Access> | null): Warehous
 export const listWarehouses = (deps: InventoryDeps, ctx: TenantContext) =>
   deps.db.withTenant(ctx, async (tx) => {
     const { dossierId } = inDossier(ctx);
-    const access = await accessOf(tx, ctx.identity.userId);
+    const access = await accessOf(tx, inDossier(ctx));
     const rows = await tx.warehouse.findMany({
       where: { ...VISIBLE, dossierId, ...(access ? { id: { in: [...access.keys()] } } : {}) },
       orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { code: 'asc' }],
@@ -205,7 +205,7 @@ export const setUserAccess = (
     if (userId === ctx.identity.userId && !ctx.identity.isTenantOwner) {
       throw new AppError('auth.rights_exceeded');
     }
-    const mine = await accessOf(tx, ctx.identity.userId);
+    const mine = await accessOf(tx, inDossier(ctx));
     const ids = items.map((item) => item.warehouseId);
     const known = await tx.warehouse.findMany({
       where: { ...VISIBLE, id: { in: ids }, dossierId },

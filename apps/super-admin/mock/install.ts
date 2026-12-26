@@ -27,6 +27,7 @@ import {
   type StoredPreset,
 } from './entitlements.js';
 import { impactOf, rulesets, sha, type Detail } from './rulesets.js';
+import { commitmentRoutes } from './commitments.js';
 import { serverRoutes } from './servers.js';
 
 const find = <Item>(items: readonly Item[], test: (item: Item) => boolean): Item => {
@@ -435,6 +436,7 @@ export const routes = [
   }),
 
   ...serverRoutes(recordOf),
+  ...commitmentRoutes(recordOf),
   route(licenses.list, ({ params }) => ({ items: recordOf(params.id).licenses })),
   route(licenses.issue, ({ params, body }) => {
     const record = recordOf(params.id);

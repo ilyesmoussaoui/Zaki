@@ -14,7 +14,7 @@ export const stockReader: StockReader = {
     const { tenantId, dossierId } = ctx;
     if (!dossierId || productIds.length === 0) return new Map();
     const costs = await repo.readCosts(tx, { tenantId, dossierId }, productIds);
-    const access = await accessOf(tx, ctx.identity.userId);
+    const access = await accessOf(tx, { dossierId, userId: ctx.identity.userId });
     const levels = new Map<
       string,
       Map<string, { warehouseId: string; onHand: Exact; reserved: Exact }>

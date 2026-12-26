@@ -57,6 +57,12 @@ const PSEUDO_CLASSES = new Set([
 ]);
 const MAX_CSS = 100_000;
 
+/**
+ * A browser reads `\7a k-` as `zk-`, css-tree leaves it as written, so a name with an escape
+ * would pass every list here. No template needs one.
+ */
+const hasEscape = (name: string): boolean => name.includes('\\');
+
 type Report = (code: TemplateIssueCode, detail: string, line: number | null) => void;
 
 const lineOf = (node: CssNode): number | null => node.loc?.start.line ?? null;
@@ -101,6 +107,7 @@ function checkDeclaration(node: Declaration, report: Report): boolean {
         if (![3, 6].includes(part.value.length)) isSafe = false;
         break;
       case 'Identifier':
+        if (hasEscape(part.name)) isSafe = false;
         if (/^(transparent|none|hidden)$/i.test(part.name) && /color|display/.test(property)) {
           isSafe = false;
         }
@@ -152,6 +159,8 @@ function hasAlpha(children: List<CssNode>): boolean {
 function checkSelector(selector: Selector, report: Report): string | null {
   let isSafe = selector.children.first?.type !== 'Combinator';
   walk(selector, (node) => {
+    if (node.type === 'ClassSelector' && hasEscape(node.name)) isSafe = false;
+    if (node.type === 'TypeSelector' && hasEscape(node.name)) isSafe = false;
     if (node.type === 'ClassSelector' && node.name.toLowerCase().startsWith('zk-')) isSafe = false;
     if (node.type === 'PseudoElementSelector' || node.type === 'NestingSelector') isSafe = false;
     if (node.type === 'IdSelector' || node.type === 'AttributeSelector') isSafe = false;

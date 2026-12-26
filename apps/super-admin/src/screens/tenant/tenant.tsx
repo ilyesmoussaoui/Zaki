@@ -17,6 +17,7 @@ import { useT } from '../../messages.js';
 import { useMe } from '../../session.js';
 import { STATUS_TONE } from '../../status.js';
 import { TenantAudit } from './audit.js';
+import { CommitmentTab } from './commitment.js';
 import { DossiersTab } from './dossiers.js';
 import { LicensesTab } from './licenses.js';
 import { ModulesTab } from './modules.js';
@@ -51,6 +52,7 @@ export function TenantScreen({ id, tab }: { id: string; tab: string }) {
     { key: 'dossiers', label: t('tab.dossiers'), shown: true },
     { key: 'server', label: t('tab.server'), shown: tenant.status !== 'PROSPECT' },
     { key: 'licenses', label: t('tab.licenses'), shown: tenant.deploymentMode === 'HYBRID_LOCAL' },
+    { key: 'commitment', label: t('tab.commitment'), shown: true },
     { key: 'support', label: t('tab.support'), shown: can(me, platform.impersonations.start) },
     { key: 'history', label: t('tab.history'), shown: can(me, platform.platformAudit.list) },
     { key: 'profile', label: t('tab.profile'), shown: true },
@@ -125,6 +127,8 @@ function TabContent({ tab, tenant }: { tab: string; tenant: Tenant }) {
       return <ServerTab tenant={tenant} />;
     case 'licenses':
       return <LicensesTab tenant={tenant} />;
+    case 'commitment':
+      return <CommitmentTab tenant={tenant} />;
     case 'support':
       return <SupportTab tenant={tenant} />;
     case 'history':

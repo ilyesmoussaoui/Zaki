@@ -227,7 +227,7 @@ export function sharedCalls(deps: InventoryDeps): Inventory {
     },
 
     async defaultWarehouse(tx, ctx) {
-      const access = await accessOf(tx, ctx.userId);
+      const access = await accessOf(tx, ctx);
       const open = await tx.warehouse.findMany({
         where: { dossierId: ctx.dossierId, archivedAt: null, kind: { in: ['DEPOT', 'STORE'] } },
         orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],

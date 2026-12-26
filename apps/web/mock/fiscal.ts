@@ -514,6 +514,8 @@ const rule = (key: string, valueNumeric: string | null, confidence: 'A' | 'B' | 
   confidence,
 });
 
+const COMMITMENTS = [{ id: uuid(), appVersion: '1.0.0', issuedOn: `${YEAR}-01-05` }];
+
 export const fiscal: MockArea = (state) => [
   route(api.legalRates.forDate, ({ query }) => {
     if (query.date < '2020') throw new MockProblem('fiscal.ruleset_missing');
@@ -685,6 +687,13 @@ export const fiscal: MockArea = (state) => [
   route(api.integrity.report, ({ params: { id } }) =>
     found(reports.find((item) => item.id === id)),
   ),
+  route(api.integrity.commitments, () => ({ items: COMMITMENTS })),
+  route(api.integrity.commitmentDocument, ({ params: { id } }) => ({
+    name: `engagement-zaki-${found(COMMITMENTS.find((item) => item.id === id)).appVersion}.pdf`,
+    mimeType: 'application/pdf',
+    // Nothing to read, on purpose: a sample text could be taken for the real commitment.
+    bytes: Uint8Array.from('%PDF-1.4\n%%EOF', (letter) => letter.charCodeAt(0)),
+  })),
   route(api.integrity.lookup, ({ query }) => {
     if (!query.recordHash.startsWith('a')) throw new MockProblem('resource.not_found');
     return {

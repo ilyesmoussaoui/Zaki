@@ -208,6 +208,7 @@ const fr = {
   'check.cashCounted': 'Espèces comptées',
   'check.checksCounted': 'Chèques comptés',
   'check.cashGap': 'Écart de caisse',
+  'check.rounding': 'Arrondi des centimes',
   'check.stockEven': 'La marchandise tombe juste.',
   'check.stockGaps': {
     one: '{count} produit ne tombe pas juste.',
@@ -512,6 +513,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'check.cashCounted': 'النقد المحسوب',
   'check.checksCounted': 'الشيكات المحسوبة',
   'check.cashGap': 'فارق الصندوق',
+  'check.rounding': 'تقريب السنتيمات',
   'check.stockEven': 'البضاعة مطابقة تماما.',
   'check.stockGaps': {
     one: 'منتج واحد غير مطابق.',

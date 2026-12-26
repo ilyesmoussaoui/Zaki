@@ -11,6 +11,7 @@ import {
   quotaKey,
   quotaLimit,
 } from './entitlements.js';
+import { fileAnswer, fileBytes, UPLOAD_MAX_BYTES } from './files.js';
 import {
   decimalString,
   fiscalDate,
@@ -1158,20 +1159,59 @@ export const platformAudit = {
   }),
 };
 
+/** As the parts of a release name: `1.0.0`, `1.4.2-rc.1`. */
+export const appVersion = z
+  .string()
+  .trim()
+  .regex(/^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/);
+
+/**
+ * The publisher's written integrity commitment (LF 2026, art. 58): a signed PDF, one per customer
+ * and version. It is never edited or withdrawn, because the customer shows it to the tax office.
+ * The customer reads it with `integrity.commitments`.
+ */
 export const publisherCommitments = {
+  list: endpoint({
+    id: 'publisherCommitments.list',
+    method: 'GET',
+    path: '/platform/v1/tenants/:id/publisher-commitments',
+    access: any,
+    params: idParams,
+    response: z.object({
+      /** The release this installation runs, offered as the version of the next one. */
+      currentVersion: z.string(),
+      /** Newest first. */
+      items: z.array(
+        z.object({
+          id: uuid,
+          appVersion: z.string(),
+          issuedOn: fiscalDate,
+          issuedBy: z.string().nullable(),
+          sha256,
+        }),
+      ),
+    }),
+  }),
+  /** The body is the signed document, as a PDF. */
   issue: endpoint({
     id: 'publisherCommitments.issue',
     method: 'POST',
     path: '/platform/v1/tenants/:id/publisher-commitments',
     access: ownerOnly,
     params: idParams,
-    body: z.object({
-      appVersion: z.string().max(40),
-      storageKey: z.string().max(400),
-      sha256,
-      issuedOn: fiscalDate,
-    }),
+    upload: UPLOAD_MAX_BYTES,
+    query: z.object({ appVersion, issuedOn: fiscalDate }),
+    body: fileBytes,
     response: z.object({ id: uuid, appVersion: z.string(), issuedOn: fiscalDate }),
     status: 201,
+  }),
+  document: endpoint({
+    id: 'publisherCommitments.document',
+    method: 'GET',
+    path: '/platform/v1/tenants/:id/publisher-commitments/:commitmentId/document',
+    access: any,
+    params: z.strictObject({ id: uuid, commitmentId: uuid }),
+    response: fileAnswer,
+    download: true,
   }),
 };

@@ -65,9 +65,13 @@ export const listChannels = (deps: OwnerDeps, ctx: TenantContext) =>
     return { items, available };
   });
 
-/** Messages carry margins, so only a person who may see costs decides where they go. */
+/**
+ * Messages carry margins, so only a person who may see costs decides where they go. The same
+ * rights are checked again whenever a message leaves.
+ */
 function mayAdd(ctx: TenantContext): void {
-  if (!ctx.can('inventory.cost.read')) throw new AppError('auth.forbidden');
+  if (!ctx.can('inventory.cost.read') || !ctx.can('owner.alert.read'))
+    throw new AppError('auth.forbidden');
 }
 
 async function add(

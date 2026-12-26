@@ -82,7 +82,7 @@ export const readmeFr = (facts: PackFacts, tables: readonly PackTable[], fonts: 
 <li>Comparer l’empreinte du manifeste affichée avec celle du logiciel, page « Dossiers de contrôle ».</li></ol>
 <p>La page recalcule l’empreinte de chaque fichier, puis de chaque enregistrement et de chaque sceau.</p>
 <h2>Lire les tableaux</h2>
-<p>Chaque tableau existe en deux formes identiques : <code>.csv</code> pour les outils de contrôle, <code>.xlsx</code> pour la lecture. Les CSV sont en UTF-8, séparés par des points-virgules, avec le point décimal et des dates AAAA-MM-JJ. Les identifiants (NIF, RC, numéros) sont du texte entre guillemets et gardent leurs zéros.</p>
+<p>Chaque tableau existe en deux formes identiques : <code>.csv</code> pour les outils de contrôle, <code>.xlsx</code> pour la lecture. Les CSV sont en UTF-8, séparés par des points-virgules, avec le point décimal et des dates AAAA-MM-JJ. Les identifiants (NIF, RC, numéros) sont du texte entre guillemets et gardent leurs zéros. Un texte qui commence comme une formule de tableur y est précédé d’une apostrophe.</p>
 <p>Les colonnes <code>sequence</code> et <code>empreinte</code> donnent la preuve de la ligne dans <code>07_integrite/chaines.jsonl</code>. Le sens de chaque colonne est dans <code>08_documentation/dictionnaire.csv</code>.</p>
 <table><thead><tr><th>Fichier</th><th>Contenu</th><th class="n">Lignes</th></tr></thead><tbody>${filesTable(tables, facts, 'fr')}
 <tr><td><code>06_regles/legal_rulesets.json</code></td><td>Taux et règles légales appliqués, avec leur empreinte</td><td></td></tr>
@@ -111,7 +111,7 @@ export const readmeAr = (facts: PackFacts, tables: readonly PackTable[], fonts: 
 <li>قارن بصمة البيان المعروضة مع البصمة الظاهرة في البرنامج، في صفحة حزم المراقبة.</li></ol>
 <p>تعيد الصفحة حساب بصمة كل ملف، ثم كل تسجيل وكل ختم.</p>
 <h2>قراءة الجداول</h2>
-<p>كل جدول موجود في شكلين متطابقين: <code>.csv</code> لأدوات المراقبة و <code>.xlsx</code> للقراءة. ملفات CSV بترميز UTF-8، تفصل بينها الفاصلة المنقوطة، والفاصل العشري هو النقطة، والتواريخ بصيغة سنة-شهر-يوم. أرقام التعريف نصوص بين علامتي اقتباس وتحتفظ بأصفارها.</p>
+<p>كل جدول موجود في شكلين متطابقين: <code>.csv</code> لأدوات المراقبة و <code>.xlsx</code> للقراءة. ملفات CSV بترميز UTF-8، تفصل بينها الفاصلة المنقوطة، والفاصل العشري هو النقطة، والتواريخ بصيغة سنة-شهر-يوم. أرقام التعريف نصوص بين علامتي اقتباس وتحتفظ بأصفارها. وكل نص يبدأ مثل صيغة حسابية تسبقه فاصلة عليا.</p>
 <p>العمودان <code>sequence</code> و <code>empreinte</code> يدلان على إثبات السطر في <code>07_integrite/chaines.jsonl</code>. معنى كل عمود موجود في <code>08_documentation/dictionnaire.csv</code>.</p>
 <table><thead><tr><th>الملف</th><th>المحتوى</th><th class="n">الأسطر</th></tr></thead><tbody>${filesTable(tables, facts, 'ar')}
 <tr><td><code>06_regles/legal_rulesets.json</code></td><td>النسب والقواعد القانونية المطبقة مع بصمتها</td><td></td></tr>
