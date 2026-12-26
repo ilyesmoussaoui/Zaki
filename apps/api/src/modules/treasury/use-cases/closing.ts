@@ -253,7 +253,7 @@ export async function closeDay(
       direction: difference.gt(0) ? 'IN' : 'OUT',
       mode: 'CASH',
       amount: difference.abs(),
-      label: `${isRounding ? 'Arrondi' : 'Écart'} de caisse du ${businessDate}`,
+      label: `${isRounding ? 'Arrondi' : 'Écart'} de caisse du ${businessDate.split('-').reverse().join('/')}`,
       closingDay: businessDate,
       fact: true,
     });

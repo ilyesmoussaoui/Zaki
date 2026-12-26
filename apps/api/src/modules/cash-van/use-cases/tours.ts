@@ -67,6 +67,10 @@ export async function listTours(
 export const readTour = async (tx: TenantTx, ctx: TenantContext, id: string): Promise<TourDetail> =>
   presentTour(tx, await findTour(tx, inDossier(ctx), id), costs(ctx));
 
+/**
+ * The phone opens with the code of its van, so a driver may never have signed in to the office:
+ * an account still waiting for its first password is enough.
+ */
 async function readyDriver(tx: TenantTx, dossierId: string, id: string): Promise<void> {
   const row = await tx.salesRep.findFirst({
     where: { id, dossierId },
@@ -77,7 +81,7 @@ async function readyDriver(tx: TenantTx, dossierId: string, id: string): Promise
     ? 'archived'
     : !row.isDriver
       ? 'not_a_driver'
-      : row.user?.status !== 'ACTIVE'
+      : row.user?.status !== 'ACTIVE' && row.user?.status !== 'INVITED'
         ? 'no_user'
         : null;
   if (reason) throw new AppError('van.driver_not_ready', { params: { reason } });

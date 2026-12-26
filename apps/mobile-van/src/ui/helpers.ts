@@ -61,7 +61,9 @@ export function useAct() {
     running.current = true;
     setBusy(true);
     try {
-      done?.(await action());
+      // Not `done?.(await action())`: without `done`, the action itself would be skipped.
+      const result = await action();
+      done?.(result);
     } catch (error) {
       if (!(error instanceof Refusal)) console.error(error);
       toast(refusalText(t, error, day.products, name), 'bad');
