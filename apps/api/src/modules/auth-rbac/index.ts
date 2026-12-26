@@ -18,7 +18,7 @@ export type { ImpersonationPort, UserQuotaPort } from './ports.js';
 export type { NewTenantOwner } from './use-cases/provision-tenant.js';
 export { requirePermissionOrApproval, type ApprovableAction } from './use-cases/approvals.js';
 export { issueImpersonationToken } from './domain/session.js';
-export { countActiveUsers, userNames } from './repository.js';
+export { countActiveUsers, currentAccess, userNames } from './repository.js';
 export { TENANT_COOKIE, PLATFORM_COOKIE };
 
 export interface Auth {
