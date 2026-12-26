@@ -142,7 +142,7 @@ const fr = {
 
   'order.sent': 'Commande envoyée',
   'order.back': 'Toutes les commandes',
-  'order.title': 'Commande {reference}',
+  'order.title': 'Commande',
   'order.by': 'Envoyée par {name}',
   'order.reason': 'Motif',
   'order.again': 'Commander à nouveau',
@@ -384,7 +384,7 @@ const ar: CompleteTranslation<typeof fr> = {
 
   'order.sent': 'أرسلت الطلبية',
   'order.back': 'كل الطلبيات',
-  'order.title': 'الطلبية {reference}',
+  'order.title': 'الطلبية',
   'order.by': 'أرسلها {name}',
   'order.reason': 'السبب',
   'order.again': 'اطلب من جديد',

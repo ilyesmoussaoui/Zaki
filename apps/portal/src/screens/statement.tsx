@@ -138,13 +138,17 @@ export function StatementScreen() {
                   <td>
                     {t(`ledger.${line.kind}`)}
                     {line.reference && (
-                      <span className="figure block text-label text-ink2">{line.reference}</span>
+                      <span className="block text-label text-ink2">
+                        <span className="figure">{line.reference}</span>
+                      </span>
                     )}
                     {/* A phone has no room for two more columns. */}
-                    <span className="figure block text-label font-medium md:hidden print:hidden">
-                      {isZero(line.debit)
-                        ? `− ${formatAmount(line.credit)}`
-                        : `+ ${formatAmount(line.debit)}`}
+                    <span className="block text-label font-medium md:hidden print:hidden">
+                      <span className="figure">
+                        {isZero(line.debit)
+                          ? `− ${formatAmount(line.credit)}`
+                          : `+ ${formatAmount(line.debit)}`}
+                      </span>
                     </span>
                   </td>
                   <td className="figure-cell hidden md:table-cell print:table-cell">

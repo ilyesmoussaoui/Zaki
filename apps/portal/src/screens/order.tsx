@@ -93,11 +93,28 @@ function OrderSheet({ order, isJustSent }: { order: Order; isJustSent: boolean }
       <article className="min-w-0">
         <header className="relative bg-bc px-4 pt-4 pb-4">
           <h1 className="text-title">
-            {isJustSent ? t('order.sent') : t('order.title', { reference: order.reference })}
+            {isJustSent ? (
+              t('order.sent')
+            ) : (
+              <>
+                {t('order.title')} <bdi className="whitespace-nowrap">{order.reference}</bdi>
+              </>
+            )}
           </h1>
           <p className="mt-1">
-            {isJustSent && <span className="figure font-semibold">{order.reference} · </span>}
-            {order.sentAt ? <InstantText value={order.sentAt} /> : <DateText value={order.date} />}
+            {isJustSent && (
+              <>
+                <bdi className="font-semibold">{order.reference}</bdi>
+                {' · '}
+              </>
+            )}
+            <bdi>
+              {order.sentAt ? (
+                <InstantText value={order.sentAt} />
+              ) : (
+                <DateText value={order.date} />
+              )}
+            </bdi>
             {order.sentBy && <> · {t('order.by', { name: order.sentBy })}</>}
             {!order.isFromPortal && <> · {t('orders.byPhone')}</>}
           </p>

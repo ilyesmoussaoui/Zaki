@@ -38,7 +38,9 @@ export function OrdersScreen() {
                 href={orderPage(order.id)}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 hover:bg-well md:grid-cols-[130px_minmax(0,1fr)_170px_150px]"
               >
-                <span className="figure text-portal-lg font-semibold">{order.reference}</span>
+                <span className="figure justify-self-start text-portal-lg font-semibold">
+                  {order.reference}
+                </span>
                 <span className="justify-self-end md:order-3 md:justify-self-start">
                   <StateChip state={order.state} />
                 </span>

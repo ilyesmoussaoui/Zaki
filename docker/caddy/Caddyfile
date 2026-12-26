@@ -38,7 +38,7 @@ http://{$SITE_ADDRESS} {
 		-Server
 	}
 
-	@backend path /api/* /platform/* /portal/* /sync/* /health/*
+	@backend path /api/* /platform/* /portal/v1/* /sync/* /health/*
 	handle @backend {
 		reverse_proxy api:3000 {
 			flush_interval -1
@@ -58,7 +58,7 @@ http://{$SITE_ADDRESS} {
 		file_server
 	}
 
-	# Where the clients of a wholesaler order. Its calls go to /portal/.
+	# Where the clients of a wholesaler order. Its calls go to /portal/v1/, since /portal/ is a page of the office.
 	handle_path /portail/* {
 		root * /srv/portal
 		try_files {path} /index.html
