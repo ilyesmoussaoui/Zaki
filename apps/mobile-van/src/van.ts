@@ -105,7 +105,14 @@ export function createVan(db: VanDatabase, identity: IdentityRow) {
       const { call } = await connected;
       const answer = await call(vanSync.tour, { known: await knownSections(engine) });
       publish({ online: answer.ok || answer.problem !== null });
-      if (!answer.ok) return answer.problem?.code ?? 'offline';
+      if (!answer.ok) {
+        const code = answer.problem?.code;
+        // A phone with nothing to send learns it only here.
+        if (code === 'device.revoked') {
+          publish({ sync: { phase: 'BLOCKED', reason: 'REVOKED', pending: link.sync.pending } });
+        }
+        return code ?? 'offline';
+      }
       setTime(answer.value.serverTime);
       await install(engine, answer.value.sections);
       await touch();
