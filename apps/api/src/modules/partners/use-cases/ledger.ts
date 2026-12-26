@@ -29,6 +29,7 @@ const openItem = (e: store.Entry): OpenItem & { partnerId: string } => ({
   reference: e.reference,
   salesDocumentId: e.salesDocumentId,
   purchaseDocumentId: e.purchaseDocumentId,
+  paymentId: e.paymentId,
 });
 
 /** The invoice or avoir that made the entry. A payment names a document only as a hint. */
@@ -238,7 +239,7 @@ export function createLedger(listeners: SettlementListeners): PartnerLedger {
             {
               counterpartEntryId: other.id,
               counterpartDate: other.date,
-              salesDocumentId: other.salesDocumentId,
+              salesDocumentId: other.kind === 'PAYMENT' ? null : other.salesDocumentId,
               purchaseDocumentId: other.purchaseDocumentId,
               reference: other.reference,
               amount: text4(a.amount),

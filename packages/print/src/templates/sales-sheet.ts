@@ -65,6 +65,7 @@ ${headBlock(
       <p data-if="avoirReason"><b>{{t.reason}}{{t.colon}}</b> {{avoirReason}}</p>
       <p data-if="payment.mode"><b>{{t.paymentMode}}{{t.colon}}</b> {{payment.mode}}<span data-if="payment.reference">{{t.comma}}${n('payment.reference')}</span></p>
       <p data-if="payment.date"><b>{{payment.dateLabel}}{{t.colon}}</b> ${n('payment.date')}</p>
+      <p data-each="prepayments"><b>{{t.prepaidBy}}{{t.colon}}</b> ${n('number')} {{t.dated}} ${n('date')}{{t.comma}}${n('amount')}<span data-if="stampDuty"> ({{t.stampDuty}} ${n('stampDuty')})</span></p>
       <p data-if="stampNotice">{{stampNotice}}</p>
     </div>
   </div>
@@ -77,6 +78,8 @@ ${headBlock(
     <div class="row" data-if="stampDuty"><span>{{t.stampDuty}}</span>${n('stampDuty')}</div>
     <div class="row" data-each="deposits"><span>{{label}} <span class="n">({{quantity}} × {{unitDeposit}})</span></span>${n('amount')}</div>
     <div class="net"><span class="label">{{netLabel}}</span>${n('netPayable')}</div>
+    <div class="row" data-if="prepaid"><span>{{t.prepaid}}</span>${n('prepaid')}</div>
+    <div class="row strong" data-if="leftToPay"><span>{{t.leftToPay}}</span>${n('leftToPay')}</div>
   </div>
 </section>
 <section class="words">

@@ -28,7 +28,7 @@ import { PrimaryAction } from '../shell/primary-action.js';
 import { ReasonDialog } from '../shared/reason-dialog.js';
 import { useNames } from '../shared/names.js';
 import { SheetHead } from '../shared/sheet.js';
-import { TotalsLines } from './aside.js';
+import { dueOf, PrepaidLines, PrepaidNote, TotalsLines } from './aside.js';
 import { CreditNoteDialog } from './credit-note.js';
 import { hrefOf, NEXT, type SalesDocument } from './documents.js';
 import { lineFrom } from './draft.js';
@@ -165,6 +165,14 @@ export function DocumentView({
                 </Line>
               )}
             </Box>
+            {isDraft && document.prepayments.length > 0 && (
+              <Box title={t('settlement.title')}>
+                <PrepaidLines document={document} />
+                <Line label={t('settlement.left')} strong ruled>
+                  <Amount value={dueOf(document)} />
+                </Line>
+              </Box>
+            )}
             {!isDraft && document.type === 'FACTURE' && (
               <Box title={t('settlement.title')} action={<DocumentStatus document={document} />}>
                 <Line
@@ -176,6 +184,7 @@ export function DocumentView({
                 >
                   <Amount value={document.settledAmount} />
                 </Line>
+                {document.prepayments.length > 0 && <PrepaidNote document={document} />}
                 <Line label={t('settlement.left')} strong ruled>
                   <Amount value={isPositive(left) ? left : '0'} />
                 </Line>

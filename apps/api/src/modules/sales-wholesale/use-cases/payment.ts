@@ -1,6 +1,7 @@
 import type { api } from '@zaki/contracts';
 import { splitCash, stampDutyFor, type LegalRuleset } from '@zaki/fiscal-engine';
 import type { z } from 'zod';
+import { AppError } from '../../../platform/kernel/index.js';
 import { invalidField } from '../domain/errors.js';
 import { D, sum, text4, ZERO, type Money } from '../domain/money.js';
 import type { PaymentPart } from '../ports.js';
@@ -48,8 +49,15 @@ function asCash(rules: LegalRuleset, tendered: string, left: Money): Planned {
  * What a payment made with F9 settles, and the stamp duty on its cash. The invoice prints
  * both, so they are known before treasury writes the receipts.
  */
-export function planPayment(rules: LegalRuleset, input: Input, owed: Money): PlannedPayment {
-  let left = owed;
+export function planPayment(
+  rules: LegalRuleset,
+  input: Input,
+  /** `prepaid` came with the BLs, so it is never collected again, whatever the screen asks. */
+  { owed, prepaid }: { readonly owed: Money; readonly prepaid: Money },
+): PlannedPayment {
+  const due = owed.minus(prepaid);
+  if (prepaid.gt(ZERO) && due.lte(ZERO)) throw new AppError('sales.already_paid');
+  let left = due;
   const planned = input.parts.map((part, index) => {
     const path = `payment.parts.${index}`;
     if ((part.amount === undefined) === (part.tendered === undefined)) {
@@ -63,7 +71,11 @@ export function planPayment(rules: LegalRuleset, input: Input, owed: Money): Pla
         ? asDebt(rules, part.mode, part.amount ?? '0')
         : asCash(rules, part.tendered, left);
     // Money above the total is an advance, and has its own receipt in treasury.
-    if (plan.settled.gt(left)) throw invalidField(`${path}.amount`, 'exceeds_total');
+    if (plan.settled.gt(left)) {
+      throw prepaid.gt(ZERO)
+        ? new AppError('sales.already_paid')
+        : invalidField(`${path}.amount`, 'exceeds_total');
+    }
     left = left.minus(plan.settled);
     return { part, ...plan };
   });
@@ -91,7 +103,7 @@ export function planPayment(rules: LegalRuleset, input: Input, owed: Money): Pla
         }),
       };
     }),
-    settled: owed.minus(left),
+    settled: due.minus(left),
     certain: sum(
       planned
         .filter((p) => p.part.mode !== 'CHECK' && p.part.mode !== 'DRAFT')

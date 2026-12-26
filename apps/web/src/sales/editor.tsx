@@ -19,7 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { call, useApi } from '../api.js';
-import { compare } from '../decimal.js';
+import { compare, isZero } from '../decimal.js';
 import { ClientPicker, GoodsEntry, useGoodsScan } from '../pickers/index.js';
 import { printsWithValidation } from '../desk/print-choice.js';
 import { PackagingBox, PackagingDialog } from '../packaging/index.js';
@@ -32,10 +32,13 @@ import { useNames } from '../shared/names.js';
 import { ChoiceFact, SheetHead } from '../shared/sheet.js';
 import {
   CreditBox,
+  dueOf,
   modeOf,
   NO_PAYMENT,
   paymentBody,
   PaymentBox,
+  PrepaidBox,
+  PrepaidLines,
   TotalsLines,
   usePayment,
   type Mode,
@@ -152,6 +155,7 @@ export function DraftEditor({
 
   const mode: Mode = modeOf(header.paymentTerms ?? document?.paymentTerms ?? null);
   const paying = usePayment(type === 'FACTURE' ? document : null, mode, payment);
+  const isPrepaid = document !== null && document.prepayments.length > 0 && isZero(dueOf(document));
   const validation = useValidation(({ document: done, receipts: [receipt] }) => {
     onValidated(
       done,
@@ -354,7 +358,7 @@ export function DraftEditor({
           },
         ]
       : []),
-    ...(type === 'FACTURE'
+    ...(type === 'FACTURE' && !isPrepaid
       ? [
           {
             combo: 'F10',
@@ -384,7 +388,6 @@ export function DraftEditor({
     return depot ? name(depot.name, depot.nameAr) : null;
   };
   const depotId = header.warehouseId ?? document?.warehouseId;
-  const total = document?.owedAmount ?? '0';
 
   return (
     <>
@@ -393,7 +396,9 @@ export function DraftEditor({
           document && (
             <>
               {document.credit && <CreditBox credit={document.credit} paid={paid} />}
-              {type === 'FACTURE' ? (
+              {isPrepaid ? (
+                <PrepaidBox document={document} />
+              ) : type === 'FACTURE' ? (
                 <PaymentBox
                   mode={mode}
                   onMode={(paymentTerms) => {
@@ -410,6 +415,7 @@ export function DraftEditor({
                   modesRef={modes}
                 >
                   <TotalsLines document={document} />
+                  <PrepaidLines document={document} />
                 </PaymentBox>
               ) : (
                 <Box title={t('total.title')}>
@@ -426,10 +432,10 @@ export function DraftEditor({
                 />
               )}
               <NetPanel
-                label={t('net.title')}
+                label={t(document.prepayments.length > 0 ? 'net.left' : 'net.title')}
                 below={t(paying.active && mode === 'CASH' ? 'net.withStamp' : 'net.currency')}
               >
-                {formatAmount(paying.active ? paying.due : total)}
+                {formatAmount(paying.active ? paying.due : dueOf(document))}
               </NetPanel>
             </>
           )

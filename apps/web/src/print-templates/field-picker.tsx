@@ -25,7 +25,8 @@ const GROUPS = {
   cash: 'group.cash',
 } as const satisfies Record<string, Parameters<T>[0]>;
 /** Totals stand alone in the data, but people look for them next to the taxes. */
-const TOTALS = /^(total|linesTotal|globalDiscount|stamp|net|exemptions|hasDiscounts)/;
+const TOTALS =
+  /^(total|linesTotal|globalDiscount|stamp|net|prepaid|leftToPay|prepayments|exemptions|hasDiscounts)/;
 const DELIVERY = /^(delivery|from$|to$|route$|tourNumber$)/;
 
 function groupOf(path: string): (typeof GROUPS)[keyof typeof GROUPS] {

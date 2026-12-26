@@ -85,12 +85,14 @@ ${company('seller')}
   ${row('totalTva', 'totalTva')}${row('totalTtc', 'totalTtc', ' strong')}${row('stampDuty', 'stampDuty')}
   <div class="row" data-each="deposits"><span>{{label}} <span class="n">{{quantity}} × {{unitDeposit}}</span></span>${n('amount')}</div>
   <div class="row net"><span>{{netLabel}}</span>${n('netPayable')}</div>
+  ${row('prepaid', 'prepaid')}${row('leftToPay', 'leftToPay', ' strong')}
 </section>
 <p class="small" data-each="exemptions">{{t.exemption}}{{t.colon}} {{reason}}</p>
 <section class="facts">
   <p data-if="avoirReason">{{t.reason}}{{t.colon}} {{avoirReason}}</p>
   <p data-if="payment.mode">{{t.paymentMode}}{{t.colon}} <b>{{payment.mode}}</b> ${n('payment.reference')}</p>
   <p data-if="payment.date">{{payment.dateLabel}}{{t.colon}} ${n('payment.date')}</p>
+  <p data-each="prepayments">{{t.prepaidBy}}{{t.colon}} ${n('number')} {{t.dated}} ${n('date')}</p>
   <p data-if="stampNotice">{{stampNotice}}</p>
 </section>
 <section class="words">

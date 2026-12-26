@@ -17,6 +17,8 @@ const fr = {
     'Il manque l’autorisation d’utiliser des bons de livraison. Ajoutez-la dans les informations de la société.',
   'errors.sales.recap_month_open':
     'Le mois n’est pas terminé. La facture récapitulative attend sa fin.',
+  'errors.sales.already_paid':
+    'Cette livraison a déjà été payée, en tout ou en partie. Rouvrez la facture pour voir ce qu’il reste à encaisser.',
   'errors.sales.recap_nothing_to_invoice':
     'Aucun bon de livraison à facturer pour ce client et ce mois.',
   'errors.sales.tax_exemption_missing':
@@ -40,6 +42,8 @@ export const salesErrorMessages: Catalogs<typeof fr> = {
     'errors.sales.bl_authorization_missing':
       'رخصة استعمال وصولات التسليم غير مسجلة. أضفها في معلومات الشركة.',
     'errors.sales.recap_month_open': 'لم ينته الشهر بعد. تصدر الفاتورة الإجمالية عند نهايته.',
+    'errors.sales.already_paid':
+      'دُفع ثمن هذا التسليم كليا أو جزئيا. أعد فتح الفاتورة لمعرفة ما بقي للقبض.',
     'errors.sales.recap_nothing_to_invoice':
       'لا توجد وصولات تسليم للفوترة لهذا الزبون في هذا الشهر.',
     'errors.sales.tax_exemption_missing': 'لا يملك هذا الزبون شهادة إعفاء سارية في هذا التاريخ.',

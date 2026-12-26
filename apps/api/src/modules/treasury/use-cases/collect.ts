@@ -60,7 +60,9 @@ export async function collect(
     side: 'CUSTOMER',
     partnerId: request.partnerId,
     parts: request.parts.map(receiptPart),
-    allocate: request.debitEntryId === null ? 'NONE' : { only: request.debitEntryId },
+    ...(request.debitEntryId === null
+      ? { allocate: 'NONE', deliveryId: request.salesDocumentId }
+      : { allocate: { only: request.debitEntryId } }),
   });
   return {
     receipts: plan.parts.flatMap((part, index) => {
