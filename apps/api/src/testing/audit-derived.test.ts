@@ -1,7 +1,7 @@
 import { api } from '@zaki/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createFiscalDz } from '../../fiscal-dz/index.js';
-import { createWorld, ok, type Company, type World } from '../../../testing/sales-world.js';
+import { createFiscalDz } from '../modules/fiscal-dz/index.js';
+import { createWorld, ok, type Company, type World } from './sales-world.js';
 
 /**
  * The G50 reads `tax_entries` and the client balance reads the partners' ledger. Neither is part
