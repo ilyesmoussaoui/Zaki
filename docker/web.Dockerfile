@@ -11,9 +11,11 @@ RUN --mount=type=secret,id=build_ca,mode=0444 pnpm fetch
 COPY . .
 RUN --mount=type=secret,id=build_ca,mode=0444 pnpm install --frozen-lockfile --prefer-offline \
   && pnpm turbo run build --filter=@zaki/web... --filter=@zaki/mobile-van... \
+    --filter=@zaki/portal... \
   && mkdir -p /srv/super-admin \
   && cp -r apps/web/dist /srv/web \
   && cp -r apps/mobile-van/dist /srv/mobile-van \
+  && cp -r apps/portal/dist /srv/portal \
   && if [ "$ZAKI_ROLE" = cloud ]; then \
        pnpm turbo run build --filter=@zaki/super-admin... \
        && cp -r apps/super-admin/dist/. /srv/super-admin/; \

@@ -24,7 +24,6 @@ export function Availability({ value }: { value: Product['availability'] }) {
 }
 
 export const ProductRow = memo(function ProductRow({ product }: { product: Product }) {
-  const t = useT();
   const named = useNamed();
   const { ordering, supplier } = useMe();
   const { quantityOf, set } = useCart();

@@ -1,9 +1,29 @@
+import { api } from '@zaki/contracts';
+import { formatCount } from '@zaki/i18n';
 import { cx, Link, useLocale, type SurfaceSection } from '@zaki/ui';
 import { useLocation } from 'wouter';
+import { useApi } from '../api.js';
 import { LanguageSwitch } from '../language.js';
 import { useT } from '../messages.js';
 import { SyncSign } from '../server/sync-sign.js';
 import { useSession } from '../session.js';
+
+/** Orders that clients sent and nobody answered yet, seen from every page. */
+function WaitingOrders() {
+  const t = useT();
+  const { can } = useSession();
+  const { waiting = 0 } =
+    useApi(api.receivedOrders.count, {}, { enabled: can(api.receivedOrders.count) }).data ?? {};
+  if (waiting === 0) return null;
+  return (
+    <span className="ms-1.5 rounded-paper bg-bc px-1.5 py-px text-label font-semibold text-ink">
+      <span aria-hidden className="figure">
+        {formatCount(waiting)}
+      </span>
+      <span className="sr-only">{t('shell.waitingOrders', { count: waiting })}</span>
+    </span>
+  );
+}
 
 export function Header({
   sections,
@@ -53,6 +73,7 @@ export function Header({
             )}
           >
             {t(section.label)}
+            {section.key === 'portal' && <WaitingOrders />}
           </Link>
         ))}
       </nav>

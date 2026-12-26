@@ -33,10 +33,8 @@ import { endSessions, readSettings } from '../repository.js';
 import { findDoor, isReachable, supplierOf, type Door, type Place } from './front.js';
 
 type Me = z.input<typeof portal.portalMe>;
-type User = NonNullable<Awaited<ReturnType<typeof readUser>>>;
+type User = NonNullable<Awaited<ReturnType<TenantTx['portalUser']['findFirst']>>>;
 
-const readUser = (tx: TenantTx, dossierId: string, where: { id: string }) =>
-  tx.portalUser.findFirst({ where: { ...where, dossierId } });
 const loginOf = (user: Pick<User, 'phone' | 'email'>) => user.phone ?? user.email ?? '';
 
 /** The door, seen as a company at work, for the calls of other modules. */

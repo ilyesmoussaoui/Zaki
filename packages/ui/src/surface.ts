@@ -146,6 +146,11 @@ export const CLIENT_SECTIONS: readonly SurfaceSection[] = [
     { key: 'sales', permission: ['reports.sales.read'] },
     { key: 'margins', permission: ['inventory.cost.read'] },
   ]),
+  section('portal', { module: 'b2b_order_portal' }, [
+    { key: 'orders', paper: 'bc', permission: ['sales.document.read'] },
+    { key: 'access', permission: ['portal.access.manage'] },
+    { key: 'settings', permission: ['portal.settings.manage'] },
+  ]),
   section('owner', { module: 'owner_alerts' }, [
     { key: 'dashboard', permission: ['owner.dashboard.read'] },
     { key: 'alerts', permission: ['owner.alert.read', 'owner.alert.manage'] },

@@ -19,6 +19,7 @@ import { company } from './company.js';
 import { customFields } from './custom-fields.js';
 import { fiscal } from './fiscal.js';
 import { lots } from './lots.js';
+import { portal } from './portal.js';
 import { printTemplates } from './print-templates.js';
 import { prints } from './prints.js';
 import { purchasing } from './purchasing.js';
@@ -61,7 +62,7 @@ const PRO = makeSnapshot({
     'enable_van_direct_invoicing',
   ],
 });
-const PLANS: Record<string, EntitlementSnapshot> = {
+export const PLANS: Record<string, EntitlementSnapshot> = {
   essentiel: makeSnapshot({ modules: ['wholesale_core'], flags: ['enable_promo_free_units'] }),
   pro: PRO,
   tout: makeSnapshot({
@@ -76,6 +77,7 @@ const PLANS: Record<string, EntitlementSnapshot> = {
       'import_d10',
       'payroll_hr',
       'scf_accounting',
+      'b2b_order_portal',
     ],
     flags: [
       'enable_check_portfolio',
@@ -113,6 +115,7 @@ const AREAS: readonly MockArea[] = [
   server,
   commissions,
   owner,
+  portal,
   // After `company`, whose answers come first.
   payroll,
 ];

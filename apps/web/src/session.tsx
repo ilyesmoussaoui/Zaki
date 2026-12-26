@@ -1,4 +1,5 @@
 import {
+  api,
   ApiError,
   isOpen,
   type Endpoint,
@@ -13,6 +14,7 @@ import { call, callContext, session, type Me } from './api.js';
 
 export const ME_KEY = keyOf(session.me, {});
 const RIGHTS_KEY = keyOf(session.entitlements, {});
+const PORTAL_LISTS = [api.receivedOrders.list, api.receivedOrders.count, api.salesDocuments.list];
 
 /** `null` when nobody is signed in, `undefined` while we ask. */
 export function useMeQuery() {
@@ -65,6 +67,12 @@ export function useRightsQuery(enabled: boolean) {
     stream.addEventListener('hello', (event) => callContext.onRevision?.(String(event.data)));
     stream.addEventListener('signal', (event) => {
       if (event.data === 'entitlements') refresh();
+      if (event.data === 'portal-orders') {
+        // A client sent, changed or withdrew an order.
+        for (const endpoint of PORTAL_LISTS) {
+          void client.invalidateQueries({ queryKey: keyOf(endpoint) });
+        }
+      }
     });
     return () => {
       stream.close();

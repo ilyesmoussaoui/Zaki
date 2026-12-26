@@ -1,6 +1,7 @@
 import {
   Amount,
   Button,
+  Chip,
   DataTable,
   DateText,
   Dialog,
@@ -106,7 +107,12 @@ export function DocumentList({ type }: { type: DocumentType }) {
       key: 'number',
       header: t('list.number'),
       share: 1.7,
-      cell: (row) => <Figure>{row.number ?? row.draftRef}</Figure>,
+      cell: (row) => (
+        <span className="flex items-center gap-2">
+          <Figure>{row.number ?? row.draftRef}</Figure>
+          {row.channel === 'PORTAL' && <Chip tone="sel">{t('portalOrder.chip')}</Chip>}
+        </span>
+      ),
     },
     {
       key: 'date',

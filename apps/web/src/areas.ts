@@ -12,6 +12,7 @@ import { printTemplates } from './print-templates/index.js';
 import { commissions } from './commissions/index.js';
 import { company } from './company/index.js';
 import { imports } from './imports/index.js';
+import { portal } from './portal/index.js';
 import { purchases } from './purchases/index.js';
 import { reports } from './reports/index.js';
 import { sales } from './sales/index.js';
@@ -49,6 +50,7 @@ export const SCREENS: Partial<AreaScreens> = {
   ...treasury,
   ...clients,
   ...owner,
+  ...portal,
   ...accounting,
   ...tours,
   ...fiscal,

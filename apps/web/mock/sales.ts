@@ -480,7 +480,17 @@ function seed(): Doc[] {
 
 /** What `sales` shares with the other areas of the sample company. */
 export const DOCUMENTS: Doc[] = seed();
-const documentOf = (id: string) => found(DOCUMENTS.find((item) => item.id === id));
+/** A BC that a client sent through the order portal: products by their place in the list. */
+export function portalDraft(clientId: string, lines: readonly [index: number, quantity: string][]) {
+  const inputs = lines.map(([index, quantity]) => ({
+    productId: found(PRODUCTS[index]).id,
+    quantity,
+  }));
+  const doc = priced({ ...blank('BC', clientId), channel: 'PORTAL' }, {}, inputs);
+  DOCUMENTS.push(doc);
+  return doc;
+}
+export const documentOf = (id: string) => found(DOCUMENTS.find((item) => item.id === id));
 
 const replace = (doc: Doc): Doc => {
   const index = DOCUMENTS.findIndex((item) => item.id === doc.id);
