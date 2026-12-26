@@ -49,7 +49,14 @@ export interface DocumentAmounts {
   readonly ttc: Decimal;
 }
 
-export type DocumentDiscount = { readonly rate: Amount } | { readonly amount: Amount };
+export type DocumentDiscount =
+  | { readonly rate: Amount }
+  | { readonly amount: Amount }
+  /**
+   * What comes off each line, by line number: a facture récapitulative keeps the discount of each
+   * BL on its own lines. Never more than the line.
+   */
+  | { readonly shares: ReadonlyMap<number, Amount> };
 
 const HUNDRED = new Decimal(100);
 
@@ -133,17 +140,25 @@ export function computeDocument(
   const net = sum(priced.map((p) => p.net));
 
   const { discount } = input;
-  let documentDiscount = ZERO;
-  if (discount && 'rate' in discount) {
-    documentDiscount = roundMoney(net.times(percentage(discount.rate)).div(HUNDRED));
+  const spread = (amount: Decimal) => {
+    if (amount.lt(0)) throw new FiscalError('DISCOUNT_OUT_OF_RANGE');
+    return shareInProportion(
+      amount,
+      priced.map((p) => p.net),
+    );
+  };
+  let shares: readonly Decimal[] = [];
+  if (discount && 'shares' in discount) {
+    shares = priced.map((p) => {
+      const share = roundMoney(D(discount.shares.get(p.line.lineNo) ?? ZERO));
+      if (share.lt(0)) throw new FiscalError('DISCOUNT_OUT_OF_RANGE');
+      return Decimal.min(share, p.net);
+    });
+  } else if (discount && 'rate' in discount) {
+    shares = spread(roundMoney(net.times(percentage(discount.rate)).div(HUNDRED)));
   } else if (discount) {
-    documentDiscount = D(discount.amount);
-    if (documentDiscount.lt(0)) throw new FiscalError('DISCOUNT_OUT_OF_RANGE');
+    shares = spread(D(discount.amount));
   }
-  const shares = shareInProportion(
-    documentDiscount,
-    priced.map((p) => p.net),
-  );
 
   const lines = priced.map((p, index): LineAmounts => {
     const share = shares[index] ?? ZERO;
@@ -166,7 +181,7 @@ export function computeDocument(
     taxes,
     gross: sum(lines.map((l) => l.gross)),
     lineDiscount: sum(lines.map((l) => l.discount)),
-    documentDiscount,
+    documentDiscount: sum(shares),
     ht,
     tva,
     ttc: ht.plus(tva),

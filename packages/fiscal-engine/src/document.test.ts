@@ -107,6 +107,26 @@ describe('computeDocument', () => {
   });
 });
 
+describe('a discount given line by line', () => {
+  const line = { quantity: '1', unitPrice: '10', tvaCode: 'TVA19' };
+  const lines = [
+    { ...line, lineNo: 1 },
+    { ...line, lineNo: 2 },
+  ];
+  const withShares = (shares: [number, string][]) =>
+    computeDocument(DZ_2026, { lines, discount: { shares: new Map(shares) } });
+
+  it('stays on its line', () => {
+    const doc = withShares([[2, '1.50']]);
+    expect(doc.lines.map((l) => plain(l.ht))).toEqual(['10.00', '8.50']);
+    expect(plain(doc.documentDiscount)).toBe('1.50');
+  });
+  it('never exceeds the line, and is never negative', () => {
+    expect(plain(withShares([[1, '10.01']]).documentDiscount)).toBe('10.00');
+    expect(() => withShares([[1, '-1']])).toThrow('DISCOUNT_OUT_OF_RANGE');
+  });
+});
+
 describe('tvaOverDays', () => {
   it('shares the TVA of a recapitulative invoice without losing a centime', () => {
     // 3 × R2(0.0247) would give 0.06, but the invoice prints R2(0.0741) = 0.07.

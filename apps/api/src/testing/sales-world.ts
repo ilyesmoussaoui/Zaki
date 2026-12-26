@@ -343,7 +343,13 @@ export async function createWorld(more: (parts: WorldParts) => readonly ApiModul
               baseUnitId: piece?.id,
               tvaCode: 'TVA19',
               packagings: [
-                { level: 'BASE', nameFr: 'Bouteille', containsQuantity: '1', isSalesDefault: true },
+                {
+                  level: 'BASE',
+                  nameFr: 'Bouteille',
+                  nameAr: 'قارورة',
+                  containsQuantity: '1',
+                  isSalesDefault: true,
+                },
                 { level: 'CARTON', nameFr: 'Carton', containsQuantity: '24' },
               ],
               ...body,

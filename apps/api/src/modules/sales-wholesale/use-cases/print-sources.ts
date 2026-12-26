@@ -106,6 +106,7 @@ export function salesPrintSources({
           description: line.description,
           descriptionAr: line.descriptionAr,
           packagingLabel: line.packagingLabel,
+          packagingLabelAr: line.packaging?.nameAr ?? null,
           quantity: line.packagingQuantity.toFixed(4),
           unitPriceHt: line.unitPriceHt.toFixed(4),
           discountRate: line.discountRate.toFixed(4),

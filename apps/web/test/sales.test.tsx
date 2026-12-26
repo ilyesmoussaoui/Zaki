@@ -3,6 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, ApiError, createClient, type ApiClient } from '@zaki/contracts';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { algiersDate } from '@zaki/i18n';
+import { DOCUMENTS } from '../mock/sales.js';
+import { monthBefore } from '../src/shared/period.js';
 import { DraftStore, newKey, lacksPrice } from '../src/sales/draft.js';
 import { open } from './helpers.js';
 
@@ -369,4 +372,24 @@ describe('DraftStore', () => {
     expect(store.snapshot().figures.get(waiting.key)?.lineHt).toBe('2');
     store.close();
   });
+});
+
+it('names a monthly invoice and its month', async () => {
+  const index = DOCUMENTS.findIndex(({ type, status }) => type === 'BL' && status === 'VALIDATED');
+  const delivery = DOCUMENTS[index]!;
+  // The dialog opens on the month that has just ended, whatever the day of this test.
+  DOCUMENTS[index] = {
+    ...delivery,
+    issueDate: `${monthBefore(algiersDate(new Date()), 1)}-15`,
+    fulfilmentStatus: 'OPEN',
+  };
+  onTestFinished(() => {
+    DOCUMENTS[index] = delivery;
+  });
+  const user = seller();
+  open('/sales/deliveries');
+  await user.click(await screen.findByRole('button', { name: /Facture récapitulative/ }));
+  await user.click((await screen.findAllByRole('button', { name: 'Préparer la facture' }))[0]!);
+  expect(await screen.findByRole('heading', { name: 'Facture récapitulative' })).toBeTruthy();
+  expect(screen.getByText(/^Livraisons de \S+ \d{4}$/)).toBeTruthy();
 });

@@ -582,6 +582,7 @@ export const sales: MockArea = () => [
     if (!first) throw new MockProblem('sales.recap_nothing_to_invoice');
     return follow({ ...first, lines: sources.flatMap(({ lines }) => lines) }, 'FACTURE', {
       invoiceKind: 'RECAPITULATIVE',
+      periodStart: `${body.month}-01`,
     });
   }),
   route(api.salesDocuments.get, ({ params }) => documentOf(params.id)),

@@ -309,6 +309,23 @@ describe('an import file', () => {
     expect(all).toEqual(['HUILE', 'THE']);
   });
 
+  it('never takes a customs receipt, posted or cancelled, for changed accounts', async () => {
+    const s = await importer();
+    const check = async () =>
+      ok(await s.c.call(api.integrity.verify)).reports.flatMap((r) => r.findings);
+    const file = await ready(s);
+    expect(await check()).toEqual([]);
+    const [receipt] = file.chargeDocuments;
+    await s.step(api.importFiles.cancelCharges, file, { reason: 'Taux faux' }, receipt?.id);
+    expect(await check()).toEqual([]);
+
+    await w.t.sql(`BEGIN; SET LOCAL session_replication_role = replica;
+      UPDATE purchase_document_lines SET line_ht = line_ht + 1 WHERE document_id IN
+        (SELECT purchase_document_id FROM import_charge_documents WHERE id = '${receipt?.id}')
+        AND line_no = 1; COMMIT`);
+    expect((await check()).map((f) => f.code)).toContain('TOTALS_MISMATCH');
+  });
+
   it('undoes a paper posted wrongly, and lets the same number be entered again', async () => {
     const s = await importer();
     let file = await s.step(api.importFiles.addInvoice, await s.open(), s.invoice());
