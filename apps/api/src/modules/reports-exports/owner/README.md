@@ -45,6 +45,12 @@ them into words, in the language of the person who receives them. While the modu
 is recorded, and what was waiting is dropped. `BELOW_COST` and every margin need
 `inventory.cost.read`, and so does adding a channel.
 
+A channel belongs to the person who added it. Their rights in the company of the alert are read
+again for every message. Without `owner.alert.read` there, or once the account is locked or
+disabled, nothing is sent. Without `inventory.cost.read`, `BELOW_COST` is not sent and the other
+alerts leave without margins and values. This holds for webhooks too: if a webhook must outlive
+the person who set it up, the owner adds it.
+
 ## Sending
 
 The handler of an event writes the alert and one `alert_deliveries` row per channel. The worker

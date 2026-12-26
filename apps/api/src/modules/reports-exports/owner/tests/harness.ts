@@ -1,4 +1,5 @@
-import { api } from '@zaki/contracts';
+import { api, type PermissionKey } from '@zaki/contracts';
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { OutboxDispatcher } from '../../../../platform/outbox/index.js';
@@ -86,8 +87,46 @@ export async function createWorld() {
   // Events are stamped by PostgreSQL, whose clock is the real one.
   const outbox = new OutboxDispatcher(w.db, w.modules, log, () => new Date(Date.now() + 60_000));
 
+  /**
+   * Replaces the roles of someone in the database, where the worker reads them. The shared world
+   * keeps the rights of a request in memory only. Without a company, the role is held everywhere.
+   */
+  async function setRole(
+    c: Company,
+    userId: string,
+    rights: 'OWNER' | readonly PermissionKey[],
+    dossierId: string | null = null,
+  ) {
+    const tenant_id = c.tenantId;
+    await w.t.sql('DELETE FROM user_roles WHERE tenant_id = $1 AND user_id = $2', [
+      tenant_id,
+      userId,
+    ]);
+    const isOwner = rights === 'OWNER';
+    const role_id = randomUUID();
+    const code = isOwner ? 'OWNER' : role_id;
+    await w.t.insert('roles', {
+      ...{ id: role_id, tenant_id, code, is_system: isOwner },
+      ...{ name_fr: code, name_ar: code },
+    });
+    for (const permission_key of isOwner ? [] : rights) {
+      await w.t.insert('role_permissions', {
+        ...{ id: randomUUID(), tenant_id, role_id, permission_key },
+      });
+    }
+    await w.t.insert('user_roles', {
+      ...{ id: randomUUID(), tenant_id, role_id, user_id: userId, scope_dossier_id: dossierId },
+    });
+  }
+
   return {
     ...w,
+    setRole,
+    async company(...args: Parameters<typeof w.company>) {
+      const c = await w.company(...args);
+      await setRole(c, c.userId, 'OWNER');
+      return c;
+    },
     state,
     telegram,
     whatsapp,
