@@ -1,5 +1,5 @@
 import type { CustomFieldValues } from '@zaki/contracts';
-import type { LegalRuleset } from '@zaki/fiscal-engine';
+import type { DocumentDiscount, LegalRuleset } from '@zaki/fiscal-engine';
 import type { api } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { Prisma, TenantTx } from '../../../platform/database/index.js';
@@ -57,7 +57,7 @@ export interface DraftHeader {
   readonly priceTierId: string | null;
   readonly salesRepId: string | null;
   readonly paymentMode: NonNullable<DraftInput['paymentTerms']>;
-  readonly discount: { readonly rate: string } | { readonly amount: string } | undefined;
+  readonly discount: DocumentDiscount | undefined;
   readonly customFields: CustomFieldValues;
   readonly customerOrderRef: string | null;
   readonly deliveryAddress: string | null;
@@ -379,7 +379,7 @@ export function draftingUseCases(deps: SalesDeps) {
         grossHt: text4(totals.gross),
         lineDiscountTotal: text4(totals.lineDiscount),
         globalDiscountRate:
-          header.discount && 'rate' in header.discount ? header.discount.rate : '0',
+          header.discount && 'rate' in header.discount ? text4(D(header.discount.rate)) : '0',
         globalDiscountAmount: text4(totals.documentDiscount),
         totalHt: text4(totals.ht),
         totalTva: text4(totals.tva),

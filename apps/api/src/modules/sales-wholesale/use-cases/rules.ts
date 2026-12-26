@@ -55,9 +55,15 @@ export function validationRules(deps: SalesDeps) {
               tvaCode: line.tvaCode,
               isService: line.product?.kind === 'SERVICE',
             })),
-            D(document.globalDiscountRate).gt(ZERO)
-              ? { rate: document.globalDiscountRate }
-              : { amount: document.globalDiscountAmount },
+            document.invoiceKind === 'RECAPITULATIVE'
+              ? {
+                  shares: new Map(
+                    document.salesDocumentLines.map((l) => [l.lineNo, l.globalDiscountShare]),
+                  ),
+                }
+              : D(document.globalDiscountRate).gt(ZERO)
+                ? { rate: document.globalDiscountRate }
+                : { amount: document.globalDiscountAmount },
           );
     const rows = 'rows' in computed ? computed.rows : computed.taxes;
     const stored = document.salesDocumentTaxes;

@@ -1,7 +1,7 @@
 import { api } from '@zaki/contracts';
 import { salesDocumentPrint } from '@zaki/print';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { salesPrintSources } from '../index.js';
+import { salesPrintSources, uninvoicedSalesBetween } from '../index.js';
 import { createWorld, ok, type Document, type World } from '../../../testing/sales-world.js';
 
 let w: World;
@@ -118,6 +118,29 @@ describe('returnable packaging on a sale', () => {
     expect(await s.account()).toEqual([10, 12224, 18336]);
     ok(await s.c.validate(await s.invoice(bl)));
     expect(await s.account()).toEqual([10, 30560, 0]);
+  });
+
+  it('gives accounting what is left to invoice at the end of a day, without the crates', async () => {
+    const s = await bottler();
+    const at = (to: string) =>
+      s.c.read((tx) => uninvoicedSalesBetween(tx, s.c.context(), { from: '2026-01-01', to }));
+    const june = w.clock.now;
+    try {
+      const bl = await s.sell('BL', '10');
+      expect(await at('2026-05-31')).toEqual([]);
+      const whole = [{ number: bl.number, goodsHt: '24000.0000', tva: '4560.0000' }];
+      expect(await at('2026-06-30')).toMatchObject(whole);
+      w.clock.now = new Date('2026-07-03T09:00:00.000Z');
+      const lines = [{ lineId: bl.lines[0]?.id, quantity: '4' }];
+      ok(await s.c.validate(await s.invoice(bl, { lines })));
+      expect(await at('2026-07-31')).toMatchObject([{ goodsHt: '14400.0000', tva: '2736.0000' }]);
+      ok(await s.c.validate(await s.invoice(bl)));
+      expect(await at('2026-07-31')).toEqual([]);
+      // Invoiced since, but not at the end of June.
+      expect(await at('2026-06-30')).toMatchObject(whole);
+    } finally {
+      w.clock.now = june;
+    }
   });
 
   it('bills the crates of every BL of the month, at the price each was delivered', async () => {

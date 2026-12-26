@@ -19,6 +19,7 @@ import { CLIENTS, sampleStamp, TODAY } from './world.js';
  * A year of books for the sample company. Every report below is computed from the same lines,
  * so the balance, the ledger and the statements of the sample agree as the real ones do.
  */
+type Side = readonly [code: string, debit: string, credit: string, partner?: Partner | null];
 type Entry = api.JournalEntry;
 type Line = Entry['lines'][number];
 type Partner = NonNullable<Line['partner']>;
@@ -135,7 +136,6 @@ function build() {
   let built = false;
   const letters = new Map<string, { id: string; partial: boolean }>();
   const counters = new Map<string, number>();
-  type Side = readonly [code: string, debit: string, credit: string, partner?: Partner | null];
   const total = (lines: readonly { debit: string }[]) => sum(lines.map(({ debit }) => debit));
 
   interface Fact {
@@ -764,6 +764,48 @@ export const accounting: MockArea = (state) => {
       debit: sum(done.map(({ total }) => total)),
     };
   };
+  // Two clients were delivered at the end of last month and will be invoiced in this one.
+  const accrued = new Map<string, { id: string; number: string }[]>();
+  const toInvoice = (periodId: string) => {
+    const period = found(periods.find(({ id }) => id === periodId));
+    const isDue = period.periodNo === THIS_MONTH - 1;
+    const month = period.endsOn.slice(5, 7);
+    const clients = (isDue ? world.customers.slice(1, 3) : []).map((who, i) => {
+      const ht = ['184500', '96240'][i] ?? '0';
+      const tva = round(multiply(ht, '0.19'), 2);
+      return {
+        who,
+        id: who.id,
+        name: who.name,
+        ht,
+        tva,
+        ttc: add(ht, tva),
+        deliveries: (i === 0 ? ['000412', '000418'] : ['000415']).map((no, j) => ({
+          id: uuid(),
+          number: `BL-${YEAR}-${no}`,
+          date: `${YEAR}-${month}-${28 + j}`,
+        })),
+      };
+    });
+    const total = {
+      ht: sum(clients.map(({ ht }) => ht)),
+      tva: sum(clients.map(({ tva }) => tva)),
+      ttc: sum(clients.map(({ ttc }) => ttc)),
+    };
+    return { period, clients, total };
+  };
+  const proposalOf = (periodId: string): api.UninvoicedProposal => {
+    const { period, clients, total } = toInvoice(periodId);
+    const done = accrued.get(periodId) ?? [];
+    return {
+      asOf: period.endsOn,
+      state: clients.length === 0 ? 'NONE' : done.length > 0 ? 'ACCEPTED' : 'PROPOSED',
+      clients: clients.map(({ who: _who, ...client }) => client),
+      total,
+      toPost: done.length > 0 ? '0' : total.ttc,
+      entries: done,
+    };
+  };
   const isProvisional = (from: string, to: string) =>
     periods.some(
       ({ startsOn, endsOn, status }) => startsOn <= to && endsOn >= from && status !== 'LOCKED',
@@ -1181,6 +1223,32 @@ export const accounting: MockArea = (state) => {
         return showPeriod(period);
       }),
     ),
+    route(api.uninvoicedSales.get, ({ params }) => proposalOf(params.id)),
+    route(api.uninvoicedSales.accept, ({ params }) => {
+      const { period, total, clients } = toInvoice(params.id);
+      const [year4, month2] = period.endsOn.split('-').map(Number);
+      const first = new Date(Date.UTC(year4 ?? 0, month2 ?? 0, 1)).toISOString().slice(0, 10);
+      const sides = [
+        ...clients.map((c): Side => ['418', c.ttc, '0', c.who]),
+        ['700', '0', total.ht] as Side,
+        ['4458', '0', total.tva] as Side,
+      ];
+      const created = world.entry('OD', period.endsOn, 'Factures à établir', sides, {
+        reference: period.endsOn.slice(0, 7),
+        source: 'MANUAL',
+      });
+      const undone = world.entry(
+        'OD',
+        first,
+        'Extourne des factures à établir',
+        sides.map(([code, debit, credit, who]): Side => [code, credit, debit, who ?? null]),
+        { reference: period.endsOn.slice(0, 7), source: 'MANUAL' },
+      );
+      undone.reverses = { id: created.id, number: created.number };
+      created.reversedBy = { id: undone.id, number: undone.number };
+      accrued.set(period.id, [{ id: created.id, number: created.number ?? '' }]);
+      return proposalOf(period.id);
+    }),
     route(api.accountingPeriods.closeYear, () => {
       year.status = 'CLOSED';
       return {

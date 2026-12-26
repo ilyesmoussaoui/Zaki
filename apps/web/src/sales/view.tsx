@@ -10,12 +10,13 @@ import {
   Line,
   NetPanel,
   Notice,
+  useLocale,
   useShortcuts,
   Workspace,
   type Shortcut,
 } from '@zaki/ui';
 import { api, type api as Api } from '@zaki/contracts';
-import { formatAmount } from '@zaki/i18n';
+import { formatAmount, formatMonth } from '@zaki/i18n';
 import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
@@ -101,6 +102,8 @@ export function DocumentView({
   });
   const [validating, setValidating] = useState(false);
   const isDraft = document.status === 'DRAFT';
+  const isRecap = document.invoiceKind === 'RECAPITULATIVE';
+  const { locale } = useLocale();
   const remains =
     !isDraft && document.fulfilmentStatus !== 'COMPLETE' && document.fulfilmentStatus !== 'CLOSED';
   const nexts = can(api.salesDocuments.convert) && remains ? NEXT[document.type] : [];
@@ -132,7 +135,9 @@ export function DocumentView({
             combo: 'F10',
             label: t('payment.take'),
             run: () => {
-              navigate(`/treasury/payments/new?client=${document.clientId}`);
+              navigate(
+                `/treasury/payments/new?client=${document.clientId}&document=${document.id}`,
+              );
             },
           },
         ]
@@ -223,12 +228,17 @@ export function DocumentView({
         }
       >
         <SheetHead
-          title={t(`doc.${document.type}`)}
+          title={t(isRecap ? 'recap.title' : `doc.${document.type}`)}
           state={
             <>
               <Figure className="text-[17px] font-semibold text-ink">
                 {document.number ?? document.draftRef}
               </Figure>
+              {isRecap && document.periodStart && (
+                <p className="mt-0.5">
+                  {t('recap.of', { month: formatMonth(document.periodStart.slice(0, 7), locale) })}
+                </p>
+              )}
               {isDraft && <p className="mt-0.5">{t('view.fixedDraft')}</p>}
               {document.validatedAt && (
                 <p className="mt-0.5">

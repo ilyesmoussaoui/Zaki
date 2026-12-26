@@ -25,13 +25,19 @@ import { AFTER_ENTRY } from './after-entry.js';
 import { useT } from './messages.js';
 import { Money, PeriodChip, useExport } from './parts.js';
 import { entryHref, JOURNALS, ledgerHref } from './paths.js';
+import { isToAccept, UninvoicedBox, useUninvoiced } from './uninvoiced.js';
 import { currentYear, useMonthNames, WithBooks, YearSelect, type Books } from './range.js';
 
 export function Periods() {
   return <WithBooks>{(books) => <PeriodsPage books={books} />}</WithBooks>;
 }
 
-const REFRESH = [...AFTER_ENTRY, api.accountantPortal.get, api.accountingFacts.list];
+const REFRESH = [
+  ...AFTER_ENTRY,
+  api.accountantPortal.get,
+  api.accountingFacts.list,
+  api.uninvoicedSales.get,
+];
 
 function PeriodsPage({ books }: { books: Books }) {
   const t = useT();
@@ -67,9 +73,12 @@ function PeriodsPage({ books }: { books: Books }) {
       toast(t('periods.yearClosed', { result: formatAmount(result) }));
     },
   });
+  const next = periods.find(({ status }) => status !== 'LOCKED');
+  // Months are closed in order, so the first open one is where this entry is still missing.
+  const open = periods.find(({ status }) => status === 'OPEN');
+  const toInvoice = isToAccept(useUninvoiced(open?.id).data);
   if (!year || !shown) return null;
   const may = can(api.accountingPeriods.close) && year.status === 'OPEN';
-  const next = periods.find(({ status }) => status !== 'LOCKED');
   const left = periods.filter(({ status }) => status !== 'LOCKED').length;
   const act = (period: Api.AccountingPeriod, action: typeof close) => {
     action.mutate({ params: { id: period.id }, body: { version: period.version } });
@@ -131,6 +140,7 @@ function PeriodsPage({ books }: { books: Books }) {
                 const todo = [
                   period.waiting > 0 && t('periods.waiting', { count: period.waiting }),
                   period.drafts > 0 && t('periods.drafts', { count: period.drafts }),
+                  period.id === open?.id && toInvoice && t('uninvoiced.title'),
                 ].filter(Boolean);
                 return (
                   <tr
@@ -337,6 +347,7 @@ function PeriodAside({ period, year }: { period: Api.AccountingPeriod; year: Api
   };
   return (
     <>
+      <UninvoicedBox key={period.id} period={period} />
       <Box title={t('controls.title', { month: month(period.startsOn) })}>
         <LoadingLine active={controls.isFetching} />
         {controls.error ? (

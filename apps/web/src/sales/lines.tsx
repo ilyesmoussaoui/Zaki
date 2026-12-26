@@ -106,7 +106,7 @@ export function useLineColumns({
     {
       key: 'name',
       header: t('column.name'),
-      share: 3.2,
+      share: 3,
       cell: (row) => (
         <span className="flex gap-2.5">
           <span className="truncate">{name(row.name, row.nameAr)}</span>
@@ -119,7 +119,7 @@ export function useLineColumns({
           {
             key: 'lot',
             header: t('column.lot'),
-            share: 2.05,
+            share: 1.9,
             cell: (row: LineRow) => {
               const [lot, ...others] = row.figures?.lots ?? [];
               if (!lot) return null;
@@ -237,7 +237,7 @@ export function useLineColumns({
     {
       key: 'price',
       header: t('column.price'),
-      share: 1.3,
+      share: 1.6,
       figure: true,
       cell: (row) => {
         const price = row.unitPriceHt ?? row.figures?.unitPriceHt;

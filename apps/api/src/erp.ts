@@ -62,6 +62,7 @@ import {
   salesDocumentSerializer,
   salesPrintSources,
   uninvoicedDeliveries,
+  uninvoicedSalesBetween,
   type SalesDeps,
 } from './modules/sales-wholesale/index.js';
 import {
@@ -267,6 +268,7 @@ export function createErp(parts: {
         stockValue: stockValueOn,
         treasury: treasuryBalancesOn,
       },
+      uninvoicedSales: uninvoicedSalesBetween,
     }),
     createCustomFields({
       db,

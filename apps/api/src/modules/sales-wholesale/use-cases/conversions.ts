@@ -60,27 +60,28 @@ async function remainingPicks(
 }
 
 /** A discount on the whole document follows its lines, in proportion when only some come. */
-function discountOf(picks: readonly Pick[]): DraftHeader['discount'] {
-  const sources = [...new Set(picks.map((pick) => pick.source))];
-  const [only] = sources;
-  if (sources.length === 1 && only && D(only.globalDiscountRate).gt(ZERO)) {
-    return { rate: only.globalDiscountRate.toFixed(4) };
-  }
-  const amount = sum(
-    sources.map((source) => {
-      const net = (line: LineRow) => D(line.lineHt).plus(D(line.globalDiscountShare));
-      const whole = sum(source.salesDocumentLines.map(net));
-      if (whole.eq(ZERO)) return ZERO;
-      const taken = sum(
-        picks
-          .filter((pick) => pick.source === source)
-          .map(({ line, quantity }) => net(line).times(D(quantity)).div(D(line.packagingQuantity))),
-      );
-      return round2(D(source.globalDiscountAmount).times(taken).div(whole));
-    }),
+function discountOf(source: DocumentRow, picks: readonly Pick[]): DraftHeader['discount'] {
+  if (D(source.globalDiscountRate).gt(ZERO)) return { rate: source.globalDiscountRate.toFixed(4) };
+  const net = (line: LineRow) => D(line.lineHt).plus(D(line.globalDiscountShare));
+  const whole = sum(source.salesDocumentLines.map(net));
+  if (whole.eq(ZERO)) return undefined;
+  const taken = sum(
+    picks.map(({ line, quantity }) => net(line).times(D(quantity)).div(D(line.packagingQuantity))),
   );
+  const amount = round2(D(source.globalDiscountAmount).times(taken).div(whole));
   return amount.gt(ZERO) ? { amount: text4(amount) } : undefined;
 }
+
+/** Each BL keeps its own discount, on its own lines: the client owes what was delivered. */
+const deliveredDiscount = (picks: readonly Pick[]): DraftHeader['discount'] => ({
+  // The lines of the draft follow the picks, numbered from 1.
+  shares: new Map(
+    picks.map(({ line, quantity }, index) => [
+      index + 1,
+      round2(D(line.globalDiscountShare).times(D(quantity)).div(D(line.packagingQuantity))),
+    ]),
+  ),
+});
 
 async function linesFrom(tx: TenantTx, picks: readonly Pick[]): Promise<DraftLine[]> {
   const ids = await newIds(tx, picks.length);
@@ -178,7 +179,10 @@ export function conversionUseCases(deps: SalesDeps, drafting: ReturnType<typeof 
         : remaining;
       if (picks.length === 0) throw new AppError('sales.document_empty');
       const client = await requireClient(tx, d.dossierId, source.partnerId);
-      const header = { ...headerFrom(d, input.to, source, client), discount: discountOf(picks) };
+      const header = {
+        ...headerFrom(d, input.to, source, client),
+        discount: discountOf(source, picks),
+      };
       const rules = await fiscal.rulesetOn(tx, header.issueDate);
       const draftId = await createEmptyDraft(tx, d, header);
       await drafting.write(tx, d, draftId, header, await linesFrom(tx, picks), [source], rules);
@@ -279,7 +283,7 @@ export function conversionUseCases(deps: SalesDeps, drafting: ReturnType<typeof 
           ? first.salesRepId
           : client.account.salesRepId,
         paymentMode: 'ON_CREDIT',
-        discount: discountOf(picks),
+        discount: deliveredDiscount(picks),
         customFields: {},
         customerOrderRef: null,
         deliveryAddress: null,

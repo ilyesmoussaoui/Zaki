@@ -29,12 +29,30 @@ export interface SubLedgers {
   >;
 }
 
+/** What is left to invoice of one BL, without the deposit on crates. */
+export interface UninvoicedSale {
+  readonly id: string;
+  readonly number: string;
+  readonly date: string;
+  readonly partnerId: string;
+  readonly partnerName: string;
+  readonly goodsHt: string;
+  readonly servicesHt: string;
+  readonly tva: string;
+}
+
 export interface ScfDeps {
   readonly db: Database;
   readonly snapshots: SnapshotProvider;
   readonly auditIsca: Pick<AuditIsca, 'begin' | 'append'>;
   readonly partners: PartnerNames;
   readonly subLedgers: SubLedgers;
+  /** BLs dated `from` to `to` that no invoice covered at the end of `to`. */
+  readonly uninvoicedSales?: (
+    tx: TenantTx,
+    ctx: DossierContext,
+    range: { readonly from: string; readonly to: string },
+  ) => Promise<readonly UninvoicedSale[]>;
   /** Read when an event arrives, because an event carries no request. */
   readonly clock?: () => Date;
 }

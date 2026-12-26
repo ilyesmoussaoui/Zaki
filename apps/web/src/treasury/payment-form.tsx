@@ -104,9 +104,19 @@ export function PaymentForm() {
     { enabled: partyId !== '' && can(api.payments.openItems) },
   );
   const items = owed.data?.items ?? [];
-  const [spread, setSpread] = useState<Spread>('OLDEST_FIRST');
-  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   const [parts, setParts] = useState<readonly PartDraft[]>([newPart()]);
+  /** `?document`: opened from an invoice, which is the one to settle until the user says otherwise. */
+  const asking = items.find(
+    ({ documentId }) => documentId && documentId === search.get('document'),
+  );
+  const typed = sum(parts.map(({ amount }) => parseDecimalInput(amount) ?? '0'));
+  const askedAmount =
+    asking && isPositive(typed) && compare(typed, asking.left) < 0 ? typed : asking?.left;
+  const [ownSpread, setSpread] = useState<Spread | null>(null);
+  const [ownChoice, setChosen] = useState<Readonly<Record<string, string>> | null>(null);
+  const spread = ownSpread ?? (asking ? 'CHOSEN' : 'OLDEST_FIRST');
+  const chosen: Readonly<Record<string, string>> =
+    ownChoice ?? (asking && askedAmount ? { [asking.entryId]: askedAmount } : {});
   const [errors, setErrors] = useState<Readonly<Record<string, PartErrors>>>({});
   const [notes, setNotes] = useState('');
   const [reason, setReason] = useState('');
@@ -267,7 +277,7 @@ export function PaymentForm() {
   const choose = (next: Party) => {
     setPicked(next);
     setChoosing(false);
-    setChosen({});
+    setChosen(null);
     setTimeout(toMoney);
   };
   const left = party
@@ -455,7 +465,7 @@ export function PaymentForm() {
                   onChange={(value) => {
                     setSide(value);
                     setPicked(null);
-                    setChosen({});
+                    setChosen(null);
                     setChoosing(true);
                     navigate(`${PAYMENTS}/new`, { replace: true });
                   }}
