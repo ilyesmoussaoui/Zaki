@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { recordAudit, type TenantTx } from '../../../platform/database/index.js';
 import { AppError, inDossier, type TenantContext } from '../../../platform/kernel/index.js';
 import { yearStartOn } from '../domain/calendar.js';
+import { DEFAULT_RULES } from '../domain/rules.js';
 import type { ScfDeps } from '../ports.js';
 import * as repo from '../repository.js';
 import * as present from './present.js';
@@ -132,9 +133,15 @@ export function updateAccount(
 
 export function listRules(deps: ScfDeps, ctx: TenantContext) {
   const c = inDossier(ctx);
-  return deps.db.withTenant(ctx, async (tx) => ({
-    items: (await repo.findRules(tx, c)).map(present.rule),
-  }));
+  return deps.db.withTenant(ctx, async (tx) => {
+    const rules = await repo.findRules(tx, c);
+    // They need a row to be changed on this page. Support only reads.
+    if (rules.length < DEFAULT_RULES.length && !ctx.identity.impersonation) {
+      if (await repo.isReady(tx, c)) await repo.addMissingRules(tx, c);
+      return { items: (await repo.findRules(tx, c)).map(present.rule) };
+    }
+    return { items: rules.map(present.rule) };
+  });
 }
 
 export function updateRule(

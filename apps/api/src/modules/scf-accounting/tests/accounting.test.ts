@@ -316,6 +316,74 @@ describe('automatic posting', () => {
     }
   });
 
+  it('keeps entries in centimes, and tells rounding from a real gap with the stock', async () => {
+    const other = await w.company();
+    await open(other);
+    for (const value of ['20000.0000', '-5802.9080', '-11605.8160']) {
+      const type = value.startsWith('-') ? 'SALE_ISSUE' : 'PURCHASE_RECEIPT';
+      await other.publish('inventory.operation.validated.v1', stock(type, value));
+    }
+    await w.deliver();
+    expect(w.problems).toEqual([]);
+    expect(await closing(other)).toEqual({
+      '30': '2591.2700',
+      '380': '-20000.0000',
+      '600': '17408.7300',
+    });
+    const control = async (value: string) => {
+      Object.assign(w.subLedgers, { stockValue: async () => value });
+      const { items } = await other.ok(api.accountingControls.get, {
+        query: { asOf: '2027-01-31' },
+      });
+      Object.assign(w.subLedgers, { stockValue: undefined });
+      return items.find((i) => i.key === 'STOCK');
+    };
+    expect(await control('2591.2760')).toMatchObject({ status: 'OK', difference: '-0.0060' });
+    expect(await control('2591.2800')).toMatchObject({ status: 'ERROR' });
+    const fraction = {
+      journalId: await journalId(other, 'OD'),
+      date: '2027-01-10',
+      label: 'Fraction',
+      lines: [
+        { accountId: await accountId(other, '600'), debit: '1.0010' },
+        { accountId: await accountId(other, '30'), credit: '1.0010' },
+      ],
+    };
+    expect(await other.refused(api.journalEntries.create, { body: fraction })).toBe(
+      'request.invalid',
+    );
+  });
+
+  it('gives a company the rules that came after its books were opened', async () => {
+    const other = await w.company();
+    await open(other);
+    const all = (await other.ok(api.postingRules.list)).items.length;
+    const forget = () =>
+      w.t.sql(`DELETE FROM posting_rules WHERE tenant_id = $1 AND event_key LIKE 'TO_INVOICE%'`, [
+        other.tenantId,
+      ]);
+    await forget();
+    const client = await other.partner('Épicerie Belcourt');
+    const id = (await other.ok(api.accountingPeriods.years)).items[0]!.periods[0]!.id;
+    w.uninvoiced.push({
+      id,
+      number: 'BL-1',
+      date: '2027-01-30',
+      ...client,
+      goodsHt: '100.0000',
+      servicesHt: '0.0000',
+      tva: '19.0000',
+    });
+    try {
+      const view = await other.ok(api.uninvoicedSales.get, { params: { id } });
+      expect(view).toMatchObject({ state: 'PROPOSED', toPost: '119.0000' });
+      await other.ok(api.uninvoicedSales.accept, { params: { id }, body: { toPost: '119.0000' } });
+    } finally {
+      w.uninvoiced.length = 0;
+    }
+    expect((await other.ok(api.postingRules.list)).items).toHaveLength(all);
+  });
+
   it('numbers each journal by month, without a gap', async () => {
     const { items } = await c.ok(api.journalEntries.list, { query: { limit: '200' } });
     const numbers = items.map((e) => e.number!).sort();

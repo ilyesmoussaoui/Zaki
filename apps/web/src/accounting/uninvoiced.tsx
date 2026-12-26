@@ -1,4 +1,4 @@
-import { Box, Button, Figure, GoLink, useToast } from '@zaki/ui';
+import { Box, Button, ErrorNotice, Figure, GoLink, useToast } from '@zaki/ui';
 import { api, type api as Api } from '@zaki/contracts';
 import { formatAmount } from '@zaki/i18n';
 import { useState } from 'react';
@@ -29,7 +29,7 @@ export function UninvoicedBox({ period }: { period: Api.AccountingPeriod }) {
   const month = useMonthNames();
   const { can } = useSession();
   const [asking, setAsking] = useState(false);
-  const { data } = useUninvoiced(period.id);
+  const { data, error, refetch } = useUninvoiced(period.id);
   const accept = useAction(api.uninvoicedSales.accept, {
     refresh: [...AFTER_ENTRY, api.uninvoicedSales.get],
     onDone: () => {
@@ -37,6 +37,13 @@ export function UninvoicedBox({ period }: { period: Api.AccountingPeriod }) {
       toast(t('uninvoiced.done', { month: month(period.startsOn) }));
     },
   });
+  if (error) {
+    return (
+      <Box title={t('uninvoiced.title')}>
+        <ErrorNotice error={error} onRetry={() => void refetch()} />
+      </Box>
+    );
+  }
   if (!data || data.state === 'NONE') return null;
   const waits = isToAccept(data);
   const others = data.clients.slice(SHOWN);

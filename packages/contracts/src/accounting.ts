@@ -22,6 +22,8 @@ const count = z.int().nonnegative();
 const accountCode = z.string().regex(/^[1-7]\d{0,19}$/, 'accountCode');
 const label = z.string().trim().min(2).max(240);
 const name = z.string().trim().min(2).max(240);
+/** Entries are kept in centimes. `12.5000` is, `12.5010` is not. */
+const centimes = positiveDecimalString.regex(/^\d+(\.\d{1,2}0{0,2})?$/, 'decimal');
 const reference = z.string().trim().min(1).max(120);
 
 const read = { audience: 'tenant', permission: 'accounting.entry.read' } as const;
@@ -248,8 +250,8 @@ const lineInput = z
     accountId: uuid,
     partnerId: uuid.nullable().optional(),
     label: label.nullable().optional(),
-    debit: positiveDecimalString.optional(),
-    credit: positiveDecimalString.optional(),
+    debit: centimes.optional(),
+    credit: centimes.optional(),
     dueDate: fiscalDate.nullable().optional(),
   })
   .refine((l) => [l.debit, l.credit].filter((v) => v && /[1-9]/.test(v)).length === 1, 'oneSide');

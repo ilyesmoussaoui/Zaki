@@ -1,4 +1,5 @@
 import { Prisma, type TenantTx } from '../../platform/database/index.js';
+import { D, type Decimal } from './domain/amounts.js';
 import type { Company } from './repository.js';
 
 /**
@@ -280,4 +281,26 @@ export async function wagesPaidAsExpense(
          AND e.entry_date BETWEEN greatest(p.since, ${range.from}::date) AND ${range.to}::date
     ) END AS amount FROM payroll p`;
   return rows[0]?.amount ?? null;
+}
+
+/**
+ * The most that rounding each stock operation to the centime can have moved the accounts away
+ * from the exact value: 30 takes the value, 380 also what a correction puts on goods sold.
+ * It is at most half a centime for each operation.
+ */
+export async function stockRounding(
+  tx: TenantTx,
+  c: Company,
+  asOf: string,
+): Promise<{ readonly stock: Decimal; readonly transit: Decimal }> {
+  const rows = await tx.$queryRaw<{ value: string; sold: string }[]>`
+    SELECT coalesce(sum(abs(value - round(value, 2))), 0)::text AS value,
+           coalesce(sum(abs(sold - round(sold, 2))), 0)::text AS sold
+      FROM (SELECT (payload->>'value')::numeric AS value, (payload->>'soldValue')::numeric AS sold
+              FROM accounting_facts
+             WHERE tenant_id = ${c.tenantId}::uuid AND dossier_id = ${c.dossierId}::uuid
+               AND event_type = 'inventory.operation.validated.v1' AND status = 'POSTED'
+               AND fact_date <= ${asOf}::date) f`;
+  const stock = D(rows[0]?.value ?? '0');
+  return { stock, transit: stock.plus(D(rows[0]?.sold ?? '0')) };
 }

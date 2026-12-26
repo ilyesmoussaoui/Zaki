@@ -97,6 +97,8 @@ A company can change any account of this table for the entries to come. A negati
 
 Each cashbox and bank has its own account under 531 (cashbox), 532 (van), 512 (bank), 517 (CCP) or 511 (checks in the portfolio). Transfers pass through 581, which returns to zero.
 
+**Centimes.** Every entry is in centimes, although the average cost of stock has four decimals. Each part of an entry is rounded on its own, so the entry stays balanced. The control of the stock accounts, and the one of account 380, accept a gap no larger than what this rounding can explain and show it as rounding.
+
 **Sales to invoice.** A BL moves its cost to 600 on the day of delivery, but its income is posted with the invoice. Once a month is over, the periods page lists the BLs no invoice covers and proposes one entry on 418, client by client. Nothing is posted until the accountant accepts. Accepting posts the entry on the last day of the month and its reversal on the first day of the next, so that month must be open. A BL still not invoiced a month later is proposed again. If a late BL or an invoice changes the figures after that, only the difference is proposed. Deposits on crates are left out, and so are BLs older than the books. Closing a month does not wait for this entry.
 
 **Stock** is kept as a permanent inventory: a receipt debits 30 against 380, the supplier invoice debits 380, and what stays on 380 is goods received without an invoice, or the opposite. A sale moves its average cost to 600. When a van's cost is known later, it goes to the account of the movement it values.
