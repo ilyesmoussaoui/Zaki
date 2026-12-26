@@ -618,6 +618,9 @@ export const SAMPLE_RULES: readonly {
       ['TVA', '411', '44571'],
       ['PACKAGING', '411', '4196'],
       ['DISCOUNT', '709', '411'],
+      ['TO_INVOICE_GOODS', '418', '700'],
+      ['TO_INVOICE_SERVICES', '418', '706'],
+      ['TO_INVOICE_TVA', '418', '4458'],
     ],
   },
   {
@@ -631,6 +634,8 @@ export const SAMPLE_RULES: readonly {
       ['TVA_NOT_DEDUCTIBLE', '642', '401'],
       ['STAMP', '6457', '401'],
       ['PACKAGING', '4096', '401'],
+      ['EXCHANGE_LOSS', '666', '401'],
+      ['EXCHANGE_GAIN', '401', '766'],
     ],
   },
   {

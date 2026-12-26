@@ -25,7 +25,7 @@ import {
   testAuditIsca,
   type TestTenant,
 } from '../../../testing/index.js';
-import { createScfAccounting, type SubLedgers } from '../index.js';
+import { createScfAccounting, type SubLedgers, type UninvoicedSale } from '../index.js';
 
 export type World = Awaited<ReturnType<typeof createWorld>>;
 interface Rights {
@@ -41,6 +41,7 @@ export async function createWorld() {
   const rights = new Map<string, Rights>();
   const identities = new Map<string, TenantIdentity>();
   const subLedgers: { -readonly [K in keyof SubLedgers]: SubLedgers[K] } = {};
+  const uninvoiced: UninvoicedSale[] = [];
   const all = <K extends string, V>(keys: readonly K[], value: V) =>
     Object.fromEntries(keys.map((k) => [k, value])) as Record<K, V>;
   const snapshots = {
@@ -77,6 +78,8 @@ export async function createWorld() {
       },
     },
     subLedgers,
+    uninvoicedSales: async (_tx, _ctx, { from, to }) =>
+      uninvoiced.filter((sale) => from <= sale.date && sale.date <= to),
     clock: () => now,
   });
   const app = await buildServer({
@@ -224,6 +227,7 @@ export async function createWorld() {
     db,
     rights,
     subLedgers,
+    uninvoiced,
     problems,
     company,
     signIn,

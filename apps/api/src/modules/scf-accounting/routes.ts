@@ -7,6 +7,7 @@ import * as lettering from './use-cases/lettering.js';
 import * as periods from './use-cases/periods.js';
 import * as reports from './use-cases/reports.js';
 import * as setup from './use-cases/setup.js';
+import { acceptUninvoiced, getUninvoiced } from './use-cases/uninvoiced.js';
 
 export const routes = (deps: ScfDeps): Route[] => [
   route(api.accountingSetup.get, (_, ctx) => setup.getSetup(deps, ctx)),
@@ -74,6 +75,10 @@ export const routes = (deps: ScfDeps): Route[] => [
   ),
   routeOnce(api.accountingPeriods.lock, ({ params, body }, ctx, tx) =>
     periods.lockPeriod(deps, params.id, body.version, ctx, tx),
+  ),
+  route(api.uninvoicedSales.get, ({ params }, ctx) => getUninvoiced(deps, params.id, ctx)),
+  routeOnce(api.uninvoicedSales.accept, ({ params, body }, ctx, tx) =>
+    acceptUninvoiced(deps, params.id, body, ctx, tx),
   ),
   routeOnce(api.accountingPeriods.closeYear, ({ params, body }, ctx, tx) =>
     periods.closeYear(params.id, body.version, ctx, tx),

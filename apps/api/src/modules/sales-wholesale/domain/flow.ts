@@ -61,3 +61,26 @@ export function uninvoicedOf(
     round2(bill.deposit.times(open).div(all)),
   ]);
 }
+
+/** The same remainder split for the accounts, without the deposits. */
+export function amountsLeft(
+  lines: readonly (DeliveredLine & { readonly isService: boolean })[],
+  bill: { readonly ht: Money; readonly tva: Money },
+): { readonly goodsHt: Money; readonly servicesHt: Money; readonly tva: Money } {
+  const left = (line: DeliveredLine) =>
+    line.ht.times(line.quantity.minus(line.used)).div(line.quantity);
+  const servicesHt = round2(sum(lines.filter((line) => line.isService).map(left)));
+  if (lines.every((line) => line.used.lte(ZERO))) {
+    return { goodsHt: bill.ht.minus(servicesHt), servicesHt, tva: bill.tva };
+  }
+  const rates = [...new Set(lines.map((line) => line.tvaRate.toFixed(4)))];
+  const bases = rates.map((rate) => ({
+    rate,
+    ht: round2(sum(lines.filter((line) => line.tvaRate.eq(D(rate))).map(left))),
+  }));
+  return {
+    goodsHt: sum(bases.map((base) => base.ht)).minus(servicesHt),
+    servicesHt,
+    tva: sum(bases.map(({ rate, ht }) => round2(ht.times(D(rate)).div(100)))),
+  };
+}

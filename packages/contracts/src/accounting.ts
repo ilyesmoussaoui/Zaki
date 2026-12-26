@@ -675,6 +675,49 @@ export const accountingPeriods = {
   }),
 };
 
+const uninvoicedFigures = { ht: decimalString, tva: decimalString, ttc: decimalString };
+export const uninvoicedProposal = z.object({
+  asOf: fiscalDate,
+  /** `CHANGED`: accepted once, and the deliveries or invoices of the month moved since. */
+  state: z.enum(['NONE', 'PROPOSED', 'CHANGED', 'ACCEPTED']),
+  clients: z.array(
+    z.object({
+      id: uuid,
+      name: z.string(),
+      ...uninvoicedFigures,
+      deliveries: z.array(z.object({ id: uuid, number: z.string(), date: fiscalDate })),
+    }),
+  ),
+  total: z.object(uninvoicedFigures),
+  /** On 418, TVA included, after what was accepted already. Negative when too much was. */
+  toPost: decimalString,
+  entries: z.array(z.object({ id: uuid, number: z.string() })),
+});
+export type UninvoicedProposal = z.infer<typeof uninvoicedProposal>;
+export const uninvoicedSales = {
+  /** Goods delivered in or before the month and not invoiced at its end. Empty until it is over. */
+  get: endpoint({
+    id: 'uninvoicedSales.get',
+    method: 'GET',
+    path: '/api/v1/periods/:id/uninvoiced-sales',
+    access: { ...read, gate },
+    params: idParams,
+    response: uninvoicedProposal,
+  }),
+  /** Posts the entry on the last day of the month and its reversal on the day after. */
+  accept: endpoint({
+    id: 'uninvoicedSales.accept',
+    method: 'POST',
+    path: '/api/v1/periods/:id/uninvoiced-sales',
+    access: { ...post, gate },
+    params: idParams,
+    /** The amount the accountant saw. Refused when it is no longer the right one. */
+    body: z.strictObject({ toPost: decimalString }),
+    response: uninvoicedProposal,
+    idempotent: true,
+  }),
+};
+
 // Controls, statements and exports ----------------------------------------------------
 
 export const controlKey = z.enum([
