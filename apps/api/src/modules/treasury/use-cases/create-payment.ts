@@ -72,6 +72,8 @@ export interface NewPayment {
   /** Debts this payment settles, or for a refund the credits it pays out. */
   readonly shares: readonly Share[];
   readonly newInstrument?: NewInstrument | null;
+  /** The BL it was received with. The money waits as an advance for the invoice of that BL. */
+  readonly deliveryId?: string | undefined;
   /** Taken on the road: the number, the ids and the hash already exist. */
   readonly imported?: {
     readonly paymentId: string;
@@ -178,6 +180,7 @@ export async function createPayment(
       reference: legal.number,
       label: p.label,
       paymentId: payment.id,
+      ...(p.deliveryId === undefined ? {} : { salesDocumentId: p.deliveryId }),
       ...(instrument ? { instrumentId: instrument.id } : {}),
     });
     const { ledger } = partners;

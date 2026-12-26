@@ -71,6 +71,9 @@ export function salesDocumentView(document: SalesDocumentPrint, locale: PrintLoc
   const hasStamp = !isZero(document.stampDuty);
   const withWords = !new Decimal(document.netPayable).isNegative();
   const isCashDue = payment?.mode === 'CASH' && !payment.isCollected;
+  const prepaid = sum(document.prepayments.map((item) => item.amount));
+  const isPrepaid = !prepaid.isZero();
+  const stampWasPaid = document.prepayments.some((item) => !isZero(item.stampDuty));
   const words = {
     fr: document.amountInWordsFr ?? amountInWordsFr(document.totalTtc),
     ar: document.amountInWordsAr ?? amountInWordsAr(document.totalTtc),
@@ -170,7 +173,10 @@ export function salesDocumentView(document: SalesDocumentPrint, locale: PrintLoc
       totalTva: formatAmount(document.totalTva),
       totalTtc: formatAmount(document.totalTtc),
       stampDuty: amountOrNothing(document.stampDuty),
-      stampNotice: isCashDue && !hasStamp ? t('stampNotice') : '',
+      stampNotice: [
+        ...(stampWasPaid ? [t('stampPaid')] : []),
+        ...(isCashDue && !hasStamp ? [t('stampNotice')] : []),
+      ].join(' '),
       deposits: document.deposits.map((deposit) => ({
         label: inLocale(locale, deposit.label, deposit.labelAr),
         quantity: formatQuantity(deposit.quantity),
@@ -178,6 +184,19 @@ export function salesDocumentView(document: SalesDocumentPrint, locale: PrintLoc
         amount: formatAmount(deposit.amount),
       })),
       netPayable: formatAmount(document.netPayable),
+      prepaid: isPrepaid ? `-${formatAmount(prepaid.toFixed(4))}` : '',
+      leftToPay: isPrepaid
+        ? formatAmount(new Decimal(document.netPayable).minus(prepaid).toFixed(4))
+        : '',
+      // A monthly invoice may have dozens: its BLs are listed, and each receipt names its own.
+      prepayments:
+        document.prepayments.length > 4
+          ? []
+          : document.prepayments.map((item) => ({
+              ...refView(item),
+              amount: formatAmount(item.amount),
+              stampDuty: amountOrNothing(item.stampDuty),
+            })),
       netLabel: t(NET_LABEL[document.documentType]),
 
       // Both languages, whichever the page is in.

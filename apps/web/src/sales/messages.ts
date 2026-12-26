@@ -122,6 +122,7 @@ const fr = {
   'total.margin': 'Marge',
   'net.title': 'Net à payer',
   'net.credit': 'À déduire du compte',
+  'net.left': 'Reste à payer',
   'net.currency': 'dinars algériens',
   'net.withStamp': 'dinars algériens, timbre compris',
 
@@ -197,6 +198,12 @@ const fr = {
   'view.cancelled': 'FACTURE ANNULÉE',
   'view.proof': 'Maillon {number} de la chaîne de contrôle, empreinte',
   'view.check': 'Vérifier',
+  'prepaid.title': 'Déjà payé',
+  'prepaid.receipt': 'Pièce {number} du {date}',
+  'prepaid.receiptWithStamp': 'Reçu {number} du {date}, timbre de {stamp} déjà acquitté',
+  'prepaid.receipts': '{count} reçus, remis avec les bons de livraison',
+  'prepaid.nothing': 'Rien à encaisser : la livraison a déjà été payée.',
+
   'settlement.title': 'Paiement',
   'settlement.paid': 'Réglé',
   'settlement.paidWithCredits': 'Réglé, avoirs compris',
@@ -342,6 +349,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'total.margin': 'الهامش',
   'net.title': 'الصافي للدفع',
   'net.credit': 'يُخصم من الحساب',
+  'net.left': 'الباقي للدفع',
   'net.currency': 'دينار جزائري',
   'net.withStamp': 'دينار جزائري، مع حق الطابع',
 
@@ -416,6 +424,12 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'view.cancelled': 'فاتورة ملغاة',
   'view.proof': 'الحلقة {number} من سلسلة المراقبة، البصمة',
   'view.check': 'تحقق',
+  'prepaid.title': 'مدفوع مسبقاً',
+  'prepaid.receipt': 'الوثيقة {number} بتاريخ {date}',
+  'prepaid.receiptWithStamp': 'الوصل {number} بتاريخ {date}، حق الطابع {stamp} مسدد مسبقاً',
+  'prepaid.receipts': '{count} وصل سُلّم مع وصولات التسليم',
+  'prepaid.nothing': 'لا شيء للقبض: دُفع ثمن التسليم من قبل.',
+
   'settlement.title': 'الدفع',
   'settlement.paid': 'المسدد',
   'settlement.paidWithCredits': 'المسدد مع الإشعارات الدائنة',

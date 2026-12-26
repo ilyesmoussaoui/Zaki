@@ -356,8 +356,10 @@ export interface OpenItem {
   readonly date: string;
   readonly dueDate: string | null;
   readonly reference: string | null;
+  /** For a payment, the BL it was received with. */
   readonly salesDocumentId: string | null;
   readonly purchaseDocumentId: string | null;
+  readonly paymentId: string | null;
 }
 
 /**

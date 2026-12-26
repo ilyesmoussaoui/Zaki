@@ -105,6 +105,16 @@ export const salesDocumentPrint = z.object({
     })
     .nullable()
     .default(null),
+  /** Received earlier with the BLs. Inside `netPayable`, and no longer to be paid. */
+  prepayments: z
+    .array(
+      documentRef.extend({
+        amount: positiveDecimalString,
+        /** Borne by the receipt, on the day of the cash. */
+        stampDuty: positiveDecimalString.default('0'),
+      }),
+    )
+    .default([]),
   /** BLs invoiced here, or the BC this BL delivers. Printed with number and date. */
   sources: z.array(documentRef.extend({ documentType: salesDocumentType })).default([]),
   /** Avoir only: the invoice it corrects. */

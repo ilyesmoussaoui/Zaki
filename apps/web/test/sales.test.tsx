@@ -422,3 +422,22 @@ it('says which delivery each line of a monthly invoice comes from when crediting
     screen.getByLabelText(/^Quantité à créditer, .*, BL-000002 du 05\/11\/2026$/),
   ).toBeTruthy();
 });
+
+it('asks for nothing when the delivery was already paid', async () => {
+  const receipt = 'RC-V03-';
+  const delivery = DOCUMENTS.filter(
+    ({ type, status, fulfilmentStatus }) =>
+      type === 'BL' && status === 'VALIDATED' && fulfilmentStatus === 'OPEN',
+  ).find((doc) => doc.lines.some(({ sku }) => sku === 'HUI-5000'))!;
+  const user = seller();
+  open(`/sales/deliveries/${delivery.id}`);
+  await user.click(await screen.findByRole('button', { name: /Facturer/ }));
+  expect(await screen.findByText('Rien à encaisser : la livraison a déjà été payée.')).toBeTruthy();
+  expect(screen.getByText(new RegExp(`^Reçu ${receipt}.* déjà acquitté$`))).toBeTruthy();
+  expect(screen.queryByRole('radiogroup', { name: 'Règlement' })).toBeNull();
+  expect(screen.queryByLabelText('Reçu')).toBeNull();
+  await user.keyboard('{F9}');
+  expect(await screen.findByText('Reste à régler')).toBeTruthy();
+  const invoice = DOCUMENTS.findLast(({ type }) => type === 'FACTURE')!;
+  expect(invoice).toMatchObject({ settlementStatus: 'PAID', totals: { stampDuty: '0' } });
+});

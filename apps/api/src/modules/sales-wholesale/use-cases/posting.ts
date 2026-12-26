@@ -4,7 +4,7 @@ import {
   salesDocumentPayload,
   type LegalRuleset,
 } from '@zaki/fiscal-engine';
-import { Prisma, type TenantTx } from '../../../platform/database/index.js';
+import { Prisma, type $Enums, type TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext, ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
 import type { ChainStamp } from '../../audit-isca/index.js';
@@ -28,7 +28,6 @@ import {
 import type { SalesDeps } from '../ports.js';
 import { exposureDrop, leavesStock, sourceOf } from './assess.js';
 import { buyerOf, sellerOf } from './parties.js';
-import type { PlannedPayment } from './payment.js';
 import { recordOf } from './record.js';
 import type { Approvals } from './rules.js';
 import { taxPartnerOf } from './settlement.js';
@@ -78,11 +77,21 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
     client: ClientRow,
     rules: LegalRuleset,
     reasons: ReadonlyMap<string, string>,
-    payment: PlannedPayment | null,
-    approvals: Approvals,
+    {
+      terms,
+      stampDuty,
+      approvals,
+    }: {
+      /** How it is paid, when that is known better than on the draft. */
+      readonly terms: {
+        readonly mode: $Enums.PaymentMode;
+        readonly reference: string | null;
+      } | null;
+      readonly stampDuty: Money;
+      readonly approvals: Approvals;
+    },
   ) {
     const ttc = D(document.totalTtc);
-    const stampDuty = payment?.stampDuty ?? ZERO;
     const isBill = document.type === 'FACTURE' || document.type === 'AVOIR';
     const company =
       document.type === 'BL'
@@ -104,7 +113,7 @@ export function postingUseCases({ partners, inventory, fiscal, audit }: SalesDep
         dueDate: document.dueDate,
         rulesetId: rules.id,
         ...company,
-        ...(payment && { paymentMode: payment.mode, paymentReference: payment.reference }),
+        ...(terms && { paymentMode: terms.mode, paymentReference: terms.reference }),
         stampDuty: text4(stampDuty),
         netPayable: text4(owedOf(document).plus(stampDuty)),
         amountInWordsFr: isBill ? amountInWordsFr(text4(ttc)) : null,

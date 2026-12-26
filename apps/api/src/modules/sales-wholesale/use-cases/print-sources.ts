@@ -4,11 +4,12 @@ import type { PrintPartyInput } from '@zaki/print';
 import type { PrintSources } from '../../custom-fields/index.js';
 import { age } from '../../partners/index.js';
 import { fromDbDate, fromNullableDate } from '../domain/calendar.js';
-import { D, text4 } from '../domain/money.js';
+import { D, owedOf, text4 } from '../domain/money.js';
 import type { SalesDeps } from '../ports.js';
 import { findClient } from '../repository/clients.js';
 import { findDocuments, type DocumentRow } from '../repository/documents.js';
 import { buyerOf, sellerOf, type Party } from './parties.js';
+import { prepaidBy, prepaymentsOf } from './prepayments.js';
 import { uninvoicedOn } from './uninvoiced.js';
 
 const printed = (party: Party): PrintPartyInput => ({
@@ -86,7 +87,10 @@ export function salesPrintSources({
         select: { type: true, number: true, issueDate: true },
       });
       const packaging = (await deposits.read(tx, [id])).get(id) ?? [];
-      const isCollected = await wasCollected(tx, d, row);
+      const prepayments = await prepaymentsOf(tx, d, partners.ledger, row);
+      const paidBefore = prepayments.at(-1);
+      const isPrepaid = paidBefore !== undefined && prepaidBy(prepayments).gte(owedOf(row));
+      const isCollected = isPrepaid || (await wasCollected(tx, d, row));
       return {
         type: 'SALES_DOCUMENT',
         documentType: row.type,
@@ -143,9 +147,17 @@ export function salesPrintSources({
         payment: row.paymentMode && {
           mode: row.paymentMode,
           reference: row.paymentReference,
-          date: fromNullableDate(isCollected ? row.issueDate : row.dueDate),
+          date: isPrepaid
+            ? paidBefore.date
+            : fromNullableDate(isCollected ? row.issueDate : row.dueDate),
           isCollected,
         },
+        prepayments: prepayments.map((item) => ({
+          number: item.number,
+          issueDate: item.date,
+          amount: text4(item.amount),
+          stampDuty: text4(item.stampDuty),
+        })),
         sources: sources.map((source) => ({
           ...referenceTo(source),
           documentType: source.type,

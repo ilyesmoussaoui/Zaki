@@ -65,6 +65,27 @@ const last: Record<api.SalesDocumentType, number> = {
   FACTURE: 412,
   AVOIR: 17,
 };
+/** Cash taken with a BL, which waits for its invoice. */
+const RECEIVED: {
+  readonly lines: ReadonlySet<string>;
+  readonly number: string;
+  readonly date: string;
+  left: string;
+  readonly duty: string;
+}[] = [];
+
+/** What an invoice takes of the money received with its BLs. */
+function prepaymentsFor(lines: readonly api.SalesLine[], owed: string): Doc['prepayments'] {
+  let left = owed;
+  return RECEIVED.flatMap((received) => {
+    if (!lines.some((line) => received.lines.has(line.sourceLineId ?? ''))) return [];
+    const amount = compare(received.left, left) < 0 ? received.left : left;
+    if (isZero(amount)) return [];
+    left = subtract(left, amount);
+    return [{ number: received.number, date: received.date, amount, stampDuty: received.duty }];
+  });
+}
+
 const percent = (amount: string, rate: string) => round(quotient(multiply(amount, rate), '100'), 2);
 
 const LOTS = ['C2611', 'T2609', 'J2612', 'K2610', 'G2612', 'E2612', 'H2703'];
@@ -232,6 +253,7 @@ function priced(doc: Doc, header: Header, inputs: readonly LineInput[]): Doc {
       stampDuty: '0',
       netPayable: owed,
     },
+    prepayments: doc.type === 'FACTURE' ? prepaymentsFor(lines, owed) : [],
     packagingDeposits,
     packagingDepositsTyped: header.packagingDeposits !== undefined,
     packagingDepositTotal,
@@ -308,6 +330,7 @@ function blank(type: api.SalesDocumentType, clientId: string): Doc {
     notes: null,
     internalNotes: null,
     lines: [],
+    prepayments: [],
     packagingDeposits: [],
     packagingDepositsTyped: false,
     packagingDepositTotal: '0',
@@ -415,7 +438,15 @@ function seed(): Doc[] {
   const paid = found(docs.at(-1));
   paid.settledAmount = paid.owedAmount;
   make('BL', 1, -9, [line('JUS-1000', '120'), line('EAU-1500', '200')]);
-  make('BL', 1, -6, [line('TOM-0800', '40'), line('HUI-5000', '12')]);
+  const onTheRoad = make('BL', 1, -6, [line('TOM-0800', '40'), line('HUI-5000', '12')]);
+  const duty = sampleStamp(onTheRoad.owedAmount);
+  RECEIVED.push({
+    lines: new Set(onTheRoad.lines.map(({ id }) => id)),
+    number: `RC-V03-${onTheRoad.issueDate.slice(0, 4)}-000017`,
+    date: onTheRoad.issueDate,
+    left: onTheRoad.owedAmount,
+    duty,
+  });
   make('BL', 4, -5, [line('COU-1000', '60')]);
   make('BC', 1, -2, [line('CAF-0250', '100'), line('GAU-0090', '50')]);
   make('DEVIS', 5, -2, [line('CAF-0250', '6'), line('SAV-0400', '4')]);
@@ -655,8 +686,20 @@ export const sales: MockArea = () => [
       });
     }
     const part = body.payment?.parts[0];
-    const paid = part ? (part.amount ?? doc.owedAmount) : '0';
-    const stampDuty = part?.mode === 'CASH' ? sampleStamp(paid) : '0';
+    const before = sum(doc.prepayments.map(({ amount }) => amount));
+    const due = subtract(doc.owedAmount, before);
+    const taken = part ? (part.amount ?? due) : '0';
+    if (compare(taken, due) > 0) {
+      throw new MockProblem('request.invalid', {
+        fields: [{ path: 'payment.parts.0.amount', code: 'exceeds_total' }],
+      });
+    }
+    for (const { number, amount } of doc.prepayments) {
+      const received = found(RECEIVED.find((item) => item.number === number));
+      received.left = subtract(received.left, amount);
+    }
+    const paid = add(before, taken);
+    const stampDuty = part?.mode === 'CASH' ? sampleStamp(taken) : '0';
     const done = validated(doc);
     done.settledAmount = paid;
     done.settlementStatus = isZero(paid)
@@ -719,7 +762,7 @@ export const sales: MockArea = () => [
         }
       }
     }
-    if (part?.mode === 'CASH') CASH.balance = add(CASH.balance, add(paid, stampDuty));
+    if (part?.mode === 'CASH') CASH.balance = add(CASH.balance, add(taken, stampDuty));
     return {
       document: replace(done),
       receipts: part
@@ -728,7 +771,7 @@ export const sales: MockArea = () => [
               paymentId: uuid(),
               number: `RC-${TODAY.slice(0, 4)}-${String(218 + last.FACTURE).padStart(6, '0')}`,
               mode: part.mode,
-              amount: paid,
+              amount: taken,
               stampDuty,
               cashDue: add(paid, stampDuty),
               change: '0',

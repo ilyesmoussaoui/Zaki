@@ -64,8 +64,10 @@ export async function applyFact(i: Import, fact: Fact): Promise<Finding[]> {
       await costSale(i, document.id, stock);
       if (receipt) {
         // A BL is no debt yet. Its money waits as an advance for the invoice, as at the counter.
-        const settles = document.type === 'BL' ? [] : receipt.settles;
-        await importReceipt(i, { ...receipt, settles }, await chain.next(), note);
+        const isDelivery = document.type === 'BL';
+        const settles = isDelivery ? [] : receipt.settles;
+        const deliveryId = isDelivery ? document.id : undefined;
+        await importReceipt(i, { ...receipt, settles }, await chain.next(), note, deliveryId);
       }
       await saveVisits(i, [fact.data.visit], note);
       break;
@@ -189,6 +191,7 @@ async function importReceipt(
   { transaction, settles }: ReceiptFact,
   stamp: ChainStamp,
   note: Note,
+  deliveryId?: string,
 ): Promise<void> {
   const { payment, instrument } = transaction;
   if (!payment) throw new ForeignRecord('receipt.transaction.payment');
@@ -201,6 +204,7 @@ async function importReceipt(
     {
       ...details(i, payment.number),
       settles: settles.map((s) => ({ salesDocumentId: s.documentId, amount: s.amount })),
+      ...(deliveryId === undefined ? {} : { deliveryId }),
       check: instrument && { issuedOn: payment.date, drawerName: null, drawerRib: null },
     },
   );

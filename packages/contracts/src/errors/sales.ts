@@ -17,6 +17,7 @@ export const salesErrors = {
   'sales.document_empty': 409,
   'sales.bl_authorization_missing': 409,
   'sales.recap_month_open': 409,
+  'sales.already_paid': 409,
   'sales.recap_nothing_to_invoice': 409,
   'sales.tax_exemption_missing': 409,
 } as const satisfies Record<string, number>;
