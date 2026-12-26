@@ -197,6 +197,13 @@ it('reconciles a whole day in airplane mode to zero', async () => {
     D(returned.reconciliation?.cash.counted ?? '0').toFixed(),
   );
 
+  const rounding = await company.read((tx) =>
+    tx.treasuryTransaction.findMany({
+      where: { accountId: fleet.vehicle.cashbox.id, kind: 'CASH_DIFFERENCE' },
+    }),
+  );
+  expect(rounding.map(({ label }) => label)).toEqual(['Arrondi de caisse du 15/06/2026']);
+
   // What left the depot is what clients kept, plus the two broken cans set aside.
   const [levels, documents] = await company.read(async (tx) => [
     await tx.stockLevel.findMany({ where: { productId: oil.id } }),
