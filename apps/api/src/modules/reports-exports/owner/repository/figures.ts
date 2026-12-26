@@ -158,21 +158,32 @@ export interface CashboxDay {
   readonly difference: string | null;
   readonly openSince: IsoDate | null;
 }
-/** Cashboxes that moved or were closed that day, or that still hold an older day open. */
+/**
+ * Cashboxes that moved or were closed that day, or that still hold an older day open. A van can
+ * close several times a day: its differences are added up. Once the office has emptied it, it
+ * holds nothing open, although that last movement waits for the next closing.
+ */
 export async function cashboxes(tx: TenantTx, c: Company, date: IsoDate): Promise<CashboxDay[]> {
   return tx.$queryRaw<CashboxDay[]>`
     SELECT a.id AS "accountId", a.name, a.name_ar AS "nameAr", a.kind = 'VAN_CASHBOX' AS "isVan",
-           z.id IS NOT NULL AS closed, z.difference::text AS difference,
+           z.count > 0 AS closed, z.difference::text AS difference,
            to_char(o.since, 'YYYY-MM-DD') AS "openSince"
       FROM treasury_accounts a
-      LEFT JOIN daily_closings z ON z.tenant_id = a.tenant_id AND z.dossier_id = a.dossier_id
-           AND z.account_id = a.id AND z.business_date = ${date}::date
+     CROSS JOIN LATERAL (
+       SELECT count(*) AS count, sum(c.difference) AS difference FROM daily_closings c
+        WHERE c.tenant_id = a.tenant_id AND c.dossier_id = a.dossier_id AND c.account_id = a.id
+          AND c.business_date = ${date}::date) z
      CROSS JOIN LATERAL (
        SELECT min(t.transaction_date) AS since FROM treasury_transactions t
         WHERE t.tenant_id = a.tenant_id AND t.dossier_id = a.dossier_id AND t.account_id = a.id
-          AND t.closing_id IS NULL AND t.transaction_date <= ${date}::date) o
+          AND t.closing_id IS NULL AND t.transaction_date <= ${date}::date
+          AND (a.kind = 'CASHBOX' OR 0 <> (
+            SELECT sum(CASE b.direction WHEN 'IN' THEN b.amount ELSE -b.amount END)
+              FROM treasury_transactions b
+             WHERE b.tenant_id = a.tenant_id AND b.dossier_id = a.dossier_id
+               AND b.account_id = a.id))) o
      WHERE ${own(c, 'a')} AND a.kind IN ('CASHBOX', 'VAN_CASHBOX')
-       AND (z.id IS NOT NULL OR o.since IS NOT NULL)
+       AND (z.count > 0 OR o.since IS NOT NULL)
      ORDER BY a.kind, a.code`;
 }
 

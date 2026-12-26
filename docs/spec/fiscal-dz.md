@@ -463,9 +463,9 @@ Arabic: "أوقفت هذه الفاتورة على مبلغ : …". The counted 
 
 The law asks for unalterable, secured data. It does not prescribe a Z report; this is our control.
 
-- One closing per cashbox and business day, in order. A day without activity needs none, but the next closing states `covers_from`.
+- One closing per head-office cashbox and business day, in order. A van has one per tour, so it can have several on the same day; the closing number gives their order. A day without activity needs none, but the next closing states `covers_from`.
 - A cashbox with an unclosed earlier day refuses new cash operations after a grace time set per dossier (default: noon the next day).
-- After closing, new operations belong to the next business day. A closing is never reopened; errors are corrected by a reversal the next day.
+- At head office, operations after the closing belong to the next business day. In a van they keep the real day, or the day of its last closing if that is later: moving them to the next day would push a van with two tours a day one day further each day. A closing is never reopened; errors are corrected by a reversal the next day.
 
 Content:
 

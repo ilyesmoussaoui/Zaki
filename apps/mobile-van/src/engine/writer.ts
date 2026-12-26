@@ -97,13 +97,14 @@ export class Writer {
     return (BigInt(this.state.nodeSeq) + 1n).toString();
   }
   /**
-   * After a closing, cash belongs to the next day. Until then it belongs to the day that is
-   * still open, also past midnight: the drawer is counted once, for one day.
+   * Cash belongs to the day that is still open, also past midnight: the drawer is counted once,
+   * for one day. A van closes after each tour, so a new tour keeps the real day, even when that
+   * day already has a closing. The date never goes back before the last one.
    */
   get cashDate(): string {
     if (this.openDay !== null) return this.openDay;
     const closed = this.state.cash.lastClosedOn;
-    return closed !== null && closed >= this.date ? dayAfter(closed) : this.date;
+    return closed !== null && closed > this.date ? closed : this.date;
   }
   id(): string {
     return uuidv7(Date.parse(this.at), this.engine.random);

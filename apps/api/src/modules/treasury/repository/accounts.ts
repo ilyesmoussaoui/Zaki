@@ -58,7 +58,7 @@ export async function positionOf(
   if (!isCashbox(account)) return { balance, lastClosedOn: null, oldestOpenDay: null };
   const closing = await tx.dailyClosing.findFirst({
     where,
-    orderBy: { businessDate: 'desc' },
+    orderBy: { zNumber: 'desc' },
     select: { businessDate: true },
   });
   const open = await tx.treasuryTransaction.findFirst({
@@ -66,10 +66,12 @@ export async function positionOf(
     orderBy: { transactionDate: 'asc' },
     select: { transactionDate: true },
   });
+  // The office empties a van after its closing. That movement alone leaves nothing to count.
+  const isEmptyVan = account.kind === 'VAN_CASHBOX' && balance.isZero();
   return {
     balance,
     lastClosedOn: closing && isoDate(closing.businessDate),
-    oldestOpenDay: open && isoDate(open.transactionDate),
+    oldestOpenDay: open && !isEmptyVan ? isoDate(open.transactionDate) : null,
   };
 }
 
