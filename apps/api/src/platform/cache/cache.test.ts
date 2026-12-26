@@ -1,3 +1,4 @@
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryCache, createRedisCache, type Cache } from './index.js';
 
@@ -51,3 +52,23 @@ describe.each([
     expect(got).toEqual(['a:1', 'b:1', 'b:2']);
   });
 });
+
+it('closes at once when Redis has gone away', async () => {
+  const open = new Set<Socket>();
+  const front = createServer((client) => {
+    const behind = connect(Number(redis.port || 6379), redis.hostname);
+    for (const socket of [client, behind]) open.add(socket.on('error', () => undefined));
+    client.pipe(behind).pipe(client);
+  });
+  await new Promise<void>((done) => front.listen(0, '127.0.0.1', done));
+  const { port } = front.address() as AddressInfo;
+  const cache = createRedisCache({ host: '127.0.0.1', port }, () => undefined);
+  const leave = await cache.subscribe('test:gone', () => undefined);
+  await cache.ping();
+
+  front.close();
+  for (const socket of open) socket.destroy();
+  await expect(cache.ping()).rejects.toThrow();
+  await leave();
+  await cache.close();
+}, 5_000);

@@ -66,14 +66,19 @@ export function createRedisCache(
     async subscribe(channel, listener) {
       if (listeners.add(channel, listener)) await subscriber.subscribe(channel);
       return async () => {
-        if (listeners.remove(channel, listener)) await subscriber.unsubscribe(channel);
+        if (!listeners.remove(channel, listener)) return;
+        // Not awaited: without Redis the answer never comes, and nobody listens any more.
+        subscriber.unsubscribe(channel).catch(() => undefined);
       };
     },
     async ping() {
       await redis.ping();
     },
     async close() {
-      await Promise.all([redis.quit(), subscriber.quit()]);
+      // `quit` waits for an answer, so it is only for a connection that is up.
+      await Promise.all(
+        [redis, subscriber].map((c) => (c.status === 'ready' ? c.quit() : c.disconnect())),
+      );
     },
   };
 }
