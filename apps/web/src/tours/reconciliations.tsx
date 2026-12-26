@@ -207,7 +207,15 @@ function Check({ tour }: { tour: TourDetail }) {
   const isRecounted =
     recount.size > 0 ||
     (check !== null && (cash.wire !== check.cash.counted || checks.wire !== check.checks.counted));
-  const isEven = check !== null && gaps.length === 0 && cashGap !== null && isZero(cashGap);
+  // The phone makes the driver explain any gap but centimes that nobody could pay in cash.
+  const isRounding =
+    check !== null &&
+    check.comment === null &&
+    cash.wire === check.cash.counted &&
+    !isZero(check.cash.difference) &&
+    check.lines.every(({ difference }) => isZero(difference));
+  const isEven =
+    check !== null && gaps.length === 0 && cashGap !== null && (isZero(cashGap) || isRounding);
   // A gap is explained by whoever signs the check.
   const needsComment = !isEven && comment.trim().length === 0;
 
@@ -444,7 +452,7 @@ function Check({ tour }: { tour: TourDetail }) {
             <AnomalyBox tourId={tour.id} />
             {cashGap !== null && (
               <NetPanel
-                label={t('check.cashGap')}
+                label={t(isRounding ? 'check.rounding' : 'check.cashGap')}
                 tone={isEven ? 'even' : 'gap'}
                 below={
                   gaps.length === 0

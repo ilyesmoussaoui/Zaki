@@ -166,7 +166,7 @@ it('works a whole day in airplane mode and reconciles to zero', async () => {
     counts,
     checks: { count: 1, amount: '8400' },
     odometer: 48_296,
-    reason: D(left).isZero() ? '' : 'Centimes',
+    reason: '',
   });
   expect(result.stockIsRight).toBe(true);
   expect(result.cashDifference).toBe(toAmount(D(left).neg()));

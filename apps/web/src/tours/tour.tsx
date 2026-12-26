@@ -106,7 +106,7 @@ function Sheet({ tour }: { tour: TourDetail }) {
             {check?.status === 'VALIDATED' ? (
               <NetPanel
                 label={t('check.cashGap')}
-                tone={isZero(check.cash.difference) ? 'even' : 'gap'}
+                tone={isZero(check.cash.difference) || check.comment === null ? 'even' : 'gap'}
                 below={<GoLink href={`${CHECKS}/${tour.id}`}>{t('check.open')}</GoLink>}
               >
                 <Amount value={check.cash.difference} />
