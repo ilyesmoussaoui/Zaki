@@ -94,7 +94,7 @@ export function ClosingScreen() {
       title={t('close.title')}
       below={t('close.below', {
         route: tour.route?.name ?? tour.number,
-        visited,
+        count: visited,
         all: day.visits.length,
       })}
       back="/"

@@ -411,11 +411,17 @@ export const tours: MockArea = () => [
       ...{ lastSyncAt: null, quarantine: null },
     };
     item.device = device;
+    const waiting = TOURS.find(
+      ({ vehicle, status }) => vehicle.id === item.id && status === 'LOADED',
+    );
+    if (waiting) waiting.device = device;
     return { code: '7KQ4MHX29P', expiresAt: at(2), device };
   }),
   route(api.vehicles.withdrawDevice, ({ params }) => {
     const item = vanOf(params.id);
-    const tour = TOURS.find(({ vehicle, status }) => vehicle.id === item.id && status === 'OPEN');
+    const tour = TOURS.find(
+      ({ vehicle, status }) => vehicle.id === item.id && ['LOADED', 'OPEN'].includes(status),
+    );
     if (tour?.device) tour.device = { ...tour.device, status: 'RETIRED' };
     item.device = null;
     return present(item);
@@ -536,7 +542,7 @@ export const tours: MockArea = () => [
   route(api.vanTours.cancel, ({ params, body }) => {
     const tour = tourOf(params.id);
     holding(tour, body.version);
-    return { ...Object.assign(tour, { status: 'CANCELLED' }) };
+    return { ...Object.assign(tour, { status: 'CANCELLED', visits: [], visitsPlanned: 0 }) };
   }),
   route(api.vanTours.reconcile, ({ params, body }) => {
     const tour = tourOf(params.id);

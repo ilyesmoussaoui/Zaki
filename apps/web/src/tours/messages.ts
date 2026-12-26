@@ -54,6 +54,9 @@ const fr = {
   'tour.cancelPlanned': 'Rien n’est encore sorti du dépôt.',
   'tour.cancelLoaded': 'La marchandise chargée retourne au dépôt d’où elle vient.',
   'tour.floatBack': 'Le fonds de caisse revient dans',
+  'tour.needsPhone': 'Le téléphone de ce camion a été retiré',
+  'tour.needsPhoneHint':
+    'Donnez un code à un autre téléphone : il reprendra cette tournée, déjà chargée.',
   'tour.phoneLost':
     'Le téléphone de ce camion a été retiré. Comptez la marchandise et la caisse au dépôt pour clore la tournée.',
 
@@ -86,9 +89,11 @@ const fr = {
   'ready.IDENTITY_INCOMPLETE': 'RC, NIF, NIS ou adresse manquants pour une facture.',
 
   'visits.title': 'Visites',
-  'visits.of': '{done} visites sur {planned}',
+  'visits.of': { one: '{count} visite sur {planned}', other: '{count} visites sur {planned}' },
   'visits.none': 'Aucun client prévu',
   'visits.noneHint': 'Les visites apparaissent ici dès que le chauffeur les enregistre.',
+  'visits.cancelled': 'Aucune visite',
+  'visits.cancelledHint': 'Cette tournée a été annulée avant le départ.',
   'visits.emptyRoute': 'Ce secteur n’a pas encore de client.',
   'visit.client': 'Client',
   'visit.outcome': 'Résultat',
@@ -122,6 +127,8 @@ const fr = {
   'phone.withdraw': 'Retirer le téléphone',
   'phone.withdrawText':
     'Perdu, cassé ou remplacé : il ne pourra plus rien envoyer. Ce qu’il n’a pas encore envoyé est perdu.',
+  'phone.withdrawLoaded':
+    'Il ne pourra plus rien envoyer. La tournée déjà chargée passera au prochain téléphone de ce camion.',
   'phone.withdrawOpen':
     'Une tournée est en cours. Ce que ce téléphone n’a pas encore envoyé est perdu, et le camion devra être compté au dépôt.',
   'phone.withdrawn': 'Téléphone retiré',
@@ -359,6 +366,8 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'tour.cancelPlanned': 'لم يخرج شيء من المستودع بعد.',
   'tour.cancelLoaded': 'تعود البضاعة المشحونة إلى المستودع الذي خرجت منه.',
   'tour.floatBack': 'يعود رصيد الصرف إلى',
+  'tour.needsPhone': 'سُحب هاتف هذه الشاحنة',
+  'tour.needsPhoneHint': 'أعطوا رمزا لهاتف آخر: سيستلم هذه الجولة المشحونة.',
   'tour.phoneLost': 'سُحب هاتف هذه الشاحنة. احسبوا البضاعة والصندوق في المستودع لإنهاء الجولة.',
 
   'plan.new': 'جولة جديدة',
@@ -406,9 +415,17 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'ready.IDENTITY_INCOMPLETE': 'السجل التجاري أو NIF أو NIS أو العنوان ناقص لتحرير فاتورة.',
 
   'visits.title': 'الزيارات',
-  'visits.of': '{done} زيارة من {planned}',
+  'visits.of': {
+    one: 'زيارة واحدة من {planned}',
+    two: 'زيارتان من {planned}',
+    few: '{count} زيارات من {planned}',
+    many: '{count} زيارة من {planned}',
+    other: '{count} زيارة من {planned}',
+  },
   'visits.none': 'لا زبون مبرمج',
   'visits.noneHint': 'تظهر الزيارات هنا فور تسجيلها من السائق.',
+  'visits.cancelled': 'لا زيارات',
+  'visits.cancelledHint': 'أُلغيت هذه الجولة قبل الانطلاق.',
   'visits.emptyRoute': 'لا زبون في هذا القطاع بعد.',
   'visit.client': 'الزبون',
   'visit.outcome': 'النتيجة',
@@ -439,6 +456,8 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'phone.validUntil': 'صالح إلى غاية',
   'phone.withdraw': 'سحب الهاتف',
   'phone.withdrawText': 'ضاع أو تعطل أو عُوّض: لن يرسل شيئا بعد الآن. ما لم يرسله بعد يضيع.',
+  'phone.withdrawLoaded':
+    'لن يرسل شيئا بعد الآن. تنتقل الجولة المشحونة إلى الهاتف التالي لهذه الشاحنة.',
   'phone.withdrawOpen':
     'هناك جولة جارية. ما لم يرسله هذا الهاتف بعد يضيع، ويجب حساب الشاحنة في المستودع.',
   'phone.withdrawn': 'سُحب الهاتف',

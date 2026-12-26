@@ -7,6 +7,7 @@ import {
   type PublicContext,
   type TenantContext,
 } from '../../../platform/kernel/index.js';
+import { dateText } from '../../catalog-colisage/index.js';
 import {
   INVITATION_HOURS,
   invitationHash,
@@ -15,12 +16,14 @@ import {
 } from '../domain/invitation.js';
 import type { CashVanDeps } from '../ports.js';
 import { lockNode, presentDevice, type NodeRow } from '../repository/devices.js';
+import { lockTour } from '../repository/tours.js';
 import {
   findVehicle,
   lockVehicle,
   presentVehicle,
   type VehicleRow,
 } from '../repository/vehicles.js';
+import { openVanSeries } from './series.js';
 
 type Invitation = z.input<typeof vehicles.invite.response>;
 type Enrolment = z.output<typeof vanSync.enrol.body>;
@@ -90,6 +93,23 @@ async function newDevice(
   });
   await deps.audit.openDeviceChain(tx, v, node.id);
   await tx.vehicle.updateMany({ where: { id: vehicle.id }, data: { nodeId: node.id } });
+  const [waiting] = vehicle.vanTours;
+  if (waiting?.status === 'LOADED') {
+    // The withdrawn phone can start nothing any more, so its successor takes the loaded van.
+    const tour = await lockTour(tx, company, waiting.id);
+    await openVanSeries(deps, tx, v, node, dateText(tour.tourDate));
+    await tx.vanTour.updateMany({
+      where: { id: tour.id },
+      data: { nodeId: node.id, version: { increment: 1 } },
+    });
+    await recordAudit(tx, ctx, {
+      action: 'van.tour.device_replaced',
+      entityType: 'van_tour',
+      entityId: tour.id,
+      before: { device: tour.node?.code ?? null },
+      after: { device: node.code },
+    });
+  }
   return node;
 }
 

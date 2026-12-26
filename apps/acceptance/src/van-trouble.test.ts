@@ -180,6 +180,37 @@ it('closes the tour of a lost phone from the count, and gives the van another ph
   expect(next.link().sync.phase).toBe('IDLE');
 });
 
+it('hands a loaded tour to the phone that replaces a lost one before departure', async () => {
+  setTime(world, '2026-06-15T07:00:00.000Z');
+  const company = await world.company();
+  const fleet = await createFleet(world, company);
+  const can = await company.product();
+  const client = await company.client({ isRegular: true });
+  const lost = await pair(company, fleet.vehicle);
+  const tour = await load(company, fleet, can);
+  await lost.pull();
+  ok(
+    await company.call(api.vehicles.withdrawDevice, {
+      params: { id: fleet.vehicle.id },
+      body: { reason: 'Téléphone perdu au dépôt', acceptsLoss: true },
+    }),
+  );
+  const van = await pair(company, fleet.vehicle);
+  await van.pull();
+  await startTour(van.engine, { checks: [], openingCash: '2000', odometer: null });
+  const road = { company, fleet, can, client, van, tour };
+  expect((await sellCans(road, van, '10')).number).toBe('BL-V01B-2026-000001');
+  // The lost phone turns up again and leaves on the same tour: the office takes nothing from it.
+  await startTour(lost.engine, { checks: [], openingCash: '2000', odometer: null });
+  await sendAll(lost);
+  expect(lost.link().sync).toMatchObject({ phase: 'BLOCKED', reason: 'REVOKED' });
+  await closeRight(van);
+  await sendAll(van);
+  expect((await reconcile(company, fleet, tour.id)).status).toBe('RECONCILED');
+  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await codes(road)).toEqual([]);
+});
+
 it('takes back a loaded tour, and still accepts it when the van had already left', async () => {
   const road = await onTheRoad(false);
   const { company, fleet, van, tour } = road;
