@@ -2,6 +2,7 @@ import {
   FLAG_KEYS,
   FLAGS,
   MODULE_KEYS,
+  isPlanned,
   MODULES,
   QUOTA_KEYS,
   type FlagKey,
@@ -80,8 +81,7 @@ export function presetFaults(code: string, all: readonly PresetRow[]): PresetFau
       if ('core' in MODULES[key] && !modules[key].enabled)
         faults.push({ preset, path, code: 'core_module' });
       if (!modules[key].enabled) continue;
-      if (MODULES[key].availability === 'PLANNED')
-        faults.push({ preset, path, code: 'module_not_available' });
+      if (isPlanned(key)) faults.push({ preset, path, code: 'module_not_available' });
       for (const requires of MODULES[key].requires)
         if (!modules[requires].enabled) faults.push({ preset, path, code: 'requires', requires });
     }

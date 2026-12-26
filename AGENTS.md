@@ -23,6 +23,7 @@ apps/api/src/modules/*    business modules, one folder each
 apps/web                  client ERP (browser and Tauri)
 apps/super-admin          vendor control plane
 apps/mobile-van           van PWA and owner dashboard
+apps/portal               order portal for a wholesaler's clients
 apps/desktop              Tauri shell
 packages/fiscal-engine    pure fiscal arithmetic, shared with the van
 packages/contracts        Zod schemas, entitlement registry, error codes

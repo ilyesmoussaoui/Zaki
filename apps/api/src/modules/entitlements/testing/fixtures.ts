@@ -53,7 +53,7 @@ export const PRESETS = {
   },
   ENTERPRISE_SUR_MESURE: {
     code: 'ENTERPRISE_SUR_MESURE',
-    modules: on('import_d10', 'payroll_hr', 'scf_accounting'),
+    modules: on('import_d10', 'payroll_hr', 'scf_accounting', 'b2b_order_portal'),
     flags: { enable_custom_fields: true, enable_custom_print_templates: true },
     quotas: {
       max_users: null,

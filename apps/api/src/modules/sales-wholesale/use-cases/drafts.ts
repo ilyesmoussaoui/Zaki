@@ -9,6 +9,8 @@ import { clearLines, type draftingUseCases, type DraftHeader } from './drafting.
 
 interface EmptyDraft extends Pick<DraftHeader, 'partnerId' | 'issueDate' | 'invoiceKind'> {
   readonly type: DraftHeader['type'] | 'AVOIR';
+  /** Left out: typed in the office. */
+  readonly channel?: 'PORTAL';
   readonly periodStart?: string | null;
   readonly periodEnd?: string | null;
   readonly avoir?: {
@@ -34,6 +36,7 @@ export async function createEmptyDraft(
       tenantId: d.tenantId,
       dossierId: d.dossierId,
       type: draft.type,
+      ...(draft.channel && { channel: draft.channel }),
       invoiceKind: draft.invoiceKind,
       partnerId: draft.partnerId,
       issueDate: toDbDate(draft.issueDate),

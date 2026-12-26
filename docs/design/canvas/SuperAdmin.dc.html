@@ -72,14 +72,14 @@ const MOD = [
  ['import_d10','Dossiers d’importation','ENT','Prix de revient par article'],
  ['payroll_hr','Paie et présence','ENT','CNAS, CACOBATPH, IRG'],
  ['scf_accounting','Comptabilité SCF','ENT','Journaux, balance, bilan'],
- ['b2b_order_portal','Portail de commande','—','Prévu, pas encore disponible']];
+ ['b2b_order_portal','Portail de commande','ENT','Les clients commandent en ligne']];
 const FLG = [['allow_negative_stock','Autoriser le stock négatif','wholesale_core',0],['hard_block_credit_limit','Bloquer au plafond de crédit','wholesale_core',1],['enforce_pmp_min_margin','Bloquer sous la marge minimale','wholesale_core',0],['require_client_rc_nif_verified','Exiger NIF et RC vérifiés','wholesale_core',1],['enable_check_portfolio','Portefeuille de chèques','wholesale_core',1],['enable_promo_free_units','Unités gratuites (10+1)','wholesale_core',1],['block_expired_batches','Bloquer les lots expirés','batch_fefo',1],['enable_van_gps_tracking','Position GPS des visites','cash_van_dsd',1],['enable_van_direct_invoicing','Facture directe au camion','cash_van_dsd',0],['enable_telegram_owner_alerts','Alertes Telegram','owner_alerts',1],['enable_auto_scf_posting','Écritures SCF automatiques','scf_accounting',1],['enable_accountant_portal','Portail du comptable','scf_accounting',1]];
 const QTA = [['max_users','Utilisateurs',{ESS:3,PRO:10,VAN:25,ENT:'∞'},14],['max_warehouses','Dépôts',{ESS:1,PRO:5,VAN:10,ENT:'∞'},3],['max_cash_vans','Camions',{ESS:0,PRO:0,VAN:10,ENT:'∞'},4],['max_monthly_invoices','Factures par mois',{ESS:1000,PRO:5000,VAN:20000,ENT:'∞'},4812],['max_dossiers','Dossiers (sociétés)',{ESS:1,PRO:1,VAN:2,ENT:'∞'},1],['storage_mb','Stockage (Mo)',{ESS:2048,PRO:10240,VAN:20480,ENT:102400},6300]];
 const RANK = {ESS:0,PRO:1,VAN:2,ENT:3};
 const LOSS = {cash_van_dsd:'Bloqué : le camion 02 est en tournée. À clôturer avant.',packaging_deposits:'Attention : 11 clients ont des consignes en cours. Données conservées.',batch_fefo:'Attention : 126 lots ouverts. Données conservées.',multi_warehouse:'Bloqué : 2 transferts en transit à réceptionner avant.'};
 const SAVED = {preset:'VAN', ov:{sales_commissions:false, import_d10:true}, fl:{}, qv:{}};
 const base = (pr,k) => { const m = MOD.find(x => x[0]===k); return m[2]!=='—' && RANK[m[2]]<=RANK[pr]; };
-const wants = (s,k) => k==='wholesale_core' ? true : k==='b2b_order_portal' ? false : (k in s.ov ? s.ov[k] : base(s.preset,k));
+const wants = (s,k) => k==='wholesale_core' ? true : (k in s.ov ? s.ov[k] : base(s.preset,k));
 const has = (s,k) => wants(s,k) && (k!=='cash_van_dsd' || wants(s,'multi_warehouse'));
 const flagOn = (s,g) => g[0] in s.fl ? s.fl[g[0]] : !!g[3];
 const lim = (s,q) => q[0] in s.qv ? s.qv[q[0]] : String(q[2][s.preset]);
@@ -89,7 +89,7 @@ class Component extends DCLogic {
     const s = this.state, sv = s.saved, on = k => has(s,k), F = k => flagOn(s, FLG.find(g => g[0]===k));
     const up = o => this.setState({...o, done:false});
     const presets = PRE.map(p => ({name:p[1], sub:p[2], on:s.preset===p[0], cls:s.preset===p[0]?'on':'', pick:() => up({preset:p[0], ov:{}, qv:{}})}));
-    const modules = MOD.map(m => { const k=m[0], a=on(k), b=base(s.preset,k), fixed=k==='wholesale_core'||k==='b2b_order_portal', wait=k==='cash_van_dsd'&&wants(s,k)&&!a;
+    const modules = MOD.map(m => { const k=m[0], a=on(k), b=base(s.preset,k), fixed=k==='wholesale_core', wait=k==='cash_van_dsd'&&wants(s,k)&&!a;
       let tag = fixed ? (k==='wholesale_core'?'Socle':'Prévu') : wait ? 'Exige Multi-dépôts' : a===b ? 'Selon la formule' : a ? 'Ajouté' : 'Retiré';
       if (k==='import_d10' && a && sv.ov.import_d10 && s.preset==='VAN') tag = 'Essai jusqu’au 31/01/2027';
       return {key:k, name:m[1], note:m[3], on:a, tag, tagc:'chip '+(wait?'warn':fixed||a===b?'mute':'sel'), row:a?'row':'row off', sw:'sw'+(a?' on':''), flip:() => { if (!fixed) up({ov:{...s.ov,[k]:!wants(s,k)}}); }}; });

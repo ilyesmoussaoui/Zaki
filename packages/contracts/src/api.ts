@@ -22,3 +22,4 @@ export * from './audit.js';
 export * from './reports.js';
 export * from './owner.js';
 export { deliveryRoutes, vanAnomalies, vanDrivers, vanTours, vehicles } from './vans.js';
+export * from './portal-admin.js';

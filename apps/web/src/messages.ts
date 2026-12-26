@@ -13,6 +13,10 @@ const fr = {
   'shell.home': 'Accueil',
   'shell.menu': 'Menu principal',
   'shell.company': 'Société ouverte',
+  'shell.waitingOrders': {
+    one: '{count} commande en attente',
+    other: '{count} commandes en attente',
+  },
   'shell.goTo': 'Aller à',
   'shell.goToHint': 'Tapez le nom d’une page',
   'shell.goToNone': 'Aucune page ne porte ce nom.',
@@ -146,6 +150,13 @@ const fr = {
 const ar: Catalogs<typeof fr>['ar'] = {
   'shell.home': 'الرئيسية',
   'shell.menu': 'القائمة الرئيسية',
+  'shell.waitingOrders': {
+    one: 'طلبية واحدة في الانتظار',
+    two: 'طلبيتان في الانتظار',
+    few: '{count} طلبيات في الانتظار',
+    many: '{count} طلبية في الانتظار',
+    other: '{count} طلبية في الانتظار',
+  },
   'shell.company': 'الشركة المفتوحة',
   'shell.goTo': 'انتقال إلى',
   'shell.goToHint': 'اكتب اسم الصفحة',

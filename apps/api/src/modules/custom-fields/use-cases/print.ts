@@ -15,7 +15,13 @@ import { checkTemplate } from '@zaki/print/check';
 import { RendererError, type PdfRenderer } from '@zaki/print/node';
 import { encodeEscPos } from '@zaki/print/thermal';
 import type { z } from 'zod';
-import { recordAudit, type Database, type TenantTx } from '../../../platform/database/index.js';
+import {
+  recordAudit,
+  type AuditEntry,
+  type Database,
+  type TenantScope,
+  type TenantTx,
+} from '../../../platform/database/index.js';
 import {
   AppError,
   inDossier,
@@ -62,14 +68,26 @@ export interface PrintDeps {
 const invalid = (path: string) =>
   new AppError('request.invalid', { fields: [{ path, code: 'unsupported' }] });
 
+/** Who prints. A client of the order portal is not a user, and leaves no entry in the journal. */
+interface Printer {
+  readonly dossier: DossierContext;
+  /** A support session stays on the read-only role. */
+  readonly scope: TenantScope;
+  readonly journal: (tx: TenantTx, entry: AuditEntry) => Promise<void>;
+}
+export const asStaff = (ctx: TenantContext): Printer => ({
+  dossier: inDossier(ctx),
+  scope: ctx,
+  journal: (tx, entry) => recordAudit(tx, ctx, entry),
+});
+
 export function createPrintUseCases(deps: PrintDeps) {
   const { db, company, sources, renderer, fontCss } = deps;
   const prepared = preparedTemplates();
 
-  async function print(ctx: TenantContext, request: Request, subject: Subject) {
+  async function print({ dossier, scope, journal }: Printer, request: Request, subject: Subject) {
     const { paper, locale, format, channel } = request;
     if (format === 'escpos' && !isThermal(paper)) throw invalid('format');
-    const dossier = inDossier(ctx);
     const isPaper = channel === 'PRINTER';
     const paperChannel = isThermal(paper) ? 'THERMAL' : 'PRINTER';
 
@@ -77,7 +95,7 @@ export function createPrintUseCases(deps: PrintDeps) {
       subject.entityType === 'sales_document'
         ? countSalesPrints(tx, dossier, subject.id)
         : subject.entityType
-          ? countOtherPrints(tx, ctx.tenantId, subject.entityType, subject.id)
+          ? countOtherPrints(tx, dossier.tenantId, subject.entityType, subject.id)
           : 0;
 
     /** The layout of the first print, else the current one. */
@@ -88,11 +106,13 @@ export function createPrintUseCases(deps: PrintDeps) {
         if (first?.templateVersion?.template.paper === paper) return first.templateVersion;
       }
       const gate = { module: 'wholesale_core', flag: 'enable_custom_print_templates' } as const;
-      return isOpen(gate, ctx.entitlements) ? defaultVersion(tx, dossier, { kind, paper }) : null;
+      return isOpen(gate, dossier.entitlements)
+        ? defaultVersion(tx, dossier, { kind, paper })
+        : null;
     };
 
     const attempt = async (): Promise<FileAnswer | null> => {
-      const job = await db.withTenant(ctx, async (tx) => {
+      const job = await db.withTenant(scope, async (tx) => {
         const { party, logo } = await company(tx, dossier);
         const found = await subject.load(tx, dossier, party);
         if (!found) throw new AppError('resource.not_found');
@@ -126,7 +146,7 @@ export function createPrintUseCases(deps: PrintDeps) {
       if (!isCounted) return file;
 
       // Counted only once the page exists, so a failure does not turn the original into a copy.
-      const isRecorded = await db.withTenant(ctx, async (tx) => {
+      const isRecorded = await db.withTenant(scope, async (tx) => {
         await lockPrints(tx, subject.id);
         const now = await count(tx);
         if (copy === 'ORIGINAL' && now > 0) return false;
@@ -141,12 +161,12 @@ export function createPrintUseCases(deps: PrintDeps) {
               templateVersionId: page.replacedTemplateBecause ? null : (version?.id ?? null),
               copyNo,
               channel: how,
-              userId: ctx.identity.userId,
-              printedAt: ctx.now,
+              userId: dossier.userId,
+              printedAt: dossier.now,
             },
           });
         } else if (subject.entityType) {
-          await recordAudit(tx, ctx, {
+          await journal(tx, {
             action: printAction(isPaper),
             entityType: subject.entityType,
             entityId: subject.id,
@@ -202,14 +222,14 @@ export function createPrintUseCases(deps: PrintDeps) {
     };
 
   return {
-    salesDocument: (ctx: TenantContext, id: string, request: Request) =>
-      print(ctx, request, {
+    salesDocument: (by: Printer, id: string, request: Request) =>
+      print(by, request, {
         entityType: 'sales_document',
         id,
         load: async (tx, dossier) => {
           const found = await sources.salesDocument?.(tx, dossier, id);
           if (!found) return null;
-          const fields = await customFieldsToPrint(tx, ctx, found.customFields, request.locale);
+          const fields = await customFieldsToPrint(tx, dossier, found.customFields, request.locale);
           return {
             ...found,
             customFields: fields.document,
@@ -222,25 +242,25 @@ export function createPrintUseCases(deps: PrintDeps) {
         },
       }),
     payment: (ctx: TenantContext, id: string, request: Request) =>
-      print(ctx, request, {
+      print(asStaff(ctx), request, {
         entityType: 'payment',
         id,
         load: withCompany(sources.payment, id),
       }),
     dailyClosing: (ctx: TenantContext, id: string, request: Request) =>
-      print(ctx, request, {
+      print(asStaff(ctx), request, {
         entityType: 'daily_closing',
         id,
         load: withCompany(sources.dailyClosing, id),
       }),
     stockTransfer: (ctx: TenantContext, id: string, request: Request) =>
-      print(ctx, request, {
+      print(asStaff(ctx), request, {
         entityType: 'stock_transfer',
         id,
         load: withCompany(sources.stockTransfer, id),
       }),
     purchaseDocument: (ctx: TenantContext, id: string, request: Request) =>
-      print(ctx, request, {
+      print(asStaff(ctx), request, {
         entityType: 'purchase_document',
         id,
         load: withCompany(sources.purchaseDocument, id),
@@ -252,7 +272,7 @@ export function createPrintUseCases(deps: PrintDeps) {
     ) => {
       if (from > to)
         throw new AppError('request.invalid', { fields: [{ path: 'to', code: 'before_start' }] });
-      return print(ctx, request, {
+      return print(asStaff(ctx), request, {
         entityType: null,
         id,
         load: withCompany(

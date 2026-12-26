@@ -257,6 +257,8 @@ export interface PackagingDeposits {
     ctx: DossierContext,
     request: DepositRequest,
   ): Promise<{ readonly total: string; readonly items: readonly api.DocumentDeposit[] }>;
+  /** What `prepare` would answer for a new sale of these lines. Writes nothing. */
+  estimate(tx: TenantTx, ctx: DossierContext, lines: DepositRequest['lines']): Promise<string>;
   /**
    * At validation, before the document is frozen. Changes the partner's balance by what the
    * documents it comes from have not moved yet: an invoice of delivered goods moves nothing.

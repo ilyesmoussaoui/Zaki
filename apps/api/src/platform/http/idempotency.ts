@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import type { Database, TenantTx } from '../database/index.js';
-import { AppError, type TenantContext } from '../kernel/index.js';
+import type { Database, TenantScope, TenantTx } from '../database/index.js';
+import { AppError } from '../kernel/index.js';
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const KEY_FORMAT = /^[\x21-\x7e]{8,120}$/;
@@ -16,8 +16,14 @@ export function requestHash(key: Buffer, parts: readonly unknown[]): string {
  */
 export async function runOnce(
   db: Database,
-  ctx: TenantContext,
-  request: { key: string; hash: string; status: number },
+  ctx: TenantScope & { readonly now: Date },
+  request: {
+    /** Null for a client of the order portal, who is not a user. The hash still names them. */
+    userId: string | null;
+    key: string;
+    hash: string;
+    status: number;
+  },
   work: (tx: TenantTx) => Promise<unknown>,
 ): Promise<{ body: unknown; replayed: boolean }> {
   return db.withTenant(ctx, async (tx) => {
@@ -25,7 +31,7 @@ export async function runOnce(
     const { count } = await tx.idempotencyKey.createMany({
       data: {
         tenantId: ctx.tenantId,
-        userId: ctx.identity.userId,
+        userId: request.userId,
         key: request.key,
         requestHash: request.hash,
         expiresAt: new Date(ctx.now.getTime() + KEEP_MS),

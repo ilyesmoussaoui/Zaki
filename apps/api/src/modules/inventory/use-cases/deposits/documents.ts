@@ -80,6 +80,17 @@ export const packagingDeposits: PackagingDeposits = {
     return { total: text4(total), items: items ?? [] };
   },
 
+  async estimate(tx, at, lines) {
+    if (!isOn(at)) return text4(ZERO);
+    const wanted = await calledFor(tx, at, { lines });
+    const rates = await unitDeposits(tx, { kind: 'SALE' }, [...wanted.keys()]);
+    let total = ZERO;
+    for (const [returnableId, { quantity }] of wanted) {
+      total = total.plus(round2(quantity.mul(rates.get(returnableId) ?? ZERO)));
+    }
+    return text4(total);
+  },
+
   async move(tx, v, document) {
     if (!isOn(v)) return;
     const rows = await tx.documentDeposit.findMany({
@@ -167,7 +178,7 @@ async function typed(tx: TenantTx, chosen: NonNullable<DepositRequest['chosen']>
 async function calledFor(
   tx: TenantTx,
   at: DossierContext,
-  { lines }: DepositRequest,
+  { lines }: Pick<DepositRequest, 'lines'>,
 ): Promise<Wanted> {
   const rules = await tx.productReturnable.findMany({
     where: {
@@ -192,7 +203,7 @@ async function calledFor(
 /** The deposit of the documents before this one, else the current one. */
 async function unitDeposits(
   tx: TenantTx,
-  { kind, sourceDocumentIds }: DepositRequest,
+  { kind, sourceDocumentIds }: Pick<DepositRequest, 'kind' | 'sourceDocumentIds'>,
   returnableIds: string[],
 ): Promise<Map<string, Exact>> {
   const current = await tx.returnablePackaging.findMany({ where: { id: { in: returnableIds } } });

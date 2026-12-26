@@ -14,6 +14,7 @@ import { accountingErrors } from './errors/accounting.js';
 import { vansErrors } from './errors/vans.js';
 import { reportsErrors } from './errors/reports.js';
 import { nodesErrors } from './errors/nodes.js';
+import { portalErrors } from './errors/portal.js';
 
 /** Stable error codes and their HTTP status. The interface translates `errors.<code>`. */
 export const ERRORS = {
@@ -32,6 +33,7 @@ export const ERRORS = {
   ...vansErrors,
   ...reportsErrors,
   ...nodesErrors,
+  ...portalErrors,
 } as const;
 export type ErrorCode = keyof typeof ERRORS;
 

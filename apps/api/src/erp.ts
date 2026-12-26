@@ -3,7 +3,7 @@ import type { AuditIscaModule, ChainSerializer } from './modules/audit-isca/inde
 import { cashVanPreflight, createCashVan } from './modules/cash-van/index.js';
 import { createCatalog, provisionCatalog, tvaRatesFrom } from './modules/catalog-colisage/index.js';
 import { companyPrintSource, createCompany } from './modules/company/index.js';
-import { createCustomFields } from './modules/custom-fields/index.js';
+import { createClientCopies, createCustomFields } from './modules/custom-fields/index.js';
 import {
   consumeQuota,
   recordQuota,
@@ -16,6 +16,8 @@ import {
   g50Serializer,
   type DeclarationProbe,
 } from './modules/fiscal-dz/index.js';
+import { createOrderPortal, portalPreflight } from './modules/order-portal/index.js';
+import type { Hasher } from './modules/auth-rbac/index.js';
 import { createImportD10, importPreflight } from './modules/import-d10/index.js';
 import {
   createInventory,
@@ -55,6 +57,7 @@ import {
 import {
   clientDirectory,
   clientTerms,
+  createOrderDesk,
   createSales,
   createSalesSettlement,
   createVanSales,
@@ -106,6 +109,7 @@ export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
   commissionsPreflight,
   cashVanPreflight,
   importPreflight,
+  portalPreflight,
   ownerAlertsPreflight,
 ];
 
@@ -141,6 +145,9 @@ export function createErp(parts: {
   /** The PDF service, or null when documents print from the browser. */
   readonly rendererUrl: string | null;
   readonly version: string;
+  /** The one of the staff logins: its limit on memory holds for one instance. */
+  readonly hasher: Hasher;
+  readonly publicUrl: string;
   readonly owner: Pick<OwnerDeps, 'messaging' | 'signingKey' | 'log' | 'clock'>;
 }): ApiModule[] {
   const { db, cache, files, snapshots, tenants, auditIsca, rendererUrl, version, owner } = parts;
@@ -199,6 +206,17 @@ export function createErp(parts: {
       record: async (tx, ctx, date) => void (await recordQuota(tx, invoice(ctx, date))),
     },
     settlement: treasury.calls,
+  };
+  const prints = {
+    db,
+    company: companyPrintSource(files),
+    sources: {
+      ...treasury.prints,
+      ...salesPrintSources({ partners, deposits: packaging.deposits }),
+      stockTransfer: stockTransferPrint,
+      purchaseDocument: purchaseDocumentPrint,
+    },
+    renderer,
   };
   /** What each module knows that matters before a return is filed. */
   const probes: DeclarationProbe[] = [
@@ -270,16 +288,19 @@ export function createErp(parts: {
       },
       uninvoicedSales: uninvoicedSalesBetween,
     }),
-    createCustomFields({
+    createCustomFields(prints),
+    createOrderPortal({
       db,
-      company: companyPrintSource(files),
-      sources: {
-        ...treasury.prints,
-        ...salesPrintSources({ partners, deposits: packaging.deposits }),
-        stockTransfer: stockTransferPrint,
-        purchaseDocument: purchaseDocumentPrint,
-      },
-      renderer,
+      cache,
+      files,
+      snapshots,
+      hasher: parts.hasher,
+      catalog: catalog.catalog,
+      inventory: stock.inventory,
+      partners,
+      desk: createOrderDesk(salesDeps),
+      invoiceCopy: createClientCopies(prints),
+      publicUrl: parts.publicUrl,
     }),
     createOwnerBoard({ db, snapshots, partners, ...owner }),
   ];

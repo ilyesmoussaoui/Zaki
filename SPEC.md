@@ -399,7 +399,7 @@ Each attaches through a hook. The core never names them.
 | `payroll_hr` | `payroll.run.validated`; tax entries for IRG | Rubriques with formulas, CSV attendance, CNAS, CACOBATPH, IRG, ATS and DAS exports |
 | `scf_accounting` | Listens to all validated events | Posting rules map event types to accounts. Debit must equal credit. Failed postings queue for the accountant; they never block a sale |
 | `owner_alerts` | Listens to events; read models | Dashboard, daily digest after the Z closing, and alerts on cancelled sales and below-cost overrides |
-| `b2b_order_portal` | Would create a BC through the public sales API | Named in the brief but not specified. Its key is reserved and cannot be switched on |
+| `b2b_order_portal` | Creates a BC draft through the desk that `sales-wholesale` offers; reads prices, stock in words and debts | Clients sign in on their own pages, see their prices, order, and follow orders, balance and invoices. The office confirms or refuses. Cost, margin and quantities in stock are never sent |
 
 ## 13. API contracts
 
@@ -444,6 +444,7 @@ Conventions (errors, idempotency, pagination, versions) are in [contracts.md, se
 | Import | `/import-files`, `/:id/invoices`, `/:id/charge-documents`, `/:id/receive`, `/:id/allocate`, `/import-landed-costs`, `/exchange-rates` | `import_d10` |
 | Payroll | `/employees`, `/payroll-runs`, `/:id/validate`, `/attendance-imports` | `payroll_hr` |
 | Accounting | `/journal-entries`, `/ledger`, `/trial-balance`, `/periods/:id/lock`, `/financial-statements` | `scf_accounting` |
+| Order portal | `/portal/people`, `/portal/orders`, `/portal/settings`; for clients `/portal/v1` | `b2b_order_portal` |
 | Owner | `/owner/dashboard`, `/owner/alert-rules` | `owner_alerts` |
 | Tailoring | `/custom-fields`, `/print-templates` | their flags |
 | Files and jobs | `POST /files`, `GET /files/:id`, `GET /jobs/:id` | `storage_mb` |
@@ -553,7 +554,7 @@ These are design targets. There is no application to measure yet; the database p
 | 1 | May each van have its own BL series, or its own invoice series, under decree 05-468 art. 10? A tax professional must confirm | Own BL series, invoices from head office only |
 | 2 | Is the added `purchasing` module accepted? | Yes; PMP and deductible TVA depend on it |
 | 3 | Are the preset quotas right commercially? | The proposal in contracts.md |
-| 4 | What should `b2b_order_portal` do? | Reserved, not built |
+| 4 | What should `b2b_order_portal` do? | Clients of a wholesaler order at their own prices and follow their account. The office confirms each order |
 | 5 | Who writes the publisher's integrity commitment, required from 1 January 2027? | A lawyer, before the first customer goes live |
 | 6 | Who compares our 2027 figures with the official journal once the law is published? | An Algerian accountant; until then the 2027 ruleset is a draft |
 

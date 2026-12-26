@@ -37,6 +37,8 @@ export {
   type TemplateIssue,
   type TemplateKind,
 } from './printing.js';
+/** What a customer's own clients call from the order portal, as `portal.orders.place`. */
+export * as portal from './portal.js';
 /** Control plane endpoints and shapes, as `platform.tenants.list`. */
 export * as platform from './platform.js';
 export * from './vans.js';

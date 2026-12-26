@@ -42,6 +42,7 @@ import {
   Blockers,
   DiscardDialog,
   RefusalApproval,
+  PortalNotice,
   RefusalNotice,
   useValidation,
   type Receipt,
@@ -296,6 +297,7 @@ export function DocumentView({
             )}
           </Notice>
         )}
+        <PortalNotice document={document} />
         <RefusalNotice validation={validation} clientId={document.clientId} />
         {isDraft && !validation.refusal && (
           <Blockers blockers={document.blockers} clientId={document.clientId} />
@@ -328,7 +330,7 @@ export function DocumentView({
                 setOpen('discard');
               }}
             >
-              {t('draft.discard')}
+              {t(document.channel === 'PORTAL' ? 'portalOrder.refuse' : 'draft.discard')}
             </Button>
           )}
           {document.integrity && (
@@ -373,6 +375,7 @@ export function DocumentView({
       {open === 'discard' && (
         <DiscardDialog
           current={() => Promise.resolve(document)}
+          isFromPortal={document.channel === 'PORTAL'}
           onDone={onLeave}
           onClose={() => {
             setOpen(null);

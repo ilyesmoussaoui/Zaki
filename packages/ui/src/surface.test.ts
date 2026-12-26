@@ -74,6 +74,7 @@ describe('client surface', () => {
       'import_d10',
       'payroll_hr',
       'scf_accounting',
+      'b2b_order_portal',
     ];
     for (const key of optional) expect(gated, key).toContain(key);
   });

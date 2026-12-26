@@ -8,6 +8,7 @@ const SHORTEST = 5;
 export function ReasonDialog({
   title,
   confirm,
+  hint,
   children,
   error,
   busy = false,
@@ -17,6 +18,8 @@ export function ReasonDialog({
 }: {
   title: ReactNode;
   confirm: ReactNode;
+  /** Who will read it, when it is not only the journal. */
+  hint?: ReactNode;
   children?: ReactNode;
   error?: unknown;
   busy?: boolean;
@@ -50,7 +53,7 @@ export function ReasonDialog({
       {children}
       <TextAreaField
         label={t('field.reason')}
-        hint={t('field.reasonHint')}
+        hint={hint ?? t('field.reasonHint')}
         autoFocus
         maxLength={500}
         value={typed}

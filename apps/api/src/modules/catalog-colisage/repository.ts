@@ -93,6 +93,59 @@ export async function listProducts(
   return found.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 }
 
+/** Active goods by name. Returns the rows in that order. */
+export async function listShelf(
+  tx: TenantTx,
+  page: {
+    readonly text: string | undefined;
+    readonly ids: readonly string[] | undefined;
+    readonly familyIds: readonly string[] | null;
+    readonly hiddenIds: readonly string[];
+    readonly after: readonly [name: string, id: string] | undefined;
+    readonly take: number;
+  },
+): Promise<ProductRow[]> {
+  const conditions = [
+    Prisma.sql`p.tenant_id = (SELECT zaki_current_tenant())`,
+    Prisma.sql`p.status = 'ACTIVE' AND p.kind = 'GOODS'`,
+  ];
+  if (page.text && wordsOf(page.text).length > 0) conditions.push(matchesText(page.text));
+  if (page.ids) conditions.push(Prisma.sql`p.id = ANY(${[...page.ids]}::uuid[])`);
+  if (page.familyIds) {
+    conditions.push(Prisma.sql`p.family_id = ANY(${[...page.familyIds]}::uuid[])`);
+  }
+  if (page.hiddenIds.length > 0) {
+    // `<> ALL` is unknown for a product without a family, and would hide it.
+    conditions.push(
+      Prisma.sql`(p.family_id IS NULL OR p.family_id <> ALL(${[...page.hiddenIds]}::uuid[]))`,
+    );
+  }
+  if (page.after) {
+    conditions.push(Prisma.sql`(p.name_fr, p.id) > (${page.after[0]}, ${page.after[1]}::uuid)`);
+  }
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM products p WHERE ${Prisma.join(conditions, ' AND ')}
+     ORDER BY p.name_fr, p.id LIMIT ${page.take}`;
+  const found = new Map(
+    (
+      await findProducts(
+        tx,
+        rows.map((row) => row.id),
+      )
+    ).map((row) => [row.id, row]),
+  );
+  return rows.flatMap(({ id }) => found.get(id) ?? []);
+}
+
+export async function familiesOnShelf(tx: TenantTx): Promise<string[]> {
+  const rows = await tx.product.findMany({
+    where: { status: 'ACTIVE', kind: 'GOODS', familyId: { not: null } },
+    distinct: ['familyId'],
+    select: { familyId: true },
+  });
+  return rows.flatMap((row) => row.familyId ?? []);
+}
+
 export async function findPackagingByBarcode(
   tx: TenantTx,
   codes: readonly string[],

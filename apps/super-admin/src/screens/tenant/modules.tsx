@@ -2,6 +2,7 @@ import {
   FLAG_KEYS,
   FLAGS,
   MODULE_KEYS,
+  isPlanned,
   MODULES,
   platform,
   PRESET_CODES,
@@ -160,7 +161,7 @@ export function ModulesTab({ tenant }: { tenant: Tenant }) {
         <Section title={t('modules.title')} hint={t('modules.hint')}>
           {MODULE_KEYS.map((key) => {
             const row = moduleRow(key);
-            const fixed = 'core' in MODULES[key] || MODULES[key].availability === 'PLANNED';
+            const fixed = 'core' in MODULES[key] || isPlanned(key);
             const requires = missing(key);
             return (
               <div
@@ -382,7 +383,7 @@ function ModuleTag({
 }) {
   const t = useT();
   if ('core' in MODULES[key]) return <Chip>{t('modules.core')}</Chip>;
-  if (MODULES[key].availability === 'PLANNED') return <Chip>{t('modules.planned')}</Chip>;
+  if (isPlanned(key)) return <Chip>{t('modules.planned')}</Chip>;
   if (requires[0]) {
     return <Chip tone="warn">{t('modules.requires', { module: t(`module.${requires[0]}`) })}</Chip>;
   }

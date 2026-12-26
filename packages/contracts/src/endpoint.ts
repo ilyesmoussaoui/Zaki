@@ -44,6 +44,16 @@ export type Access =
       readonly allowQuarantined?: true;
       /** Largest body, in bytes. Default 2 MB. */
       readonly maxBodyBytes?: number;
+    }
+  /**
+   * A customer's own client, signed in to the order portal. Always gated by `b2b_order_portal`.
+   * It has no permissions: a handler sees one client file, and nothing else can be asked for.
+   */
+  | {
+      readonly audience: 'portal';
+      /** Balance, invoices and statement: only for people the wholesaler shows them to. */
+      readonly needs?: 'account';
+      readonly allowedUntil?: 'READ_ONLY' | 'ARCHIVED';
     };
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

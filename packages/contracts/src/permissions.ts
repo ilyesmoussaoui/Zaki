@@ -12,6 +12,7 @@ import { payrollPermissions, payrollRoles } from './permissions/payroll.js';
 import { accountingPermissions, accountingRoles } from './permissions/accounting.js';
 import { vansPermissions, vansRoles } from './permissions/vans.js';
 import { reportsPermissions, reportsRoles } from './permissions/reports.js';
+import { portalPermissions, portalRoles } from './permissions/portal.js';
 import type { SystemRoleCode } from './permissions/definition.js';
 
 export type { PermissionDefinition, SystemRoleCode } from './permissions/definition.js';
@@ -35,6 +36,7 @@ export const PERMISSIONS = {
   ...accountingPermissions,
   ...vansPermissions,
   ...reportsPermissions,
+  ...portalPermissions,
 } as const;
 export type PermissionKey = keyof typeof PERMISSIONS;
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as [PermissionKey, ...PermissionKey[]];
@@ -60,6 +62,7 @@ const granted = (code: Exclude<SystemRoleCode, 'OWNER'>): readonly PermissionKey
   ...(accountingRoles[code] ?? []),
   ...(vansRoles[code] ?? []),
   ...(reportsRoles[code] ?? []),
+  ...(portalRoles[code] ?? []),
 ];
 
 /** Created with each tenant. They can be copied, not deleted. */

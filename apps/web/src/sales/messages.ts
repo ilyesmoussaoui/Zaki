@@ -168,6 +168,11 @@ const fr = {
   'draft.saving': 'Enregistrement…',
   'draft.unsaved': 'Pas encore enregistré.',
   'draft.discard': 'Supprimer le brouillon',
+  'portalOrder.chip': 'Portail',
+  'portalOrder.sent': 'Commandé par le client sur le portail.',
+  'portalOrder.answer': 'Le client attend une réponse. Valider le BC confirme sa commande.',
+  'portalOrder.refuse': 'Refuser la commande',
+  'portalOrder.reasonHint': 'Le client lira ce motif.',
   'draft.discardText': 'Un brouillon n’a pas de numéro : rien ne manquera dans la série.',
 
   'validate.run': 'Valider',
@@ -395,6 +400,11 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'draft.saving': 'جارٍ الحفظ…',
   'draft.unsaved': 'لم تُحفظ بعد.',
   'draft.discard': 'حذف المسودة',
+  'portalOrder.chip': 'البوابة',
+  'portalOrder.sent': 'طلبها الزبون عبر البوابة.',
+  'portalOrder.answer': 'ينتظر الزبون ردا. المصادقة على وصل الطلبية تؤكد طلبه.',
+  'portalOrder.refuse': 'رفض الطلبية',
+  'portalOrder.reasonHint': 'سيقرأ الزبون هذا السبب.',
   'draft.discardText': 'لا رقم للمسودة: لن ينقص شيء من التسلسل.',
 
   'validate.run': 'مصادقة',

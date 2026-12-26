@@ -7,10 +7,19 @@ import {
   type ModuleKey,
 } from '@zaki/contracts';
 import * as fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { daysAfter, inputs, NOW, PRESETS } from '../testing/fixtures.js';
 import { configurationBasis, resolve, type ResolutionInputs } from './resolve.js';
 import type { Features } from './snapshot.js';
+
+/** Every module of the catalogue is built today. The next announced one must still be refused. */
+const planned = vi.hoisted(() => new Set<string>());
+vi.mock('@zaki/contracts', async (original) => ({
+  ...(await original<typeof import('@zaki/contracts')>()),
+  isPlanned: (key: string) => planned.has(key),
+}));
+
+afterEach(() => planned.clear());
 
 const on = (features: Features): ModuleKey[] => MODULE_KEYS.filter((key) => features.modules[key]);
 const always = { expiresAt: null };
@@ -34,9 +43,7 @@ describe('presets', () => {
       'sales_commissions',
       'owner_alerts',
     ]);
-    expect(on(resolve(inputs('ENTERPRISE_SUR_MESURE'), NOW).snapshot)).toEqual(
-      MODULE_KEYS.filter((key) => key !== 'b2b_order_portal'),
-    );
+    expect(on(resolve(inputs('ENTERPRISE_SUR_MESURE'), NOW).snapshot)).toEqual(MODULE_KEYS);
   });
 
   it('let a child replace a limit, including with "unlimited"', () => {
@@ -119,6 +126,7 @@ describe('dependencies and availability', () => {
   });
 
   it('keep a planned module off whatever anyone asks', () => {
+    planned.add('b2b_order_portal');
     const { origins } = resolve(
       inputs('ENTERPRISE_SUR_MESURE', {
         modules: { b2b_order_portal: { state: 'ON', ...always } },

@@ -54,6 +54,7 @@ import {
   Blockers,
   DiscardDialog,
   RefusalApproval,
+  PortalNotice,
   RefusalNotice,
   useValidation,
   type Receipt,
@@ -542,6 +543,7 @@ export function DraftEditor({
             }}
           />
         )}
+        {document && <PortalNotice document={document} />}
         <RefusalNotice validation={validation} clientId={client?.id} />
         {!validation.refusal && document && client && (
           <Blockers
@@ -599,7 +601,7 @@ export function DraftEditor({
                 setOpen('discard');
               }}
             >
-              {t('draft.discard')}
+              {t(document.channel === 'PORTAL' ? 'portalOrder.refuse' : 'draft.discard')}
             </Button>
           )}
         </div>
@@ -646,6 +648,7 @@ export function DraftEditor({
       {open === 'discard' && document && (
         <DiscardDialog
           current={async () => (await store.flush()) ?? document}
+          isFromPortal={document.channel === 'PORTAL'}
           onDone={() => {
             navigate(KINDS[type].path);
           }}

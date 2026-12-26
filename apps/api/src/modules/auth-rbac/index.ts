@@ -17,7 +17,19 @@ import { readTenantSession, TENANT_COOKIE } from './use-cases/session.js';
 export type { ImpersonationPort, UserQuotaPort } from './ports.js';
 export type { NewTenantOwner } from './use-cases/provision-tenant.js';
 export { requirePermissionOrApproval, type ApprovableAction } from './use-cases/approvals.js';
-export { issueImpersonationToken } from './domain/session.js';
+export {
+  firstExpiry,
+  issueImpersonationToken,
+  issueScopedToken,
+  KEEP_ENDED_MS,
+  parseScopedToken,
+  renewedExpiry,
+  type SessionLifetime,
+} from './domain/session.js';
+export { AttemptLimiter } from './attempt-limiter.js';
+export { addressBucket, type ThrottlePolicy } from './domain/throttle.js';
+export { normalizeSecret, passwordWeakness } from './domain/secrets-policy.js';
+export { Argon2Hasher, type Hasher } from './crypto/hasher.js';
 export { countActiveUsers, currentAccess, userNames } from './repository.js';
 export { TENANT_COOKIE, PLATFORM_COOKIE };
 
@@ -44,8 +56,9 @@ export interface AuthOptions extends Pick<
   'db' | 'cache' | 'snapshots' | 'quota' | 'impersonation'
 > {
   readonly config: Pick<Config, 'role' | 'key'>;
-  /** Replaced in tests only. */
+  /** Shared with the order portal: the limit on its memory holds for one instance. */
   readonly hasher?: AuthDeps['hasher'];
+  /** Replaced in tests only. */
   readonly permissions?: AuthDeps['permissions'];
 }
 

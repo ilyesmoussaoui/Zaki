@@ -1,9 +1,29 @@
+import { api } from '@zaki/contracts';
+import { formatCount } from '@zaki/i18n';
 import { cx, Link, useLocale, type SurfaceSection } from '@zaki/ui';
 import { useLocation } from 'wouter';
+import { useApi } from '../api.js';
 import { LanguageSwitch } from '../language.js';
 import { useT } from '../messages.js';
 import { SyncSign } from '../server/sync-sign.js';
 import { useSession } from '../session.js';
+
+/** Orders that clients sent and nobody answered yet, seen from every page. */
+function WaitingOrders() {
+  const t = useT();
+  const { can } = useSession();
+  const { waiting = 0 } =
+    useApi(api.receivedOrders.count, {}, { enabled: can(api.receivedOrders.count) }).data ?? {};
+  if (waiting === 0) return null;
+  return (
+    <span className="ms-1.5 rounded-paper bg-bc px-1.5 py-px text-label font-semibold text-ink">
+      <span aria-hidden className="figure">
+        {formatCount(waiting)}
+      </span>
+      <span className="sr-only">{t('shell.waitingOrders', { count: waiting })}</span>
+    </span>
+  );
+}
 
 export function Header({
   sections,
@@ -37,7 +57,13 @@ export function Header({
       </Link>
       <nav
         aria-label={t('shell.menu')}
-        className="flex min-w-0 flex-1 flex-wrap max-[1240px]:order-last max-[1240px]:-mx-2.5 max-[1240px]:basis-full"
+        className={cx(
+          'flex min-w-0 flex-1 flex-wrap',
+          // The menu takes a row of its own rather than leaving its last word alone on a second one.
+          many
+            ? 'max-[1439px]:order-last max-[1439px]:-mx-2.5 max-[1439px]:basis-full'
+            : 'max-[1240px]:order-last max-[1240px]:-mx-2.5 max-[1240px]:basis-full',
+        )}
       >
         {sections.map((section) => (
           <Link
@@ -46,13 +72,16 @@ export function Header({
             aria-current={current(section.key) ? 'page' : undefined}
             className={cx(
               'py-3',
-              many ? 'px-1 min-[1500px]:px-2.5' : 'px-2.5',
+              many
+                ? 'px-1 max-[800px]:text-label min-[960px]:max-[1439px]:px-2.5 min-[1600px]:px-2.5'
+                : 'px-2.5',
               current(section.key)
                 ? 'font-semibold shadow-[inset_0_-3px_var(--bl)]'
                 : 'text-carbon-wash hover:text-sheet',
             )}
           >
             {t(section.label)}
+            {section.key === 'portal' && <WaitingOrders />}
           </Link>
         ))}
       </nav>

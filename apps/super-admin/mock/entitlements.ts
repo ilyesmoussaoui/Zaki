@@ -2,6 +2,7 @@ import {
   FLAG_KEYS,
   FLAGS,
   MODULE_KEYS,
+  isPlanned,
   MODULES,
   PRESET_CODES,
   QUOTA_KEYS,
@@ -186,12 +187,12 @@ export function viewOf(
   };
   const on = (key: ModuleKey): boolean =>
     base('modules', key).wanted &&
-    MODULES[key].availability !== 'PLANNED' &&
+    !isPlanned(key) &&
     MODULES[key].requires.every((needed) => on(needed));
   const modules = record(MODULE_KEYS, (key) => {
     const { own, wanted, layer, fromPreset } = base('modules', key);
     const requires = MODULES[key].requires.filter((needed) => !on(needed));
-    const planned = MODULES[key].availability === 'PLANNED';
+    const planned = isPlanned(key);
     return {
       enabled: on(key),
       layer: planned

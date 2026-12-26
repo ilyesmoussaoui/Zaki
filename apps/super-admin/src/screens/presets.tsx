@@ -2,6 +2,7 @@ import {
   FLAG_KEYS,
   FLAGS,
   MODULE_KEYS,
+  isPlanned,
   MODULES,
   platform,
   PRESET_CODES,
@@ -165,7 +166,7 @@ export function PresetsScreen() {
                       );
                     }
                     const on = edit.modules[key] ?? enabled;
-                    const fixed = 'core' in MODULES[key] || MODULES[key].availability === 'PLANNED';
+                    const fixed = 'core' in MODULES[key] || isPlanned(key);
                     return cell(
                       preset,
                       key,

@@ -5,7 +5,7 @@ const LAYERS = {
   2: ['inventory'],
   3: ['purchasing', 'sales-wholesale'],
   4: ['treasury'],
-  5: ['sales-commissions', 'cash-van', 'import-d10', 'payroll-hr'],
+  5: ['sales-commissions', 'cash-van', 'import-d10', 'payroll-hr', 'order-portal'],
   6: ['scf-accounting', 'reports-exports', 'super-admin', 'node-sync'],
 };
 const MODULES = 'apps/api/src/modules';
@@ -58,7 +58,7 @@ module.exports = {
     {
       name: 'frontends-never-import-api',
       severity: 'error',
-      from: { path: '^apps/(web|super-admin|mobile-van)/' },
+      from: { path: '^apps/(web|super-admin|mobile-van|portal)/' },
       to: { path: '^apps/api/|@prisma/client' },
     },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },

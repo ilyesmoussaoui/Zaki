@@ -13,7 +13,7 @@ export { TenantMismatchError } from './tenant-extension.js';
 export interface TenantScope {
   readonly tenantId: string;
   /** Present on a TenantContext. A support session is forced onto the read-only role. */
-  readonly identity?: { readonly impersonation: unknown };
+  readonly identity?: { readonly impersonation?: unknown };
   readonly readOnly?: boolean;
 }
 

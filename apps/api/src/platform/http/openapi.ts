@@ -12,8 +12,9 @@ const isNone = (schema: z.ZodType) => schema instanceof z.ZodUndefined;
 export function openApiFor(endpoints: readonly Endpoint[], snapshot: EntitlementSnapshot) {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const e of endpoints) {
-    // Written for the customer's own programs. Vendor and device routes are not for them.
-    if (e.access.audience === 'platform' || e.access.audience === 'device') continue;
+    // Written for the customer's own programs. Vendor, device and portal routes are not for them.
+    if (e.access.audience !== 'tenant' && e.access.audience !== 'public') continue;
+    if (e.id.startsWith('portal.')) continue;
     if (e.access.audience === 'tenant' && !isOpen(e.access.gate, snapshot)) continue;
     const parameters = (['params', 'query'] as const).flatMap((part) => {
       if (isNone(e[part])) return [];

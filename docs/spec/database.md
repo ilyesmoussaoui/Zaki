@@ -1,7 +1,7 @@
 # Database design
 
 Status: Phase 0, v1. Owner: database. Depends on [contracts.md](contracts.md) and [fiscal-dz.md](fiscal-dz.md).
-The schema is [prisma/schema.prisma](../../prisma/schema.prisma): 182 tables, 536 foreign keys. The rules Prisma cannot express are SQL in [prisma/migrations](../../prisma/README.md).
+The schema is [prisma/schema.prisma](../../prisma/schema.prisma): 201 tables, 582 foreign keys. The rules Prisma cannot express are SQL in [prisma/migrations](../../prisma/README.md).
 
 ## What was checked
 
@@ -35,7 +35,8 @@ Not checked yet: query speed on a large data set, and backup and restore. Both n
 | Imports | 6 | `import_files`, `landed_cost_allocations` |
 | Payroll | 12 | `employees`, `payroll_runs`, `payslips` |
 | SCF accounting | 9 | `journal_entries`, `lettrage_groups`, `accounting_periods` |
-| Alerts, B2B portal | 7 | `alert_rules`, `daily_metrics`, `portal_users` |
+| Alerts | 6 | `alert_rules`, `daily_metrics` |
+| Order portal | 6 | `portal_users`, `portal_sessions`, `portal_invitations`, `portal_orders` |
 | Sync | 6 | `sync_envelopes`, `sync_anomalies`, `outbox_events` |
 
 Switching a module off hides its tables. It never removes them, so every client has the same schema.
@@ -86,4 +87,4 @@ An administrator of the server can still disable triggers. `zaki_verify_chain` d
 - **2025, 2026 and 2027 rulesets are seeded as drafts.** An accountant checks them, then the control plane publishes them.
 - **Negative stock and credit limits** are decided by each client's flags, not by constraints, because a sale already made by a van must be recorded.
 - **Partitioning** of `stock_movements` and `audit_logs` waits for real volumes.
-- **B2B portal** has only its login table. The brief names the module without describing it.
+- **Order portal** keeps an order as sent (`portal_orders.asked`) beside the BC it became, so a client can see what the office changed. Session and invitation codes are stored as hashes.

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   company,
   customer,
@@ -6,6 +6,13 @@ import {
   type Caller,
   type Harness,
 } from './testing/harness.js';
+
+/** Every module of the catalogue is built today. The next announced one must still be refused. */
+const planned = vi.hoisted(() => new Set<string>());
+vi.mock('@zaki/contracts', async (original) => ({
+  ...(await original<typeof import('@zaki/contracts')>()),
+  isPlanned: (key: string) => planned.has(key),
+}));
 
 let h: Harness;
 let admin: Caller;
@@ -296,7 +303,9 @@ describe('rights', () => {
   it('never switches off the core, nor on a module that is not built', async () => {
     const off = await preview({ modules: { wholesale_core: { state: 'OFF' } } });
     expect(off.body.fields[0].code).toBe('core_module');
+    planned.add('b2b_order_portal');
     const on = await preview({ modules: { b2b_order_portal: { state: 'ON' } } });
+    planned.clear();
     expect(on.body.code).toBe('entitlements.module_not_available');
   });
 

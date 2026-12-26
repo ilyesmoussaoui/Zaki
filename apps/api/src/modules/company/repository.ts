@@ -7,6 +7,21 @@ export type CompanyProfile = z.input<typeof api.companyProfile>;
 
 const day = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
 
+/** By its code, or the one that opens first. */
+export async function findCompany(
+  tx: TenantTx,
+  code: string | undefined,
+): Promise<{ id: string; code: string } | null> {
+  return tx.dossier.findFirst({
+    where: {
+      archivedAt: null,
+      ...(code === undefined ? {} : { code: { equals: code, mode: 'insensitive' } }),
+    },
+    orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],
+    select: { id: true, code: true },
+  });
+}
+
 export async function readCompany(
   tx: TenantTx,
   { tenantId, dossierId }: Pick<DossierContext, 'tenantId' | 'dossierId'>,

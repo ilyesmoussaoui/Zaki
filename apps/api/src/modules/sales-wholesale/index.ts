@@ -13,6 +13,7 @@ export { uninvoicedSalesBetween } from './use-cases/uninvoiced.js';
 export { salesDocumentSerializer } from './use-cases/record.js';
 export { createVanSales } from './use-cases/import-van.js';
 export { createSalesSettlement } from './use-cases/settlement.js';
+export { createOrderDesk, waitingPortalOrders } from './use-cases/order-desk.js';
 export { clientTerms } from './use-cases/shared-calls.js';
 
 /** Treasury needs this before it exists itself, so it does not depend on `SalesDeps`. */

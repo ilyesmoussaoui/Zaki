@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { call } from '../api.js';
 import { ApprovalDialog, approvableBy } from '../shared/approval.js';
+import { ReasonDialog } from '../shared/reason-dialog.js';
 import { InView } from '../shared/in-view.js';
 import { isAway, sure } from '../shared/sure.js';
 import type { SalesDocument } from './documents.js';
@@ -132,6 +133,21 @@ function IdentityGap({ fields }: { fields: readonly string[] }) {
 }
 
 /** Why the paper was refused, above its lines. */
+/** On a draft that came from the portal: someone reads the answer on the other side. */
+export function PortalNotice({
+  document,
+}: {
+  document: Pick<SalesDocument, 'status' | 'channel'>;
+}) {
+  const t = useT();
+  if (document.status !== 'DRAFT' || document.channel !== 'PORTAL') return null;
+  return (
+    <Notice tone="info" title={t('portalOrder.sent')}>
+      {t('portalOrder.answer')}
+    </Notice>
+  );
+}
+
 export function RefusalNotice({
   validation,
   clientId,
@@ -231,9 +247,12 @@ export function Blockers({
 /** Throws a draft away. It never had a number, so nothing is missing afterwards. */
 export function DiscardDialog({
   current,
+  isFromPortal,
   onDone,
   onClose,
 }: {
+  /** A client ordered it on the portal, and waits for an answer. */
+  isFromPortal: boolean;
   /** The draft as the server last saved it. */
   current: () => Promise<Pick<SalesDocument, 'id' | 'version'>>;
   onDone: () => void;
@@ -243,23 +262,43 @@ export function DiscardDialog({
   const cache = useQueryClient();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const discard = async () => {
+  const discard = async (reason?: string) => {
     const { id, version } = await current();
-    await call(api.salesDocuments.discard, { params: { id }, body: { version } });
+    await call(api.salesDocuments.discard, {
+      params: { id },
+      body: { version, ...(reason ? { reason } : {}) },
+    });
     void cache.invalidateQueries({ queryKey: keyOf(api.salesDocuments.list) });
     cache.removeQueries({ queryKey: keyOf(api.salesDocuments.get, { params: { id } }) });
     onDone();
   };
+  const run = (reason?: string) => {
+    setBusy(true);
+    discard(reason).catch((failure: unknown) => {
+      setError(failure);
+      setBusy(false);
+    });
+  };
+  if (isFromPortal) {
+    return (
+      <ReasonDialog
+        danger
+        title={t('portalOrder.refuse')}
+        confirm={t('portalOrder.refuse')}
+        hint={t('portalOrder.reasonHint')}
+        busy={busy}
+        error={error}
+        onConfirm={run}
+        onClose={onClose}
+      />
+    );
+  }
   return (
     <Dialog
       title={t('draft.discard')}
       onClose={onClose}
       onSubmit={() => {
-        setBusy(true);
-        discard().catch((reason: unknown) => {
-          setError(reason);
-          setBusy(false);
-        });
+        run();
       }}
       footer={
         <>

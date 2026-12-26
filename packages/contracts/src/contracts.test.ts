@@ -11,6 +11,7 @@ import {
   MODULE_KEYS,
   PERMISSIONS,
   platform,
+  portal,
   QUOTA_KEYS,
   restrict,
   SYSTEM_ROLES,
@@ -123,7 +124,7 @@ describe('registry', () => {
 });
 
 describe('endpoints', () => {
-  const groups = [...Object.values(api), ...Object.values(platform)] as unknown[];
+  const groups = [api, platform, portal].flatMap((area): unknown[] => Object.values(area));
   const all = groups
     .filter(
       (g): g is Record<string, Endpoint> =>
@@ -140,6 +141,7 @@ describe('endpoints', () => {
       if (e.access.audience === 'tenant') expect(e.path).toMatch(/^\/api\/v1\//);
       if (e.access.audience === 'platform') expect(e.path).toMatch(/^\/platform\/v1\//);
       if (e.access.audience === 'device') expect(e.path).toMatch(/^\/sync\/v1\//);
+      if (e.access.audience === 'portal') expect(e.path).toMatch(/^\/portal\/v1\//);
     }
   });
   it('can all be restricted, and declare every path parameter', () => {

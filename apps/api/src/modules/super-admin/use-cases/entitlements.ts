@@ -1,6 +1,7 @@
 import {
   FLAG_KEYS,
   MODULE_KEYS,
+  isPlanned,
   MODULES,
   QUOTA_KEYS,
   type platform,
@@ -40,7 +41,7 @@ function assertChange(change: Change, now: Date): void {
     const state = change.modules[key]?.state;
     if (state === 'OFF' && 'core' in MODULES[key])
       throw invalidField(`modules.${key}`, 'core_module');
-    if (state === 'ON' && MODULES[key].availability === 'PLANNED')
+    if (state === 'ON' && isPlanned(key))
       throw new AppError('entitlements.module_not_available', { params: { module: key } });
   }
   for (const [group, values] of Object.entries({

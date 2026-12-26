@@ -70,7 +70,7 @@ export function salesRoutes(deps: SalesDeps): Route[] {
     ),
     routeOnce(api.clients.setOpeningBalance, async ({ params, body }, ctx, tx) => {
       await clients.setOpeningBalance(tx, ctx, params.id, body);
-      return receivables.exposure(tx, ctx, params.id);
+      return receivables.exposure(tx, inDossier(ctx), params.id);
     }),
     route(api.clients.verifications, ({ params }, ctx) =>
       within(ctx, (tx) => clients.verifications(tx, ctx, params.id)),
@@ -86,19 +86,19 @@ export function salesRoutes(deps: SalesDeps): Route[] {
     ),
 
     route(api.clients.exposure, ({ params }, ctx) =>
-      within(ctx, (tx) => receivables.exposure(tx, ctx, params.id)),
+      within(ctx, (tx) => receivables.exposure(tx, inDossier(ctx), params.id)),
     ),
     route(api.clients.statement, ({ params, query }, ctx) =>
-      within(ctx, (tx) => receivables.statement(tx, ctx, params.id, query)),
+      within(ctx, (tx) => receivables.statement(tx, inDossier(ctx), params.id, query)),
     ),
     route(api.clients.aging, ({ params }, ctx) =>
-      within(ctx, (tx) => receivables.clientAging(tx, ctx, params.id)),
+      within(ctx, (tx) => receivables.clientAging(tx, inDossier(ctx), params.id)),
     ),
     route(api.clients.openItems, ({ params }, ctx) =>
-      within(ctx, (tx) => receivables.openItems(tx, ctx, params.id)),
+      within(ctx, (tx) => receivables.openItems(tx, inDossier(ctx), params.id)),
     ),
     route(api.receivables.aging, ({ query }, ctx) =>
-      within(ctx, (tx) => receivables.aging(tx, ctx, query)),
+      within(ctx, (tx) => receivables.aging(tx, inDossier(ctx), query)),
     ),
 
     route(api.salesDocuments.list, ({ query }, ctx) =>
