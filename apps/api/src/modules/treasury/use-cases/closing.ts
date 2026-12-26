@@ -300,25 +300,35 @@ export async function closeDay(
       },
     });
   }
+  await announceClosing(tx, record, account.name);
+  return readClosing(tx, ctx, record.id);
+}
+
+/** Alerts the owner and seals the chain. A van's closing is announced like any other. */
+export async function announceClosing(
+  tx: TenantTx,
+  r: DailyClosingRecord,
+  accountName: string,
+): Promise<void> {
+  const difference = D(r.difference);
   await publishDomainEvent(tx, {
-    tenantId: v.tenantId,
-    dossierId: v.dossierId,
+    tenantId: r.tenantId,
+    dossierId: r.dossierId,
     type: 'treasury.day.closed.v1',
     aggregateType: 'daily_closing',
-    aggregateId: record.id,
+    aggregateId: r.id,
     payload: {
-      date: businessDate,
-      number: record.zNumber,
-      label: `Clôture Z n° ${record.zNumber}, ${account.name}`,
-      accountId: account.id,
-      accountName: account.name,
-      expected,
-      counted: toAmount(counted),
+      date: r.businessDate,
+      number: r.zNumber,
+      label: `Clôture Z n° ${r.zNumber}, ${accountName}`,
+      accountId: r.account.id,
+      accountName,
+      expected: toAmount(r.expectedBalance),
+      counted: toAmount(r.countedBalance),
       difference: toAmount(difference),
-      isRounding,
+      isRounding: !difference.isZero() && r.differenceReason === null,
     },
   });
-  return readClosing(tx, ctx, record.id);
 }
 
 /** Writes a closing exactly as it was hashed. Also used for the closings of a van. */
