@@ -61,7 +61,7 @@ export function PurchaseView({ document, onLeave }: { document: Purchase; onLeav
   const left = subtract(document.netPayable, document.settledAmount);
   const payable = live && invoice && isPositive(left) && can(api.payments.paySupplier);
   const pay = () => {
-    navigate(`/treasury/payments/new?supplier=${document.supplierId}`);
+    navigate(`/treasury/payments/new?supplier=${document.supplierId}&document=${document.id}`);
   };
   useShortcuts([
     ...(payable ? [{ combo: 'F10', label: t('settlement.pay'), run: pay }] : []),

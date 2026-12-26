@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { PURCHASES } from '../mock/purchasing.js';
+import { compare } from '../src/decimal.js';
 import { open } from './helpers.js';
 
 const cashier = () => userEvent.setup({ delay: 20 });
@@ -22,6 +24,40 @@ describe('a payment', () => {
     await user.keyboard('{F9}');
     await screen.findByText(/^RC-\d{4}-\d+$/);
     expect(window.location.pathname).toMatch(/\/treasury\/payments\/[0-9a-f-]+$/);
+  });
+
+  it('settles the invoice it was opened from, not the oldest one', async () => {
+    const older = PURCHASES.find(
+      (doc) =>
+        doc.type === 'FACTURE_FOURNISSEUR' &&
+        doc.status === 'VALIDATED' &&
+        compare(doc.netPayable, doc.settledAmount) > 0,
+    );
+    if (!older) throw new Error('The sample needs an open supplier invoice.');
+    const asked = {
+      ...older,
+      id: '01940000-0000-7000-9000-00000000f10a',
+      number: 'FF-TEST-F10',
+      dueDate: '2099-01-01',
+    };
+    PURCHASES.push(asked);
+    const user = cashier();
+    open(`/purchases/invoices/${asked.id}`);
+    await screen.findAllByText(asked.number);
+    await user.keyboard('{F10}');
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Au choix' })).toHaveProperty('checked', true);
+    });
+    const settled = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => [row.textContent.includes(asked.number), /–$/.test(row.textContent)]);
+    expect(settled().filter(([isAsked, isEmpty]) => isAsked === isEmpty)).toEqual([]);
+    // A part payment stays on that invoice.
+    await user.type(screen.getByLabelText('Montant'), '1000');
+    await screen.findAllByText(/^1\s000,00$/);
+    expect(settled().filter(([isAsked, isEmpty]) => isAsked === isEmpty)).toEqual([]);
   });
 
   it('will not record a cheque without its number and its bank', async () => {

@@ -135,7 +135,9 @@ export function DocumentView({
             combo: 'F10',
             label: t('payment.take'),
             run: () => {
-              navigate(`/treasury/payments/new?client=${document.clientId}`);
+              navigate(
+                `/treasury/payments/new?client=${document.clientId}&document=${document.id}`,
+              );
             },
           },
         ]
