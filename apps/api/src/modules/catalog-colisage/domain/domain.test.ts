@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fold, FOLD_FROM, FOLD_TO } from '../support.js';
+import { fold, FOLD_FROM, foldPattern, FOLD_TO } from '../support.js';
 import { barcodeSpellings, detectBarcodeType, isValidBarcode } from './barcode.js';
 import { D, text4 } from './decimal.js';
 import { ancestry, marginOf, minimumMargin } from './margin.js';
@@ -104,5 +104,15 @@ describe('text search', () => {
     expect([...FOLD_FROM]).toHaveLength([...FOLD_TO].length);
     expect(fold('Thé GLACÉ')).toBe('the glace');
     expect(fold('أحمد قهوة')).toBe('احمد قهوه');
+  });
+  it('searches with a pattern that accepts what folding would', () => {
+    const found = (typed: string, name: string) =>
+      new RegExp(foldPattern(typed), 'u').test(name.toLowerCase());
+    expect(found('cafe', 'Café Bonal')).toBe(true);
+    expect(found('CAFÉ', 'cafe bonal')).toBe(true);
+    expect(found('احمد', 'أحمد')).toBe(true);
+    expect(found('1.5', 'Eau 1.5 L')).toBe(true);
+    expect(found('1.5', 'Eau 125 cl')).toBe(false);
+    expect(found('a(b)[c]*', 'A(B)[C]*')).toBe(true);
   });
 });

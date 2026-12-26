@@ -85,6 +85,8 @@ export function DocumentView({
   const columns = useLineColumns({
     warehouses: depots,
     movesStock: document.type !== 'DEVIS' && document.type !== 'BC',
+    showsRemaining:
+      document.type === 'BC' && document.status === 'VALIDATED' && document.chain.length > 1,
   });
   const convert = useAction(api.salesDocuments.convert, {
     refresh: [api.salesDocuments.list, api.salesDocuments.get],

@@ -49,6 +49,19 @@ export function pageOf<R, T>(
 }
 
 /**
+ * The same comparison written as a pattern, for a search over a whole catalogue: folding each
+ * name with `translate` takes PostgreSQL about ten times longer than matching one.
+ */
+export const foldPattern = (text: string): string =>
+  [...fold(text)]
+    .map((letter) => {
+      const others = [...FOLD_FROM].filter((_, at) => FOLD_TO[at] === letter);
+      if (others.length > 0) return `[${letter}${others.join('')}]`;
+      return /[\p{L}\p{N}\s]/u.test(letter) ? letter : `\\${letter}`;
+    })
+    .join('');
+
+/**
  * Text as people type it: no accents, no capitals, and one spelling for the Arabic letters that
  * are written loosely (أ إ آ ا, ى ي, ة ه).
  */

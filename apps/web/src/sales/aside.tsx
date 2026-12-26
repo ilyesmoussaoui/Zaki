@@ -10,6 +10,7 @@ import { CreditMeter } from '../shared/credit-meter.js';
 import { useNames } from '../shared/names.js';
 import { usePlaces } from '../shared/places.js';
 import type { SalesDocument } from './documents.js';
+import { typeAmount } from '../shared/type-amount.js';
 import { useT } from './messages.js';
 
 /** What this paper does to the client's credit, before anyone validates it. */
@@ -224,159 +225,161 @@ export function PaymentBox({
   const short = payment.change !== null && isNegative(payment.change);
   return (
     <Box title={t('payment.title')}>
-      <div
-        ref={modesRef}
-        role="radiogroup"
-        aria-label={t('payment.title')}
-        className="mb-2 grid grid-cols-3 border-s border-t border-ink3"
-      >
-        {MODES.map((item) => (
-          <label
-            key={item}
-            className={cx(
-              'flex h-8 cursor-pointer items-center justify-center border-e border-b border-ink3 px-1 text-center text-[13px] leading-none has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-carbon',
-              item === mode
-                ? 'bg-ink font-semibold text-sheet has-focus-visible:outline-bl'
-                : 'hover:bg-well',
-            )}
-          >
-            <input
-              type="radio"
-              className="sr-only"
-              name={group}
-              checked={item === mode}
-              onChange={() => {
-                onMode(item);
-              }}
-            />
-            {t(`mode.${item}`)}
-          </label>
-        ))}
-      </div>
-      {children}
-      {payment.homeless && (
-        <p role="status" className="mt-2 text-label text-warn">
-          {t(mode === 'CASH' ? 'payment.noCashbox' : 'payment.noBank')}
-        </p>
-      )}
-      {payment.active && mode === 'CASH' && (
-        <Line label={t('payment.stamp')}>
-          <Amount value={payment.stampDuty} />
-        </Line>
-      )}
-      {payment.active && (
-        <div className="mt-2 grid gap-1.5 border-t border-rule pt-2">
-          {payment.choices.length > 1 ? (
-            <Inline label={t('payment.account')}>
-              {(id) => (
-                <select
-                  id={id}
-                  className="h-8 w-full rounded-paper border border-ink3 bg-sheet px-2 text-[14px]"
-                  value={payment.account?.id ?? ''}
-                  onChange={(event) => {
-                    onDraft({ accountId: event.target.value });
-                  }}
-                >
-                  {payment.choices.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {name(item.name, item.nameAr)}
-                    </option>
-                  ))}
-                </select>
+      <div className="contents" onKeyDown={typeAmount}>
+        <div
+          ref={modesRef}
+          role="radiogroup"
+          aria-label={t('payment.title')}
+          className="mb-2 grid grid-cols-3 border-s border-t border-ink3"
+        >
+          {MODES.map((item) => (
+            <label
+              key={item}
+              className={cx(
+                'flex h-8 cursor-pointer items-center justify-center border-e border-b border-ink3 px-1 text-center text-[13px] leading-none has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-carbon',
+                item === mode
+                  ? 'bg-ink font-semibold text-sheet has-focus-visible:outline-bl'
+                  : 'hover:bg-well',
               )}
-            </Inline>
-          ) : (
-            <p className="text-[13px] text-ink2">
-              {payment.account && name(payment.account.name, payment.account.nameAr)}
-            </p>
-          )}
-          {mode === 'CASH' ? (
-            <>
-              <Inline label={t('payment.received')}>
-                {(id) => (
-                  <input
-                    id={id}
-                    dir="ltr"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-invalid={missing === 'received' || short || undefined}
-                    className="figure figure-cell h-8 w-full rounded-paper border border-ink bg-sheet px-2 text-[17px] aria-invalid:border-stamp aria-invalid:text-stamp"
-                    value={draft.received}
-                    onChange={(event) => {
-                      onDraft({ received: event.target.value });
-                    }}
-                  />
-                )}
-              </Inline>
-              {(missing === 'received' || short) && (
-                <p role="alert" className="text-label text-stamp">
-                  {t('payment.short')}
-                </p>
-              )}
-              {payment.change !== null && !short && (
-                <Line label={t('payment.change')} strong>
-                  <Amount value={payment.change} />
-                </Line>
-              )}
-            </>
-          ) : (
-            <>
-              <TextField
-                label={t(mode === 'CHECK' ? 'payment.checkNumber' : 'payment.reference')}
-                code
-                autoComplete="off"
-                value={draft.reference}
-                error={missing === 'reference' ? t('field.required') : undefined}
-                onChange={(event) => {
-                  onDraft({ reference: event.target.value });
+            >
+              <input
+                type="radio"
+                className="sr-only"
+                name={group}
+                checked={item === mode}
+                onChange={() => {
+                  onMode(item);
                 }}
               />
-              {mode === 'CHECK' && (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <TextField
-                    label={t('payment.bank')}
-                    value={draft.bankName}
-                    error={missing === 'bankName' ? t('field.required') : undefined}
-                    onChange={(event) => {
-                      onDraft({ bankName: event.target.value });
-                    }}
-                  />
-                  <DateField
-                    label={t('payment.checkDue')}
-                    value={draft.dueDate}
-                    error={missing === 'dueDate' ? t('field.invalid') : undefined}
-                    onChange={(dueDate) => {
-                      onDraft({ dueDate });
-                    }}
-                  />
-                </div>
-              )}
-            </>
-          )}
-          {draft.amount === null ? (
-            <Button
-              variant="quiet"
-              className="h-auto justify-self-start text-[13px]"
-              onClick={() => {
-                onDraft({ amount: '' });
-              }}
-            >
-              {t('payment.partial')}
-            </Button>
-          ) : (
-            <AmountField
-              label={t('payment.amount')}
-              hint={t('payment.amountHint')}
-              autoFocus
-              value={draft.amount}
-              error={missing === 'amount' ? t('field.required') : undefined}
-              onChange={(amount) => {
-                onDraft({ amount });
-              }}
-            />
-          )}
+              {t(`mode.${item}`)}
+            </label>
+          ))}
         </div>
-      )}
+        {children}
+        {payment.homeless && (
+          <p role="status" className="mt-2 text-label text-warn">
+            {t(mode === 'CASH' ? 'payment.noCashbox' : 'payment.noBank')}
+          </p>
+        )}
+        {payment.active && mode === 'CASH' && (
+          <Line label={t('payment.stamp')}>
+            <Amount value={payment.stampDuty} />
+          </Line>
+        )}
+        {payment.active && (
+          <div className="mt-2 grid gap-1.5 border-t border-rule pt-2">
+            {payment.choices.length > 1 ? (
+              <Inline label={t('payment.account')}>
+                {(id) => (
+                  <select
+                    id={id}
+                    className="h-8 w-full rounded-paper border border-ink3 bg-sheet px-2 text-[14px]"
+                    value={payment.account?.id ?? ''}
+                    onChange={(event) => {
+                      onDraft({ accountId: event.target.value });
+                    }}
+                  >
+                    {payment.choices.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {name(item.name, item.nameAr)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Inline>
+            ) : (
+              <p className="text-[13px] text-ink2">
+                {payment.account && name(payment.account.name, payment.account.nameAr)}
+              </p>
+            )}
+            {mode === 'CASH' ? (
+              <>
+                <Inline label={t('payment.received')}>
+                  {(id) => (
+                    <input
+                      id={id}
+                      dir="ltr"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      aria-invalid={missing === 'received' || short || undefined}
+                      className="figure figure-cell h-8 w-full rounded-paper border border-ink bg-sheet px-2 text-[17px] aria-invalid:border-stamp aria-invalid:text-stamp"
+                      value={draft.received}
+                      onChange={(event) => {
+                        onDraft({ received: event.target.value });
+                      }}
+                    />
+                  )}
+                </Inline>
+                {(missing === 'received' || short) && (
+                  <p role="alert" className="text-label text-stamp">
+                    {t('payment.short')}
+                  </p>
+                )}
+                {payment.change !== null && !short && (
+                  <Line label={t('payment.change')} strong>
+                    <Amount value={payment.change} />
+                  </Line>
+                )}
+              </>
+            ) : (
+              <>
+                <TextField
+                  label={t(mode === 'CHECK' ? 'payment.checkNumber' : 'payment.reference')}
+                  code
+                  autoComplete="off"
+                  value={draft.reference}
+                  error={missing === 'reference' ? t('field.required') : undefined}
+                  onChange={(event) => {
+                    onDraft({ reference: event.target.value });
+                  }}
+                />
+                {mode === 'CHECK' && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <TextField
+                      label={t('payment.bank')}
+                      value={draft.bankName}
+                      error={missing === 'bankName' ? t('field.required') : undefined}
+                      onChange={(event) => {
+                        onDraft({ bankName: event.target.value });
+                      }}
+                    />
+                    <DateField
+                      label={t('payment.checkDue')}
+                      value={draft.dueDate}
+                      error={missing === 'dueDate' ? t('field.invalid') : undefined}
+                      onChange={(dueDate) => {
+                        onDraft({ dueDate });
+                      }}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            {draft.amount === null ? (
+              <Button
+                variant="quiet"
+                className="h-auto justify-self-start text-[13px]"
+                onClick={() => {
+                  onDraft({ amount: '' });
+                }}
+              >
+                {t('payment.partial')}
+              </Button>
+            ) : (
+              <AmountField
+                label={t('payment.amount')}
+                hint={t('payment.amountHint')}
+                autoFocus
+                value={draft.amount}
+                error={missing === 'amount' ? t('field.required') : undefined}
+                onChange={(amount) => {
+                  onDraft({ amount });
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
     </Box>
   );
 }

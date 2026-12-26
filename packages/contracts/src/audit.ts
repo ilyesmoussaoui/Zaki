@@ -124,13 +124,13 @@ export const integrity = {
     params: idParams,
     response: verificationReport,
   }),
-  /** Finds the entry of a printed document, from its QR code or its hash. */
+  /** Finds the entry of a printed document, from the start of its hash: paper shows 16 characters. */
   lookup: endpoint({
     id: 'integrity.lookup',
     method: 'GET',
     path: '/api/v1/integrity/lookup',
     access: read,
-    query: z.strictObject({ recordHash: sha256 }),
+    query: z.strictObject({ recordHash: z.string().regex(/^[0-9a-f]{16,64}$/) }),
     response: z.object({
       chainId: uuid,
       sequenceNo: position,

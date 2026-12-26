@@ -11,13 +11,19 @@ import { fiscalDateOf } from '../../../platform/kernel/index.js';
 import { addMonths, fromDbDate, monthOf, toDbDate, type MonthStart } from '../domain/dates.js';
 import type { NonDeductibleReason } from '../domain/tax-point.js';
 
+/**
+ * How many documents appear in the same mix of groups, by number of the mix. One invoice with
+ * two rates is in two groups, so adding up the documents of each group would count it twice.
+ */
+type DocumentMixes = readonly (readonly [mix: number, documents: number])[];
+
 /** The entries of one month that share everything the return looks at, added up. */
 export interface EntryGroup extends G50Entry {
   readonly month: MonthStart;
   readonly reason: NonDeductibleReason | null;
   /** An avoir, or an entry that undoes another. */
   readonly isNegative: boolean;
-  readonly documents: number;
+  readonly documents: DocumentMixes;
 }
 
 interface GroupRow {
@@ -31,8 +37,12 @@ interface GroupRow {
   readonly is_negative: boolean;
   readonly base: Prisma.Decimal;
   readonly amount: Prisma.Decimal;
-  readonly documents: number;
+  readonly documents: DocumentMixes;
 }
+
+/** Documents, once each, however many of these groups they appear in. */
+export const countDocuments = (groups: readonly EntryGroup[]): number =>
+  [...new Map(groups.flatMap((g) => g.documents)).values()].reduce((n, count) => n + count, 0);
 
 /**
  * Adds the entries up in the database, because a month may hold tens of thousands. The
@@ -45,18 +55,36 @@ export async function entryGroups(
   to: MonthStart,
 ): Promise<EntryGroup[]> {
   const rows = await tx.$queryRaw<GroupRow[]>`
-    SELECT declared_period AS month, kind::text AS kind, rate, is_late, is_deductible,
-           is_capital_good AS is_capital, non_deductible_reason::text AS reason,
-           (base_ht < 0 OR tax_amount < 0) AS is_negative,
+    WITH entries AS (
+      SELECT source_id, base_ht, tax_amount, prorata_rate,
+             declared_period AS month, kind::text AS kind, rate, is_late, is_deductible,
+             is_capital_good AS is_capital, non_deductible_reason::text AS reason,
+             (base_ht < 0 OR tax_amount < 0) AS is_negative
+        FROM tax_entries
+       WHERE dossier_id = ${dossierId}::uuid
+         AND declared_period BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date
+    ), numbered AS (
+      SELECT *, dense_rank() OVER (ORDER BY month, kind, rate, is_late, is_deductible,
+                                            is_capital, reason, is_negative) AS group_no
+        FROM entries
+    ), mixes AS (
+      SELECT group_nos, count(*)::int AS documents, row_number() OVER ()::int AS mix
+        FROM (SELECT array_agg(DISTINCT group_no) AS group_nos FROM numbered GROUP BY source_id)
+       GROUP BY group_nos
+    ), counted AS (
+      SELECT group_no, jsonb_agg(jsonb_build_array(mix, documents)) AS documents
+        FROM mixes, unnest(group_nos) AS group_no
+       GROUP BY group_no
+    )
+    SELECT month, kind, rate, is_late, is_deductible, is_capital, reason, is_negative,
            sum(base_ht) AS base,
            sum(CASE WHEN kind = 'TVA_DEDUCTIBLE' AND is_deductible AND prorata_rate IS NOT NULL
                     THEN round(tax_amount * prorata_rate / 100, 2) ELSE tax_amount END) AS amount,
-           count(DISTINCT source_id)::int AS documents
-      FROM tax_entries
-     WHERE dossier_id = ${dossierId}::uuid
-       AND declared_period BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date
-     GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
-     ORDER BY 1, 2, 3, 4, 5, 6, 7, 8`;
+           counted.documents
+      FROM numbered JOIN counted USING (group_no)
+     GROUP BY group_no, month, kind, rate, is_late, is_deductible, is_capital, reason,
+              is_negative, counted.documents
+     ORDER BY group_no`;
   return rows.map((r) => ({
     month: fromDbDate(r.month),
     kind: r.kind,

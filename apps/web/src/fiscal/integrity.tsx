@@ -311,8 +311,8 @@ function Lookup() {
   const [typed, setTyped] = useState('');
   const [asked, setAsked] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
-  const hash = typed.trim().toLowerCase();
-  const valid = /^[0-9a-f]{64}$/.test(hash);
+  const hash = typed.replace(/\s/g, '').toLowerCase();
+  const valid = /^[0-9a-f]{16,64}$/.test(hash);
   const found = useApi(
     api.integrity.lookup,
     { query: { recordHash: asked ?? '' } },

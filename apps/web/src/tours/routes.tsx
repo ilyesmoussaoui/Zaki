@@ -227,6 +227,7 @@ function RouteEditor({ route }: { route: DeliveryRouteDetail | null }) {
           <div className="mt-4 grid gap-4 sm:grid-cols-[160px_1fr]">
             <TextField
               code
+              autoFocus={!route}
               label={t('field.code')}
               value={code}
               error={errors.code}
@@ -236,7 +237,6 @@ function RouteEditor({ route }: { route: DeliveryRouteDetail | null }) {
               }}
             />
             <TextField
-              autoFocus={!route}
               label={t('field.name')}
               value={title}
               error={errors.name}
@@ -255,6 +255,7 @@ function RouteEditor({ route }: { route: DeliveryRouteDetail | null }) {
             <div className="mb-3 max-w-[720px]">
               <ClientPicker
                 key={stops.length}
+                autoFocus={stops.length > 0}
                 onChoose={(client) => {
                   setStops((current) =>
                     current.some(({ clientId }) => clientId === client.id)

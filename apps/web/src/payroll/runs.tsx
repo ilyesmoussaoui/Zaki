@@ -599,6 +599,7 @@ function CostBar({ totals }: { totals: Api.PayrollRunSummary['totals'] }) {
 function ValidateDialog({ run, onClose }: { run: Api.PayrollRun; onClose: () => void }) {
   const t = useT();
   const { month } = useCalendar();
+  const [, navigate] = useLocation();
   const validate = useAction(api.payrollRuns.validate, {
     refresh: [
       api.payrollRuns.list,
@@ -608,7 +609,11 @@ function ValidateDialog({ run, onClose }: { run: Api.PayrollRun; onClose: () => 
       api.payrollDeclarations.year,
       api.attendance.month,
     ],
-    onDone: onClose,
+    onDone: () => {
+      onClose();
+      // Without a month the page moves to the next one to pay. The payslips to print are here.
+      navigate(`${HOME}/${run.period}`, { replace: true });
+    },
   });
   return (
     <Dialog

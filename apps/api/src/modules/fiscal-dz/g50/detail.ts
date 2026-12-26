@@ -18,7 +18,7 @@ import {
 } from '../domain/dates.js';
 import type { CheckScope, DeclarationCheck, DeclarationProbe } from '../ports.js';
 import { rulesetById, rulesetOn } from '../rulesets.js';
-import type { EntryGroup, MonthFigures } from './figures.js';
+import { countDocuments, type EntryGroup, type MonthFigures } from './figures.js';
 
 export type Detail = api.G50Detail;
 type Line = Detail['lines'][number];
@@ -32,7 +32,7 @@ export function dueDate(ruleset: LegalRuleset, month: MonthStart): IsoDate {
 const figuresOf = (groups: readonly EntryGroup[]) => ({
   base: toAmount(sum(groups.map((g) => g.base))),
   amount: toAmount(sum(groups.map((g) => g.amount))),
-  documents: groups.reduce((n, g) => n + g.documents, 0),
+  documents: countDocuments(groups),
 });
 
 /** Every line of the form, also the empty ones, then any rate the form does not name. */

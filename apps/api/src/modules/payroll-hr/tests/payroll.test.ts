@@ -174,6 +174,12 @@ describe('a month of payroll', () => {
     expect(answers.map((a) => a.status).sort()).toEqual([201, 409, 409]);
   });
 
+  it('pays the base salary of a company that never opened the page of rubriques', async () => {
+    const call = w.signIn(await w.company());
+    await hire(call);
+    expect((await prepare(call)).totals.net).toBe('47558.0000');
+  });
+
   it('refuses a month that has not begun, and one without anybody', async () => {
     const { call } = await office();
     const at = (month: string) => call(api.payrollRuns.prepare, { body: { month } });
