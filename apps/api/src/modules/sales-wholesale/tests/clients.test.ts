@@ -160,6 +160,8 @@ describe('what clients owe', () => {
       over90: '500.0000',
       unallocated: '-50.0000',
       total: '1360.0000',
+      uninvoicedDeliveries: '0.0000',
+      totalDue: '1360.0000',
     });
     expect(all.items.map((row) => row.clientId)).toEqual([oldest, third, older, month]);
     const rest = await page({ limit: '4', cursor: all.nextCursor ?? '' });
@@ -210,6 +212,37 @@ describe('what clients owe', () => {
 });
 
 describe('deliveries that no invoice covers yet', () => {
+  it('put a client on the list of debts, after the overdue ones and by amount', async () => {
+    const c = await w.company();
+    const [late, small, large] = [await c.client(), await c.client(), await c.client()];
+    const water = await c.product();
+    ok(await opening(c, late.id, { amount: '50', date: '2026-01-01', dueDate: '2026-01-01' }));
+    const deliver = async (clientId: string, quantity: string) =>
+      ok(await c.validate(await c.draft('BL', clientId, [{ productId: water.id, quantity }])));
+    await deliver(small.id, '1');
+    await deliver(large.id, '10');
+
+    const page = async (query: Record<string, string>) =>
+      ok(await c.call(api.receivables.aging, { query }));
+    const first = await page({ limit: '2' });
+    expect(first.totals).toMatchObject({
+      total: '50.0000',
+      uninvoicedDeliveries: '1309.0000',
+      totalDue: '1359.0000',
+    });
+    expect(first.items).toMatchObject([
+      { clientId: late.id, buckets: { totalDue: '50.0000' } },
+      {
+        clientId: large.id,
+        oldestDueDate: null,
+        buckets: { total: '0.0000', totalDue: '1190.0000' },
+      },
+    ]);
+    const rest = await page({ limit: '2', cursor: first.nextCursor ?? '' });
+    expect(rest).toMatchObject({ items: [{ clientId: small.id }], nextCursor: null });
+    expect((await page({ onlyOverdue: 'true' })).items).toMatchObject([{ clientId: late.id }]);
+  });
+
   it('count on a statement as they were on its last day', async () => {
     const c = await w.company();
     const [client, water] = [await c.client(), await c.product()];

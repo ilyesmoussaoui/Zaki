@@ -42,7 +42,7 @@ export function Statements() {
 }
 
 type Aged = ResponseOf<typeof api.receivables.aging>['items'][number];
-type Bucket = keyof Api.AgingBuckets;
+type Bucket = Exclude<keyof Api.DebtBuckets, 'total'>;
 const LATE = ['d0to30', 'd31to60', 'd61to90', 'over90'] as const satisfies readonly Bucket[];
 
 /** Who owes what, and since when. */
@@ -75,7 +75,7 @@ function AgedBalance() {
         <Amount
           value={buckets[key]}
           className={cx(
-            key === 'total' && 'font-semibold',
+            key === 'totalDue' && 'font-semibold',
             (key === 'd61to90' || key === 'over90') && 'text-stamp',
           )}
         />
@@ -96,7 +96,9 @@ function AgedBalance() {
     },
     bucket('notDue'),
     ...LATE.map((key) => bucket(key)),
-    bucket('total', 1.3),
+    bucket('uninvoicedDeliveries'),
+    bucket('unallocated'),
+    bucket('totalDue', 1.3),
   ];
   return (
     <LedgerPage
@@ -111,33 +113,35 @@ function AgedBalance() {
       }
     >
       {totals && (
-        <dl className="mb-4 grid grid-cols-3 border-y border-ink min-[900px]:grid-cols-6">
-          {(['notDue', ...LATE, 'total'] as const).map((key) => (
-            <div
-              key={key}
-              className={cx(
-                'border-s border-rule px-4 py-2 first:border-s-0',
-                key === 'total' && 'bg-ink text-sheet',
-              )}
-            >
-              <dt className="text-[13px] font-medium">{t(`aging.short.${key}`)}</dt>
-              <dd
+        <dl className="mb-4 grid grid-cols-3 border-y border-ink min-[900px]:grid-cols-8">
+          {(['notDue', ...LATE, 'uninvoicedDeliveries', 'unallocated', 'totalDue'] as const).map(
+            (key) => (
+              <div
+                key={key}
                 className={cx(
-                  'figure text-[20px] font-semibold rtl:text-right',
-                  (key === 'd61to90' || key === 'over90') &&
-                    isPositive(totals[key]) &&
-                    'text-stamp',
+                  'border-s border-rule px-4 py-2 first:border-s-0',
+                  key === 'totalDue' && 'bg-ink text-sheet',
                 )}
               >
-                {formatAmount(totals[key])}
-              </dd>
-            </div>
-          ))}
+                <dt className="text-[13px] font-medium">{t(`aging.short.${key}`)}</dt>
+                <dd
+                  className={cx(
+                    'figure text-[20px] font-semibold rtl:text-right',
+                    (key === 'd61to90' || key === 'over90') &&
+                      isPositive(totals[key]) &&
+                      'text-stamp',
+                  )}
+                >
+                  {formatAmount(totals[key])}
+                </dd>
+              </div>
+            ),
+          )}
         </dl>
       )}
       <PagedTable
         pages={{ ...pages, items: pages.data?.pages.flatMap(({ items }) => items) }}
-        minWidth={980}
+        minWidth={1140}
         label={t('statements.title')}
         columns={columns}
         rowKey={(row) => row.clientId}

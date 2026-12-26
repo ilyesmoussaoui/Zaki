@@ -207,6 +207,13 @@ export const agingBuckets = z.object({
   total: decimalString,
 });
 export type AgingBuckets = z.infer<typeof agingBuckets>;
+/** The same, with what no invoice covers yet. It has no due date, so it has no age. */
+export const debtBuckets = agingBuckets.extend({
+  uninvoicedDeliveries: decimalString,
+  /** `total` and the uninvoiced deliveries, as at the foot of the client's statement. */
+  totalDue: decimalString,
+});
+export type DebtBuckets = z.infer<typeof debtBuckets>;
 
 export const ledgerKind = z.enum([
   'OPENING',
@@ -476,7 +483,7 @@ export const clients = {
 };
 
 export const receivables = {
-  /** Every client who owes something, largest overdue first. */
+  /** Every client who owes something, invoiced or not: largest overdue first, then largest debt. */
   aging: endpoint({
     id: 'receivables.aging',
     method: 'GET',
@@ -489,7 +496,7 @@ export const receivables = {
     }),
     response: z.object({
       asOf: fiscalDate,
-      totals: agingBuckets,
+      totals: debtBuckets,
       items: z.array(
         z.object({
           clientId: uuid,
@@ -498,7 +505,7 @@ export const receivables = {
           legalNameAr: z.string().nullable(),
           phone: z.string().nullable(),
           oldestDueDate: fiscalDate.nullable(),
-          buckets: agingBuckets,
+          buckets: debtBuckets,
           /** Cheques received, not cashed. Outside the buckets. */
           checks: gated(decimalString, { flag: 'enable_check_portfolio' }),
         }),
