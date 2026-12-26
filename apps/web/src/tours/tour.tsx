@@ -13,6 +13,7 @@ import {
   Line,
   LoadingLine,
   NetPanel,
+  Notice,
   SelectField,
   useShortcuts,
   useToast,
@@ -41,6 +42,7 @@ import {
   TODAY_PAGE,
   TourChip,
   useFollow,
+  VANS,
   VanName,
 } from './parts.js';
 import { PlanDialog } from './plan.js';
@@ -163,6 +165,16 @@ function Sheet({ tour }: { tour: TourDetail }) {
           </div>
           {status !== 'CANCELLED' && <Steps tour={tour} />}
           {(status === 'PLANNED' || status === 'LOADED') && <BeforeLeaving tour={tour} />}
+          {status === 'LOADED' && tour.device?.status === 'RETIRED' && (
+            <Notice
+              tone="bad"
+              className="mt-4"
+              title={t('tour.needsPhone')}
+              action={can(api.vehicles.invite) && <GoLink href={VANS}>{t('phone.pair')}</GoLink>}
+            >
+              {t('tour.needsPhoneHint')}
+            </Notice>
+          )}
           {isPhoneLost(tour) && <p className="mt-3 text-stamp">{t('tour.phoneLost')}</p>}
         </div>
         <Visits tour={tour} />
@@ -246,6 +258,7 @@ const clock = (instant: string) => formatInstant(instant).slice(-5);
 
 function Visits({ tour }: { tour: TourDetail }) {
   const t = useT();
+  const isCancelled = tour.status === 'CANCELLED';
   const columns: Column<Visit>[] = [
     {
       key: 'client',
@@ -320,8 +333,14 @@ function Visits({ tour }: { tour: TourDetail }) {
         </Figure>
       </div>
       {tour.visits.length === 0 ? (
-        <EmptyState title={t('visits.none')}>
-          {t(tour.route ? 'visits.emptyRoute' : 'visits.noneHint')}
+        <EmptyState title={t(isCancelled ? 'visits.cancelled' : 'visits.none')}>
+          {t(
+            isCancelled
+              ? 'visits.cancelledHint'
+              : tour.route
+                ? 'visits.emptyRoute'
+                : 'visits.noneHint',
+          )}
         </EmptyState>
       ) : (
         <>

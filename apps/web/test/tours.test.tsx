@@ -90,6 +90,20 @@ it('closes a van with a gap only once somebody explains it', async () => {
   expect(await screen.findByText(/rapprochée, le camion est vide/)).toBeTruthy();
 });
 
+it('says that a cancelled tour was cancelled, not that its sector is empty', async () => {
+  const user = person();
+  open('/tours/today');
+  await user.click(await screen.findByRole('button', { name: /Nouvelle tournée/ }));
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByRole('option', { name: /05871-119-09/ });
+  await user.selectOptions(within(dialog).getByLabelText('Camion'), '05871-119-09, Hilux');
+  await user.click(within(dialog).getByRole('button', { name: 'Créer la tournée' }));
+  await user.click(await screen.findByRole('button', { name: 'Annuler la tournée' }));
+  const sure = await screen.findByRole('dialog');
+  await user.click(within(sure).getByRole('button', { name: /Annuler la tournée/ }));
+  expect(await screen.findByText('Cette tournée a été annulée avant le départ.')).toBeTruthy();
+});
+
 it('gives a van without a phone a code to type once', async () => {
   const user = person();
   open('/tours/vans');

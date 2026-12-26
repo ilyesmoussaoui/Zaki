@@ -36,6 +36,7 @@ Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../..
 - **A record that is not what was hashed stops the phone's stream**, from that envelope on. `retryDevice` tries again, `withdrawDevice` ends the phone for good.
 - **Locks are always taken in this order:** vehicle, phone, company chain, phone chain, tour.
 - **Two chains.** The records stay on the phone's chain as it hashed them. Their cost is worked out on the company's chain.
+- **A phone lost before departure** hands its loaded tour to the van's next phone when that one is invited. Once the tour is `OPEN` it is counted at the depot instead.
 - **Cash for a BL** waits as an advance until the BL is invoiced, as at the counter.
 - **Goods taken back** raise `CREDIT_NOTE_DUE`: the phone cannot write an avoir.
 - **A van off the network** has three days after its tour date before it must sync.

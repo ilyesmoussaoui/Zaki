@@ -17,7 +17,6 @@ import {
   pageOf,
   text4,
 } from '../../catalog-colisage/index.js';
-import { VAN_DOCUMENTS, yearsOf } from '../domain/series.js';
 import type { CashVanDeps } from '../ports.js';
 import { lockNode } from '../repository/devices.js';
 import {
@@ -31,6 +30,7 @@ import {
 } from '../repository/tours.js';
 import { cashOf, lockVehicle } from '../repository/vehicles.js';
 import { vanDocument } from './readiness.js';
+import { openVanSeries } from './series.js';
 
 const costs = (ctx: TenantContext) => ({ showsCosts: ctx.can('inventory.cost.read') });
 
@@ -218,16 +218,7 @@ export async function loadTour(
   await readyDriver(tx, company.dossierId, tour.driverId);
 
   const number = tour.number ?? '';
-  for (const fiscalYear of yearsOf(dateText(tour.tourDate))) {
-    for (const documentType of VAN_DOCUMENTS) {
-      await deps.fiscal.openDeviceSeries(tx, v, {
-        nodeId: node.id,
-        documentType,
-        fiscalYear,
-        seriesCode: node.code,
-      });
-    }
-  }
+  await openVanSeries(deps, tx, v, node, dateText(tour.tourDate));
   if (ctx.entitlements.flags.enable_check_portfolio) {
     await deps.treasury.ensureCheckPortfolio(tx, v);
   }

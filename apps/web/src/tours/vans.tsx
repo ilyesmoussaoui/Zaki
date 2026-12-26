@@ -374,7 +374,15 @@ function PhoneDialog({ van, onClose }: { van: Vehicle; onClose: () => void }) {
           withdraw.mutate({ params: { id: van.id }, body: { reason, acceptsLoss: true } });
         }}
       >
-        <p>{t(van.currentTour?.status === 'OPEN' ? 'phone.withdrawOpen' : 'phone.withdrawText')}</p>
+        <p>
+          {t(
+            van.currentTour?.status === 'OPEN'
+              ? 'phone.withdrawOpen'
+              : van.currentTour?.status === 'LOADED'
+                ? 'phone.withdrawLoaded'
+                : 'phone.withdrawText',
+          )}
+        </p>
       </ReasonDialog>
     );
   if (asking === 'retry')
