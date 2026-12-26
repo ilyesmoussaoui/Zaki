@@ -24,7 +24,7 @@ export interface CashVanDeps {
   readonly stock: VanStock;
   readonly treasury: Pick<
     Treasury,
-    'importTransaction' | 'importClosing' | 'moveCash' | 'ensureCheckPortfolio'
+    'importTransaction' | 'importClosing' | 'moveCash' | 'recordCount' | 'ensureCheckPortfolio'
   >;
   readonly sales: VanSales;
   readonly catalog: Pick<Catalog, 'tariffsFor'>;

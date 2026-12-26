@@ -132,6 +132,15 @@ export function eventHandlers(deps: OwnerDeps): EventHandler[] {
       }
       await closeOfDay(deps, w, date);
     }),
+    known('treasury.cash.counted.v1', async (w, count, event) => {
+      const { accountName, date, counted, difference, isRounding } = count;
+      if (isRounding || !reaches(w.rule('CASH_DIFFERENCE'), difference)) return;
+      await w.tell({
+        facts: { code: 'CASH_DIFFERENCE', data: { accountName, date, counted, difference } },
+        key: event.aggregateId,
+        entity: { type: 'treasury_transaction', id: event.aggregateId },
+      });
+    }),
     on('audit.chain.broken.v1', chainBroken, async (w, { chainId, findings }) => {
       await w.tell({
         facts: { code: 'INTEGRITY', data: { findings } },

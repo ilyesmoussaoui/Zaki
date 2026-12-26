@@ -185,7 +185,7 @@ it('reconciles a whole day in airplane mode to zero', async () => {
   );
   const done = await reconcile(company, fleet, loaded.id);
   expect(done.status).toBe('RECONCILED');
-  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
   const { balance } = ok(
     await company.call(api.treasuryAccounts.get, { params: { id: fleet.vehicle.cashbox.id } }),
   );

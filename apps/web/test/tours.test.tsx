@@ -77,6 +77,21 @@ it('loads a planned van without the mouse, from its usual slip or line by line',
   expect(requests.some(({ url }) => url.endsWith('/load'))).toBe(true);
 });
 
+it('sends no count of a van without its cash, and marks the empty field', async () => {
+  const user = person();
+  const { requests } = open('/tours/reconciliations');
+  await user.click(await screen.findByRole('link', { name: /05871-119-09/ }));
+  await user.type(await screen.findByLabelText(/Explication/), 'Deux colis cassés');
+  const cash = screen.getByLabelText('Espèces comptées');
+  await user.clear(cash);
+  await user.keyboard('{F9}');
+  await waitFor(() => {
+    expect(cash.getAttribute('aria-invalid')).toBe('true');
+  });
+  expect(screen.getByText('À remplir.')).toBeTruthy();
+  expect(requests.some(({ url }) => url.endsWith('/reconcile'))).toBe(false);
+});
+
 it('closes a van with a gap only once somebody explains it', async () => {
   const user = person();
   const { requests } = open('/tours/reconciliations');

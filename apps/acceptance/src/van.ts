@@ -195,11 +195,25 @@ export async function closeRight({ engine }: Van, lost?: string): Promise<void> 
   });
 }
 
+/** What a cashbox holds, from its movements. */
+export async function balance(tx: Tx, accountId: string): Promise<string> {
+  const rows = await tx.treasuryTransaction.findMany({ where: { accountId } });
+  return rows
+    .reduce(
+      (total, { direction, amount }) =>
+        direction === 'IN' ? total.plus(amount.toFixed()) : total.minus(amount.toFixed()),
+      D('0'),
+    )
+    .toFixed(4);
+}
+type Tx = Parameters<Parameters<Company['read']>[0]>[0];
+
 export const held = (company: Company, fleet: Fleet) =>
   company.read(async (tx) => ({
     goods: (
       await tx.stockLevel.findMany({ where: { warehouseId: fleet.vehicle.warehouse.id } })
     ).filter((row) => !D(row.quantityOnHand.toFixed()).isZero()),
+    cash: await balance(tx, fleet.vehicle.cashbox.id),
   }));
 
 export const reconcile = async (company: Company, fleet: Fleet, id: string) => {
