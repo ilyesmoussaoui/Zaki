@@ -12,6 +12,7 @@ import { exposureView } from '../domain/credit.js';
 import { invalidField } from '../domain/errors.js';
 import { D, sum, text4, ZERO, type Money } from '../domain/money.js';
 import { requireClient, termsOf } from '../repository/clients.js';
+import { uninvoicedOn } from './uninvoiced.js';
 
 const overdueOf = (a: Aging): Money => sum([a.d0to30, a.d31to60, a.d61to90, a.over90]);
 const cursorShape = z.tuple([z.string(), z.uuid()]);
@@ -64,6 +65,7 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
           balance: text4(balance),
         };
       });
+      const uninvoiced = await uninvoicedOn(tx, d, ledger, id, period.to);
       return {
         clientId: id,
         ...period,
@@ -71,6 +73,8 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
         totalDebit: text4(sum(lines.map((line) => D(line.debit)))),
         totalCredit: text4(sum(lines.map((line) => D(line.credit)))),
         closingBalance: text4(balance),
+        uninvoicedDeliveries: text4(uninvoiced),
+        totalDue: text4(balance.plus(uninvoiced)),
         lines,
       };
     },

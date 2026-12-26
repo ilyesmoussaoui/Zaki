@@ -272,6 +272,8 @@ export const clients: MockArea = () => [
       totalDebit: sum(lines.map(({ debit }) => debit)),
       totalCredit: sum(lines.map(({ credit }) => credit)),
       closingBalance: balance,
+      uninvoicedDeliveries: client.uninvoiced,
+      totalDue: add(balance, client.uninvoiced),
       lines,
     };
   }),

@@ -102,6 +102,7 @@ describe('the statement of a client', () => {
       }),
     );
     ok(await c.validate(avoir));
+    ok(await c.validate(await c.draft('BL', client.id, [{ productId: water.id, quantity: '2' }])));
     const statement = async (from: string, to: string) =>
       c.read(async (tx) => {
         const found = await salesPrintSources(w.deps).clientStatement(tx, c.context(), {
@@ -117,11 +118,13 @@ describe('the statement of a client', () => {
       openingBalance: '1190.0000',
       entries: [],
       closingBalance: '1190.0000',
+      uninvoicedDeliveries: '0.0000',
       aging: { days31To60: '1190.0000', days0To30: '0.0000' },
       pendingInstruments: null,
     });
     expect(await statement('2026-07-01', '2026-08-01')).toMatchObject({
       closingBalance: '119.0000',
+      uninvoicedDeliveries: '238.0000',
       aging: { notDue: '119.0000', days31To60: '0.0000' },
       pendingInstruments: '0.0000',
     });

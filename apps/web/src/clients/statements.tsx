@@ -314,14 +314,24 @@ function ClientStatement({ id }: { id: string }) {
               <Line label={t('line.credit')}>
                 <Amount value={data.totalCredit} />
               </Line>
+              {!isZero(data.uninvoicedDeliveries) && (
+                <>
+                  <Line label={t('statement.balance')}>
+                    <Amount value={data.closingBalance} />
+                  </Line>
+                  <Line label={t('statement.uninvoiced')}>
+                    <Amount value={data.uninvoicedDeliveries} />
+                  </Line>
+                </>
+              )}
             </Box>
           )}
           {data && (
             <NetPanel
-              label={t(isNegative(data.closingBalance) ? 'statement.weOwe' : 'statement.closing')}
+              label={t(isNegative(data.totalDue) ? 'statement.weOwe' : 'statement.closing')}
               below={t('dza')}
             >
-              {formatAmount(data.closingBalance.replace(/^-/, ''))}
+              {formatAmount(data.totalDue.replace(/^-/, ''))}
             </NetPanel>
           )}
         </>

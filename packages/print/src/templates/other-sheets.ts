@@ -205,7 +205,10 @@ ${headBlock('company', '<div class="dates"><p>{{t.statementPeriod}} <b>{{range}}
     ${pair('creditLimit', n('creditLimit'), 'creditLimit')}
     ${pair('pendingInstruments', n('pendingInstruments'), 'pendingInstruments')}
   </div>
-  <div class="sums"><div class="net"><span class="label">{{closingLabel}}</span>${n('closingBalance')}</div></div>
+  <div class="sums">
+    ${amount('accountBalance', 'accountBalance')}${amount('uninvoicedDeliveries', 'uninvoicedDeliveries')}
+    <div class="net"><span class="label">{{closingLabel}}</span>${n('closingBalance')}</div>
+  </div>
 </section>
 <section class="block" data-if="hasAging">
   <h2>{{t.aging}}</h2>

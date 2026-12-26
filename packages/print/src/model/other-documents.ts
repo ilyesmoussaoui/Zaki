@@ -139,7 +139,10 @@ export const stockSlipPrint = z.object({
 export type StockSlipPrint = z.infer<typeof stockSlipPrint>;
 export type StockSlipPrintInput = z.input<typeof stockSlipPrint>;
 
-/** Relevé client. Running balances are computed and compared with `closingBalance`. */
+/**
+ * Relevé client. Running balances are computed and compared with `closingBalance`. What the
+ * client is asked for also counts the deliveries still to invoice.
+ */
 export const customerStatementPrint = z.object({
   type: z.literal('CUSTOMER_STATEMENT'),
   company: printParty,
@@ -171,6 +174,8 @@ export const customerStatementPrint = z.object({
     }),
   ),
   closingBalance: decimalString,
+  /** Delivered by the `to` date and not invoiced by then. On no entry. */
+  uninvoicedDeliveries: optionalAmount,
   /** Unpaid amounts by days overdue, on the `to` date. */
   aging: z
     .object({

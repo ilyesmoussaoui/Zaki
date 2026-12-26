@@ -14,6 +14,7 @@ import {
   sampleDraft,
   sampleExpense,
   sampleFacture,
+  sampleStatement,
   sampleRefund,
   sampleZClosing,
   sampleFullFacture,
@@ -110,6 +111,25 @@ describe('standard layouts', () => {
     ]) {
       expect(html).not.toContain(label);
     }
+  });
+});
+
+describe('the statement of a client', () => {
+  const paid = { ...sampleStatement, entries: [], closingBalance: sampleStatement.openingBalance };
+  const wordsOf = (html: string) => html.replaceAll(/<[^>]+>/g, '|').replaceAll(/\|+/g, '|');
+
+  it('asks for the deliveries still to invoice along with the rest', () => {
+    const words = wordsOf(render({ ...paid, uninvoicedDeliveries: '15500' }).html);
+    expect(words).toMatch(/Livraisons à facturer\|15\s500,00\|Solde dû \(DA\)\|100\s000,00/);
+  });
+  it('asks for nothing when they were paid on delivery', () => {
+    const advance = { ...paid, openingBalance: '-1190', closingBalance: '-1190' };
+    const { html } = render({ ...advance, uninvoicedDeliveries: '1190' }, { locale: 'ar' });
+    expect(wordsOf(html)).toMatch(/تسليمات للفوترة\|1\s190,00\|الرصيد المستحق \(دج\)\|0,00/);
+  });
+  it('does not mention them when there are none', () => {
+    const { html } = render({ ...paid, uninvoicedDeliveries: '0' });
+    expect(html).not.toContain('Livraisons à facturer');
   });
 });
 

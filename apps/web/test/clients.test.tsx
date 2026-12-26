@@ -67,3 +67,14 @@ it('takes a client off the list of checks once both numbers are verified', async
     expect(screen.queryByRole('link', { name: /Bab Ezzouar/ })).toBeNull();
   });
 });
+
+it('counts the deliveries still to invoice in what a client owes', async () => {
+  const user = userEvent.setup();
+  open('/clients/statements');
+  await user.click(await screen.findByRole('link', { name: /Mitidja Distribution/ }));
+  const line = (await screen.findByText('Livraisons à facturer')).parentElement;
+  expect(line?.textContent).toMatch(/418.200,00/);
+  // 3 412 800 of invoices, 418 200 of deliveries.
+  const due = screen.getByText('Le client doit').parentElement;
+  expect(due?.textContent).toMatch(/3.831.000,00/);
+});

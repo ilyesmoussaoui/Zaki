@@ -242,6 +242,10 @@ export const statement = z.object({
   totalDebit: decimalString,
   totalCredit: decimalString,
   closingBalance: decimalString,
+  /** Delivered by the end of `to` and not invoiced by then: owed, but not in the lines. */
+  uninvoicedDeliveries: decimalString,
+  /** Closing balance and uninvoiced deliveries. Negative: we owe the client. */
+  totalDue: decimalString,
   lines: z.array(statementLine),
 });
 

@@ -209,6 +209,51 @@ describe('what clients owe', () => {
   });
 });
 
+describe('deliveries that no invoice covers yet', () => {
+  it('count on a statement as they were on its last day', async () => {
+    const c = await w.company();
+    const [client, water] = [await c.client(), await c.product()];
+    const today = w.clock.now;
+    const on = (day: string) => void (w.clock.now = new Date(`${day}T09:00:00.000Z`));
+    const dueOn = async (to: string) => {
+      const query = { from: '2026-06-01', to };
+      const found = ok(await c.call(api.clients.statement, { params: { id: client.id }, query }));
+      return [found.closingBalance, found.uninvoicedDeliveries, found.totalDue].map(Number);
+    };
+    const lines = [{ productId: water.id, quantity: '10' }];
+
+    on('2026-06-16');
+    const delivery = ok(await c.validate(await c.draft('BL', client.id, lines))).document;
+    on('2026-07-10');
+    const part = [{ lineId: delivery.lines[0]?.id, quantity: '4' }];
+    const invoice = ok(
+      await c.call(api.salesDocuments.convert, {
+        params: { id: delivery.id },
+        body: { to: 'FACTURE', lines: part },
+      }),
+    );
+    ok(await c.validate(invoice));
+    on('2026-08-10');
+    const avoir = ok(
+      await c.call(api.salesDocuments.creditNote, {
+        params: { id: invoice.id },
+        body: { reason: 'CANCELLATION', returnsGoods: false },
+      }),
+    );
+    ok(await c.validate(avoir));
+    // The last day is read from the account, the same day later on is worked out again.
+    const live = await dueOn('2026-08-10');
+    on('2026-09-01');
+
+    expect(await dueOn('2026-06-15')).toEqual([0, 0, 0]);
+    expect(await dueOn('2026-06-30')).toEqual([0, 1190, 1190]);
+    expect(await dueOn('2026-07-31')).toEqual([476, 714, 1190]);
+    expect(live).toEqual([0, 1190, 1190]);
+    expect(await dueOn('2026-08-10')).toEqual(live);
+    w.clock.now = today;
+  });
+});
+
 describe('who follows a client', () => {
   it('puts the sales person of the client on each document, and on its avoir', async () => {
     const c = await w.company();
