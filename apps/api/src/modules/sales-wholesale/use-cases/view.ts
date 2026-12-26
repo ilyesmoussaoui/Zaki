@@ -60,6 +60,14 @@ const toSummary = (row: SummaryRow): SummaryView => ({
   version: row.version,
 });
 
+/** The document a line delivers, invoices or credits. */
+function originOf(line: DocumentRow['salesDocumentLines'][number]): LineView['source'] {
+  const document = sourceOf(line)?.document;
+  return document
+    ? { type: document.type, number: document.number, issueDate: fromDbDate(document.issueDate) }
+    : null;
+}
+
 export function viewUseCases(deps: SalesDeps) {
   const { inventory, fiscal, deposits } = deps;
   const assess = assessment(deps);
@@ -191,6 +199,7 @@ export function viewUseCases(deps: SalesDeps) {
       tvaRate: line.tvaRate.toFixed(4),
       lineHt: line.lineHt.toFixed(4),
       sourceLineId: sourceOf(line)?.id ?? null,
+      source: originOf(line),
       remainingQuantity: text4(quantity.minus(facts.used)),
       warehouseId: line.warehouseId,
       lots: line.salesLineLots.map(({ lotId, lot, quantity: taken }) => ({
@@ -220,7 +229,9 @@ export function viewUseCases(deps: SalesDeps) {
       const unit = costs.get(line.id)?.unitCost;
       return unit ? [unit.times(D(line.quantity))] : [];
     });
-    if (known.length < goods.length) return { costTotal: null, marginTotal: null };
+    // An avoir says only what comes back.
+    if (document.type !== 'AVOIR' && known.length < goods.length)
+      return { costTotal: null, marginTotal: null };
     const cost = round2(sum(known));
     return { costTotal: text4(cost), marginTotal: text4(D(document.totalHt).minus(cost)) };
   }

@@ -393,3 +393,32 @@ it('names a monthly invoice and its month', async () => {
   expect(await screen.findByRole('heading', { name: 'Facture récapitulative' })).toBeTruthy();
   expect(screen.getByText(/^Livraisons de \S+ \d{4}$/)).toBeTruthy();
 });
+
+it('says which delivery each line of a monthly invoice comes from when crediting a part', async () => {
+  const invoice = DOCUMENTS.find(
+    (doc) =>
+      doc.type === 'FACTURE' &&
+      doc.status === 'VALIDATED' &&
+      doc.settlementStatus === 'UNPAID' &&
+      doc.cancellationStatus !== 'CANCELLED',
+  )!;
+  const lines = invoice.lines;
+  invoice.lines = [1, 2].map((serial) => ({
+    ...lines[0]!,
+    id: crypto.randomUUID(),
+    source: { type: 'BL' as const, number: `BL-00000${serial}`, issueDate: '2026-11-05' },
+  }));
+  onTestFinished(() => {
+    invoice.lines = lines;
+  });
+  const user = seller();
+  open('/sales/invoices');
+  await user.click(await screen.findByRole('link', { name: new RegExp(invoice.number!) }));
+  await screen.findByText('Reste à régler');
+  await user.keyboard('{F7}');
+  await user.click(await screen.findByLabelText(/Une partie seulement/));
+  expect(screen.getByRole('columnheader', { name: 'BL-000001 du 05/11/2026' })).toBeTruthy();
+  expect(
+    screen.getByLabelText(/^Quantité à créditer, .*, BL-000002 du 05\/11\/2026$/),
+  ).toBeTruthy();
+});

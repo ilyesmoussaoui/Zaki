@@ -35,6 +35,7 @@ const everything = {
               document: {
                 select: {
                   type: true,
+                  number: true,
                   status: true,
                   fulfilmentStatus: true,
                   issueDate: true,

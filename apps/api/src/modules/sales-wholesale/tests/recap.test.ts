@@ -84,6 +84,7 @@ describe('Facture Récapitulative', () => {
     w.clock.now = new Date('2026-07-02T09:00:00.000Z');
     const body = { clientId: client.id, month: '2026-06' };
     const draft = ok(await c.call(api.salesDocuments.recap, { body }));
+    expect(draft.lines.map((line) => line.source?.number)).toEqual([full.number, reduced.number]);
     expect(draft.lines.map((line) => line.lineHt)).toEqual(
       [...full.lines, ...reduced.lines].map((line) => line.lineHt),
     );

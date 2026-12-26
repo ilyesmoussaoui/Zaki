@@ -1,4 +1,5 @@
 import { api } from '@zaki/contracts';
+import { renderDocument, salesDocumentPrint } from '@zaki/print';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createWorld,
@@ -7,6 +8,8 @@ import {
   type Document,
   type World,
 } from '../../../testing/sales-world.js';
+
+import { salesPrintSources } from '../index.js';
 
 let w: World;
 let c: Company;
@@ -98,6 +101,41 @@ describe('goods that come back', () => {
       cancellationStatus: 'CANCELLED',
       settlementStatus: 'PAID',
     });
+  });
+});
+
+describe('the discounts of an invoice', () => {
+  it('are said on its avoir, the one of the line apart from the one of the whole', async () => {
+    const [client, water] = [await c.client(), await c.product()];
+    const lines = [{ productId: water.id, quantity: '10', discountRate: '10' }];
+    const header = { globalDiscountRate: '2.5' };
+    const sale = await c.draft('FACTURE', client.id, lines, header);
+    const invoice = ok(await c.validate(sale)).document;
+    // 10 x 100, less 10 %, less 2,5 %.
+    expect(invoice.totals.ht).toBe('877.5000');
+    const lineId = invoice.lines[0]?.id;
+    const draft = ok(
+      await credit(invoice, {
+        reason: 'RETURN',
+        returnsGoods: true,
+        lines: [{ lineId, quantity: '4' }],
+      }),
+    );
+    expect(draft).toMatchObject({
+      lines: [{ discountAmount: '40.0000', globalDiscountShare: '9.0000', lineHt: '351.0000' }],
+      totals: { grossHt: '400.0000', lineDiscount: '40.0000', globalDiscount: '9.0000' },
+    });
+    const { document } = ok(await c.validate(draft));
+    const paper = await c.read((tx) =>
+      salesPrintSources(w.deps).salesDocument(tx, c.context(), document.id),
+    );
+    const { html } = renderDocument(salesDocumentPrint.parse({ ...paper, customFields: [] }), {
+      locale: 'fr',
+      fontCss: '',
+    });
+    const words = html.replaceAll(/<[^>]+>/g, '|').replaceAll(/\|+/g, '|');
+    expect(words).toMatch(/\|360,00\|/);
+    expect(words).toContain('Remise|-9,00|');
   });
 });
 

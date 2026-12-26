@@ -165,12 +165,15 @@ describe('sales made on a van', () => {
         ],
       }),
     );
+    // Dearer goods came in since. The draft must not use their average.
+    await w.t.sql(`UPDATE product_costs SET pmp = 90 WHERE product_id = $1`, [water.id]);
     const invoice = ok(
       await c.call(api.salesDocuments.convert, {
         params: { id: record.id },
         body: { to: 'FACTURE' },
       }),
     );
+    expect(invoice).toMatchObject({ marginTotal: '400.0000', lines: [{ unitCost: '60.0000' }] });
     expect(ok(await c.validate(invoice)).document.marginTotal).toBe('400.0000');
   });
 

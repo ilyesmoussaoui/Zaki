@@ -95,6 +95,7 @@ function linesOf(inputs: readonly LineInput[], clientId: string, warehouseId: st
         tvaRate: TVA[input.tvaCode ?? 'TVA19'] ?? '19',
         lineHt,
         sourceLineId: null,
+        source: null,
         remainingQuantity: input.quantity,
         warehouseId: null,
         lots: [],
@@ -150,6 +151,7 @@ function linesOf(inputs: readonly LineInput[], clientId: string, warehouseId: st
       tvaRate: TVA[input.tvaCode ?? product.tvaCode] ?? '0',
       lineHt,
       sourceLineId: input.sourceLineId ?? null,
+      source: null,
       remainingQuantity: baseQuantity,
       warehouseId: depot,
       lots: product.tracksLots
@@ -495,6 +497,10 @@ function follow(
       sourceLineId: line.id,
     })),
   );
+  for (const line of next.lines) {
+    const from = DOCUMENTS.find((doc) => doc.lines.some(({ id }) => id === line.sourceLineId));
+    if (from) line.source = { type: from.type, number: from.number, issueDate: from.issueDate };
+  }
   const before = source.chain.length > 0 ? source.chain : [{ ...step(source) }];
   const chain = [...before, step(next)];
   for (const doc of [...DOCUMENTS, next]) {

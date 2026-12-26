@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { formatAmount } from '@zaki/i18n';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { PURCHASES } from '../mock/purchasing.js';
 import { open } from './helpers.js';
 
 const cashier = () => userEvent.setup({ delay: 20 });
@@ -22,6 +24,30 @@ describe('a payment', () => {
     await user.keyboard('{F9}');
     await screen.findByText(/^RC-\d{4}-\d+$/);
     expect(window.location.pathname).toMatch(/\/treasury\/payments\/[0-9a-f-]+$/);
+  });
+
+  it('settles the invoice it was opened from, not the oldest one', async () => {
+    const invoice = PURCHASES.find(({ supplierNumber }) => supplierNumber === '1187/2026')!;
+    const older = { ...invoice, id: crypto.randomUUID(), number: 'FF-OLD', dueDate: '2020-01-01' };
+    PURCHASES.push(older);
+    onTestFinished(() => void PURCHASES.splice(PURCHASES.indexOf(older), 1));
+    const user = cashier();
+    open(`/treasury/payments/new?supplier=${invoice.supplierId}&document=${invoice.id}`);
+    expect((await screen.findByRole<HTMLInputElement>('radio', { name: 'Au choix' })).checked).toBe(
+      true,
+    );
+    const shown = (amount: string) =>
+      new RegExp(`^${formatAmount(amount).replaceAll(/\s/g, '\\s')}$`);
+    // The payment follows it, and the older one receives nothing: its share is a dash.
+    const row = (await screen.findByText(invoice.number!)).closest('[role=row], tr')!;
+    await waitFor(() => {
+      expect(within(row as HTMLElement).getAllByText(shown(invoice.netPayable))).toHaveLength(3);
+    });
+    expect(screen.getByText('FF-OLD').closest('[role=row], tr')?.textContent).toMatch(/–$/);
+    // Less money than the invoice: it goes to that invoice all the same.
+    await user.keyboard('{F10}');
+    await user.keyboard('5000');
+    expect(await within(row as HTMLElement).findByText(/^5\s000,00$/)).toBeTruthy();
   });
 
   it('will not record a cheque without its number and its bank', async () => {

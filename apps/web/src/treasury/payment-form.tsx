@@ -103,10 +103,28 @@ export function PaymentForm() {
     { query: { partnerId: partyId, side } },
     { enabled: partyId !== '' && can(api.payments.openItems) },
   );
-  const items = owed.data?.items ?? [];
-  const [spread, setSpread] = useState<Spread>('OLDEST_FIRST');
-  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   const [parts, setParts] = useState<readonly PartDraft[]>([newPart()]);
+  // Paying from a document settles that one, as far as the money goes, unless the user decides
+  // otherwise.
+  const asking = search.get('document');
+  const wanted = owed.data?.items.find((item) => asking !== null && item.documentId === asking);
+  const items = wanted
+    ? [wanted, ...(owed.data?.items ?? []).filter((item) => item !== wanted)]
+    : (owed.data?.items ?? []);
+  const [spreadTyped, setSpread] = useState<Spread | null>(null);
+  const spread = spreadTyped ?? (wanted ? 'CHOSEN' : 'OLDEST_FIRST');
+  const [chosenTyped, setChosen] = useState<Readonly<Record<string, string>> | null>(null);
+  const typedTotal = sum(parts.map(({ amount }) => parseDecimalInput(amount) ?? '0'));
+  const chosen =
+    chosenTyped ??
+    (wanted
+      ? {
+          [wanted.entryId]:
+            isPositive(typedTotal) && compare(typedTotal, wanted.left) < 0
+              ? typedTotal
+              : wanted.left,
+        }
+      : {});
   const [errors, setErrors] = useState<Readonly<Record<string, PartErrors>>>({});
   const [notes, setNotes] = useState('');
   const [reason, setReason] = useState('');
@@ -267,7 +285,8 @@ export function PaymentForm() {
   const choose = (next: Party) => {
     setPicked(next);
     setChoosing(false);
-    setChosen({});
+    setSpread(null);
+    setChosen(null);
     setTimeout(toMoney);
   };
   const left = party
@@ -455,7 +474,8 @@ export function PaymentForm() {
                   onChange={(value) => {
                     setSide(value);
                     setPicked(null);
-                    setChosen({});
+                    setSpread(null);
+                    setChosen(null);
                     setChoosing(true);
                     navigate(`${PAYMENTS}/new`, { replace: true });
                   }}
