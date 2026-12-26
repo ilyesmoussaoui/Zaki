@@ -70,6 +70,25 @@ export interface Treasury extends SettlementPort {
       readonly label: string;
     },
   ): Promise<{ readonly transferId: string }>;
+  /**
+   * Brings a van's cashbox to what the office counted in it, with one `CASH_DIFFERENCE` movement.
+   * Only once the van can send nothing more. A count is a fact, so its amount is never refused.
+   * The caller asks for the reason and keeps it, unless the difference `isRounding`.
+   */
+  recordCount(
+    tx: TenantTx,
+    v: ValidationScope,
+    count: {
+      readonly accountId: string;
+      readonly counted: string;
+      readonly reference: string | null;
+      /** Follows "Arrondi" or "Écart" in the label of the movement. */
+      readonly label: string;
+    },
+  ): Promise<{
+    /** Negative when cash is missing. */ readonly difference: string;
+    readonly isRounding: boolean;
+  }>;
 
   /**
    * Saves a movement that a van already hashed, with its payment, ledger entry, check, expense

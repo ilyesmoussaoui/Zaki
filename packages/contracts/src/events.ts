@@ -143,6 +143,14 @@ export const EVENTS = {
     /** Only centimes that could not be paid in cash: nobody is alerted. */
     isRounding: z.boolean().default(false),
   }),
+  /** The office counted a van's cash, and it was not what the van's own records say. */
+  'treasury.cash.counted.v1': z.object({
+    ...header,
+    accountName: z.string(),
+    counted: decimalString,
+    difference: decimalString,
+    isRounding: z.boolean(),
+  }),
   'payroll.run.validated.v1': z.object({
     ...header,
     year: z.int(),

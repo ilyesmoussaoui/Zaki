@@ -30,7 +30,7 @@ const fr = {
 
   'CASH_DIFFERENCE.missing': 'Il manque {amount} en caisse',
   'CASH_DIFFERENCE.extra': '{amount} de trop en caisse',
-  'CASH_DIFFERENCE.account': '{account}, clôture du {date}',
+  'CASH_DIFFERENCE.account': '{account}, comptage du {date}',
   'CASH_DIFFERENCE.counted': 'Compté : {amount}',
 
   'LOW_STOCK.title': {
@@ -107,7 +107,7 @@ const catalogs: Catalogs<typeof fr> = {
 
     'CASH_DIFFERENCE.missing': 'ينقص {amount} في الصندوق',
     'CASH_DIFFERENCE.extra': 'زيادة {amount} في الصندوق',
-    'CASH_DIFFERENCE.account': '{account}، إقفال يوم {date}',
+    'CASH_DIFFERENCE.account': '{account}، عدّ يوم {date}',
     'CASH_DIFFERENCE.counted': 'المبلغ المعدود: {amount}',
 
     'LOW_STOCK.title': {

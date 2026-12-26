@@ -6,6 +6,7 @@ import type { Company, World } from '../../api/src/testing/sales-world.js';
 import { addStop, sell, startTour } from '../../mobile-van/src/engine/index.js';
 import type { Van } from '../../mobile-van/src/van.js';
 import {
+  balance,
   closeRight,
   createFleet,
   createOffice,
@@ -138,7 +139,7 @@ it('stops a phone whose records were changed, and takes them once they are right
   await closeRight(van);
   await sendAll(van);
   expect((await reconcile(company, fleet, tour.id)).status).toBe('RECONCILED');
-  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
 });
 
 it('keeps what a van sold although the module was switched off on the way', async () => {
@@ -202,7 +203,7 @@ it('closes the tour of a lost phone from the count, and gives the van another ph
   expect(done.reconciliation?.lines).toMatchObject([
     { loaded: '100.0000', sold: '10.0000', expected: '90.0000', difference: '-5.0000' },
   ]);
-  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
 
   const next = await pair(company, fleet.vehicle);
   await load(company, fleet, road.can);
@@ -211,6 +212,84 @@ it('closes the tour of a lost phone from the count, and gives the van another ph
   expect((await sellCans(road, next, '1')).number).toBe('BL-V01B-2026-000001');
   await sendAll(next);
   expect(next.link().sync.phase).toBe('IDLE');
+});
+
+it('takes more cash than the office knew of, from a phone lost on the road', async () => {
+  const road = await onTheRoad();
+  const { company, fleet, van, tour } = road;
+  await sellCans(road, van, '10');
+  await sendAll(van);
+  network.isUp = false;
+  await sellCans(road, van, '5');
+  const { cash } = await held(company, fleet);
+  const counted = D(cash).plus('600.16').toFixed(4);
+  ok(
+    await company.call(api.vehicles.withdrawDevice, {
+      params: { id: fleet.vehicle.id },
+      body: { reason: 'Téléphone volé', acceptsLoss: true },
+    }),
+  );
+  const { version } = await tourOf(road, tour.id);
+  const silent = await company.call(api.vanTours.reconcile, {
+    params: { id: tour.id },
+    body: {
+      ...{ version, toWarehouseId: company.depotId, toCashboxId: fleet.safe.id },
+      counted: { lines: [], cash: counted, checks: '0' },
+    },
+  });
+  expect(silent.problem.fields).toMatchObject([{ path: 'comment', code: 'required' }]);
+  const done = ok(
+    await company.call(api.vanTours.reconcile, {
+      params: { id: tour.id },
+      body: {
+        version,
+        toWarehouseId: company.depotId,
+        toCashboxId: fleet.safe.id,
+        counted: {
+          lines: [{ productId: road.can.id, quantity: '85' }],
+          cash: counted,
+          checks: '0',
+        },
+        comment: 'Ventes que le téléphone n’a pas envoyées',
+      },
+    }),
+  );
+  expect(done.reconciliation?.cash).toEqual({ expected: cash, counted, difference: '600.1600' });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
+  const safe = await company.read((tx) => balance(tx, fleet.safe.id));
+  // The float of 2000 had left the safe, which held 50 000.
+  expect(safe).toBe(D('48000').plus(counted).toFixed(4));
+});
+
+it('counts the cash of a van again after its driver closed the day', async () => {
+  const road = await onTheRoad();
+  const { company, fleet, van, tour } = road;
+  await sellCans(road, van, '10');
+  await closeRight(van, '500');
+  await sendAll(van);
+  const { cash } = await held(company, fleet);
+  const counted = D(cash).plus('500').toFixed(4);
+  const { version } = await tourOf(road, tour.id);
+  ok(
+    await company.call(api.vanTours.reconcile, {
+      params: { id: tour.id },
+      body: {
+        version,
+        toWarehouseId: company.depotId,
+        toCashboxId: fleet.safe.id,
+        counted: {
+          lines: [{ productId: road.can.id, quantity: '90' }],
+          cash: counted,
+          checks: '0',
+        },
+        comment: 'Billet retrouvé sous le siège',
+      },
+    }),
+  );
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
+  expect(await company.read((tx) => balance(tx, fleet.safe.id))).toBe(
+    D('48000').plus(counted).toFixed(4),
+  );
 });
 
 it('hands a loaded tour to the phone that replaces a lost one before departure', async () => {
@@ -242,7 +321,7 @@ it('hands a loaded tour to the phone that replaces a lost one before departure',
   await closeRight(van);
   await sendAll(van);
   expect((await reconcile(company, fleet, tour.id)).status).toBe('RECONCILED');
-  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
   expect(await codes(road)).toEqual([]);
 });
 
@@ -256,7 +335,7 @@ it('takes back a loaded tour, and still accepts it when the van had already left
     }),
   );
   expect(cancelled.status).toBe('CANCELLED');
-  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
 
   await sellCans(road, van, '10');
   network.isUp = true;
@@ -374,7 +453,7 @@ it('sells the lot that expires first, and counts each lot by itself', async () =
   expect(await codes(road)).toEqual([]);
   expect((await tourOf(road, tour.id)).reconciliation?.lines).toHaveLength(2);
   expect((await reconcile(company, fleet, tour.id)).status).toBe('RECONCILED');
-  expect(await held(company, fleet)).toEqual({ goods: [] });
+  expect(await held(company, fleet)).toEqual({ goods: [], cash: '0.0000' });
 });
 
 it('takes two vans of one company that come back at the same moment', async () => {
