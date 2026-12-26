@@ -9,6 +9,7 @@ export type * from './ports.js';
 export { commissionFigures, type CommissionFigures } from './repository/commission-figures.js';
 export { salesPrintSources } from './use-cases/print-sources.js';
 export { clientDirectory, uninvoicedDeliveries } from './use-cases/tax-statements.js';
+export { uninvoicedSalesBetween } from './use-cases/uninvoiced.js';
 export { salesDocumentSerializer } from './use-cases/record.js';
 export { createVanSales } from './use-cases/import-van.js';
 export { createSalesSettlement } from './use-cases/settlement.js';

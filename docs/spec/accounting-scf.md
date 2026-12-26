@@ -35,6 +35,9 @@ A company can change any account of this table for the entries to come. A negati
 | Sales | VTE | TVA collectée | 411 | 44571 |
 | Sales | VTE | Consignes d’emballages | 411 | 4196 |
 | Sales | VTE | Rabais accordés par avoir | 709 | 411 |
+| Sales to invoice | OD | Marchandises livrées, à facturer | 418 | 700 |
+| Sales to invoice | OD | Prestations livrées, à facturer | 418 | 706 |
+| Sales to invoice | OD | TVA sur livraisons à facturer | 418 | 4458 |
 | Purchases | ACH | Marchandises achetées, hors taxe | 380 | 401 |
 | Purchases | ACH | Frais et services achetés | 607 (by account) | 401 |
 | Purchases | ACH | TVA déductible | 44566 | 401 |
@@ -94,6 +97,8 @@ A company can change any account of this table for the entries to come. A negati
 
 Each cashbox and bank has its own account under 531 (cashbox), 532 (van), 512 (bank), 517 (CCP) or 511 (checks in the portfolio). Transfers pass through 581, which returns to zero.
 
+**Sales to invoice.** A BL moves its cost to 600 on the day of delivery, but its income is posted with the invoice. Once a month is over, the periods page lists the BLs no invoice covers and proposes one entry on 418, client by client. Nothing is posted until the accountant accepts. Accepting posts the entry on the last day of the month and its reversal on the first day of the next, so that month must be open. A BL still not invoiced a month later is proposed again. If a late BL or an invoice changes the figures after that, only the difference is proposed. Deposits on crates are left out, and so are BLs older than the books. Closing a month does not wait for this entry.
+
 **Stock** is kept as a permanent inventory: a receipt debits 30 against 380, the supplier invoice debits 380, and what stays on 380 is goods received without an invoice, or the opposite. A sale moves its average cost to 600. When a van's cost is known later, it goes to the account of the movement it values.
 
 **G50.** Filing empties the tax accounts of the month into 4455, which then holds what is left to pay. The payment clears 4455.
@@ -145,8 +150,9 @@ Automatic lettrage matches lines with the same document reference first, then an
 
 **Closing the year**
 
-19. Zaki does not write the year-end cut-off: 418 and 408 for documents still to come, 37, 486 and 487. The accountant types them as OD entries.
-20. Depreciation and income tax are typed as well.
+19. Sales delivered and not invoiced are proposed on 418, with their TVA on 4458 although it already falls due with the delivery (section 2.3 of the fiscal rules). Should it go to 44571 instead?
+20. Zaki does not write the rest of the cut-off: 408 for supplier invoices still to come, 37, 486 and 487. The accountant types them as OD entries.
+21. Depreciation and income tax are typed as well.
 
 ## 6. Sources
 

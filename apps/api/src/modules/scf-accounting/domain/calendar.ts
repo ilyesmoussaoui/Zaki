@@ -13,6 +13,11 @@ const monthStart = (date: string, months: number): string => {
   const index = year * 12 + Number.parseInt(date.slice(5, 7), 10) - 1 + months;
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}-01`;
 };
+export function dayAfter(date: string): string {
+  const day = toDate(date);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return toText(day);
+}
 export function dayBefore(date: string): string {
   const day = toDate(date);
   day.setUTCDate(day.getUTCDate() - 1);

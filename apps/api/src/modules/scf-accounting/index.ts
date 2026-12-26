@@ -3,7 +3,7 @@ import type { ScfDeps } from './ports.js';
 import { routes } from './routes.js';
 import { eventHandlers } from './use-cases/facts.js';
 
-export type { PartnerNames, ScfDeps, SubLedgers } from './ports.js';
+export type { PartnerNames, ScfDeps, SubLedgers, UninvoicedSale } from './ports.js';
 export { accountingPreflight } from './preflight.js';
 export { periodLockSerializer } from './use-cases/periods.js';
 

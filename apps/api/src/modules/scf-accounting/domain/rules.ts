@@ -49,6 +49,10 @@ export const DEFAULT_RULES: readonly DefaultRule[] = [
     ['TVA', '411', '44571'],
     ['PACKAGING', '411', '4196'],
     ['DISCOUNT', '709', '411'],
+    // Delivered and not invoiced at the end of a month. The TVA is not claimed by any invoice yet.
+    ['TO_INVOICE_GOODS', '418', '700'],
+    ['TO_INVOICE_SERVICES', '418', '706'],
+    ['TO_INVOICE_TVA', '418', '4458'],
   ]),
   ...group('PURCHASE_DOCUMENT', 'ACH', [
     ['GOODS', '380', '401'],
