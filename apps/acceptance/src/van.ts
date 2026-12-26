@@ -172,12 +172,16 @@ export async function sendAll(van: Van): Promise<void> {
   }
 }
 
-/** Closes the tour with exactly what the phone says the van holds. */
-export async function closeRight({ engine }: Van): Promise<void> {
+/** Closes the tour with what the phone says the van holds, less the cash the driver lost. */
+export async function closeRight({ engine }: Van, lost?: string): Promise<void> {
   const { db } = engine;
   const stock = await db.stock.toArray();
   const state = await db.state.get('device');
-  const { counts } = notes(state?.cash.balance ?? '0');
+  const { counts } = notes(
+    D(state?.cash.balance ?? '0')
+      .minus(lost ?? '0')
+      .toFixed(),
+  );
   const checks = (await db.journal.toArray()).filter((j) => j.method === 'CHECK');
   await closeTour(engine, {
     stock: stock.map((s) => ({ key: s.key, counted: s.onHand })),
@@ -187,7 +191,7 @@ export async function closeRight({ engine }: Van): Promise<void> {
       amount: checks.reduce((sum, j) => sum.plus(j.amount), D('0')).toFixed(),
     },
     odometer: 48_300,
-    reason: '',
+    reason: lost ? 'Billet perdu en route' : '',
   });
 }
 

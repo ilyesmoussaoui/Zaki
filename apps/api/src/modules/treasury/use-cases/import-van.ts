@@ -17,7 +17,7 @@ import { getAccount, positionOf } from '../repository/accounts.js';
 import { movementKind } from '../repository/closings.js';
 import { toDb, toDbDate } from '../repository/convert.js';
 import { recordInstrumentEvent } from './check-status.js';
-import { saveClosing } from './closing.js';
+import { announceClosing, saveClosing } from './closing.js';
 import { createPayment, RULES } from './create-payment.js';
 import { paymentMode } from './plan-payment.js';
 import { recordMovement, type ImportedMovement } from './record-movement.js';
@@ -252,6 +252,7 @@ export async function importClosing(
     },
     data: { closingId: record.id },
   });
+  await announceClosing(tx, record, account.name);
   return {
     anomalies: balance.eq(record.countedBalance)
       ? []
