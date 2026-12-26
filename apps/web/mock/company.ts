@@ -13,7 +13,11 @@ const LOGO = Uint8Array.from(
 /** Every file added so far, for the areas that show one again. */
 export const files = new Map<string, { name: string; mimeType: string; bytes: Uint8Array }>();
 
+/** Set by the company page, followed by the vans. */
+export let vansMaySell = true;
+
 export const company: MockArea = () => {
+  vansMaySell = true;
   const logoFileId = uuid();
   files.set(logoFileId, { name: 'logo.png', mimeType: 'image/png', bytes: LOGO });
   let profile: Answer<typeof api.company.read> = {
@@ -41,6 +45,7 @@ export const company: MockArea = () => {
     cacobatphNumber: null,
     blAuthorizationNo: '114/2026',
     blAuthorizationDate: '2026-02-02',
+    vanIssueMode: 'BL_THEN_FACTURE',
     closingGraceTime: '12:00',
     stampRefundReducesG50: false,
     logoFileId,
@@ -84,6 +89,7 @@ export const company: MockArea = () => {
         Object.entries(changes).filter(([, value]) => value !== undefined),
       );
       profile = { ...profile, ...given, version: version + 1 };
+      vansMaySell = profile.vanIssueMode === 'DIRECT_FACTURE' || profile.blAuthorizationNo !== null;
       return profile;
     }),
     route(api.company.logo, () => found(files.get(profile.logoFileId ?? ''))),

@@ -13,6 +13,7 @@ import { useLocation } from 'wouter';
 import { useAction, useApi } from '../api.js';
 import { useT } from './messages.js';
 import { TODAY_PAGE } from './parts.js';
+import { ReadinessNotice, useReadiness } from './readiness.js';
 
 /** Which van goes out, with whom, where and when. Also changes a tour that is only planned. */
 export function PlanDialog({
@@ -33,6 +34,7 @@ export function PlanDialog({
   const [chosenDriver, setDriverId] = useState<string | null>(tour?.driver.id ?? null);
   const [routeId, setRouteId] = useState(tour?.route?.id ?? '');
   const [date, setDate] = useState(tour?.tourDate ?? firstDate);
+  const readiness = useReadiness(routeId || undefined);
   const free = vans.data?.items.filter((van) => !van.isArchived) ?? [];
   const van = free.find(({ id }) => id === vehicleId);
   const driverId = chosenDriver ?? van?.defaultDriver?.id ?? '';
@@ -131,6 +133,7 @@ export function PlanDialog({
           setRouteId(value === 'none' ? '' : value);
         }}
       />
+      <ReadinessNotice readiness={readiness} />
     </Dialog>
   );
 }

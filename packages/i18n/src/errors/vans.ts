@@ -13,6 +13,8 @@ const fr = {
     'La tournée {tour} est en cours : ce que le téléphone n’a pas encore envoyé serait perdu.',
   'errors.van.device_missing': 'Ce camion n’a pas de téléphone en service.',
   'errors.van.busy': 'La tournée {tour} de ce camion n’est pas terminée.',
+  'errors.van.cannot_sell':
+    'Ce camion ne pourrait rien vendre : l’autorisation de livrer sur bon de livraison manque dans la fiche société.',
   'errors.van.driver_not_ready':
     'Cette personne ne peut pas conduire une tournée : il lui faut le rôle de chauffeur et un compte utilisateur.',
   'errors.van.tour_not_returned':
@@ -31,6 +33,8 @@ export const vansErrorMessages: Catalogs<typeof fr> = {
     'errors.van.device_has_open_tour': 'الجولة {tour} جارية: سيضيع ما لم يرسله الهاتف بعد.',
     'errors.van.device_missing': 'ليس لهذه الشاحنة هاتف في الخدمة.',
     'errors.van.busy': 'لم تنته الجولة {tour} لهذه الشاحنة.',
+    'errors.van.cannot_sell':
+      'لن تتمكن هذه الشاحنة من بيع أي شيء: رخصة التسليم بوصل ناقصة في بيانات الشركة.',
     'errors.van.driver_not_ready': 'لا يمكن لهذا الشخص قيادة جولة: يلزمه دور السائق وحساب مستخدم.',
     'errors.van.tour_not_returned': 'لم يقفل السائق هذه الجولة على هاتفه بعد.',
   },

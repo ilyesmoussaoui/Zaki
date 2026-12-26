@@ -8,6 +8,7 @@ import {
 import { MockProblem, route } from '@zaki/ui/testing';
 import { add, compare, multiply, subtract, sum } from '../src/decimal.js';
 import { packOf, productOf } from './catalog.js';
+import { vansMaySell } from './company.js';
 import { found, nothing, page, uuid, type MockArea } from './kit.js';
 import { at, CLIENTS, day, DEPOT_A, PRODUCTS, TODAY, WAREHOUSES } from './world.js';
 
@@ -461,6 +462,20 @@ export const tours: MockArea = () => [
       ).slice(0, query.limit),
     ),
   ),
+  route(api.vanTours.readiness, ({ query }) => ({
+    document: vansMaySell ? ('BL' as const) : null,
+    refused: (ROUTES.find(({ id }) => id === query.routeId)?.stops ?? []).flatMap((stop) => {
+      const client = found(CLIENTS.find(({ id }) => id === stop.clientId));
+      const reason = client.isBlocked
+        ? ('BLOCKED' as const)
+        : client.isRegular
+          ? null
+          : ('NOT_REGULAR' as const);
+      return reason
+        ? [{ clientId: client.id, name: client.legalName, nameAr: client.legalNameAr, reason }]
+        : [];
+    }),
+  })),
   route(api.vanTours.get, ({ params }) => ({ ...tourOf(params.id) })),
   route(api.vanTours.create, ({ body }) => {
     const created = newTour(

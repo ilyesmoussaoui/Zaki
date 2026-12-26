@@ -23,6 +23,7 @@ Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../..
 
 ## Where things are
 
+- `use-cases/readiness.ts` tells the office, before a van leaves, what its phone would refuse to sell. The rule is `documentTypeFor` in `apps/mobile-van`: change both together.
 - `use-cases/prepare.ts` builds what a phone needs to work alone. Costs and margins are never in it.
 - `use-cases/receive-envelopes.ts` checks what comes back, one transaction per envelope.
 - `use-cases/apply-fact.ts` turns one action into rows of the modules that own them.

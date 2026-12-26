@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { makeSnapshot } from '@zaki/ui/testing';
 import { open } from './helpers.js';
 
 beforeAll(() => {
@@ -31,6 +32,25 @@ describe('the company page', () => {
     await user.keyboard('{F9}');
     expect(await screen.findByText('Le numéro et la date vont ensemble.')).toBeTruthy();
     expect(screen.queryByText('Société enregistrée.')).toBeNull();
+  });
+
+  it('lets the vans invoice only where the subscription has it', async () => {
+    const user = typist();
+    open('/settings/company');
+    await user.click(await screen.findByLabelText(/Les camions remettent une facture/));
+    await user.keyboard('{F9}');
+    expect(await screen.findByText('Société enregistrée.')).toBeTruthy();
+    const box = screen.getByLabelText<HTMLInputElement>(/Les camions remettent une facture/);
+    expect(box.checked).toBe(true);
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull();
+  });
+
+  it('does not mention vans to a company without them', async () => {
+    open('/settings/company', (state) => {
+      state.rights = makeSnapshot({ modules: ['wholesale_core'] });
+    });
+    await screen.findByLabelText('Téléphone');
+    expect(screen.queryByText(/camions/)).toBeNull();
   });
 
   it('refuses a logo too heavy to print, before sending it', async () => {

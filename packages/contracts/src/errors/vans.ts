@@ -16,6 +16,8 @@ export const vansErrors = {
   'van.device_missing': 409,
   /** The earlier tour of this van is not finished. `tour`. */
   'van.busy': 409,
+  /** Neither a BL authorisation nor direct invoicing: the van could sell nothing. */
+  'van.cannot_sell': 409,
   /** `reason`: not a driver, no user account, archived. */
   'van.driver_not_ready': 409,
   /** The phone still holds the day's documents. */

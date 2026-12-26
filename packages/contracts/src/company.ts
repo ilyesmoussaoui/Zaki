@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { endpoint } from './endpoint.js';
 import { fileAnswer } from './files.js';
+import { gated } from './gating.js';
 import { dossier } from './platform.js';
 import { fiscalDate, uuid, version } from './primitives.js';
 
@@ -24,6 +25,10 @@ const settings = z.object({
    */
   blAuthorizationNo: text(80),
   blAuthorizationDate: fiscalDate.nullable(),
+  /** What a van hands over: a delivery note invoiced later, or the invoice itself. */
+  vanIssueMode: gated(z.enum(['BL_THEN_FACTURE', 'DIRECT_FACTURE']), {
+    flag: 'enable_van_direct_invoicing',
+  }),
   /** Until when, the next day, a cash box may stay unclosed. `HH:mm`, Algiers time. */
   closingGraceTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   /** Off unless an accountant confirms a legal basis (fiscal-dz.md, section 6.5). */

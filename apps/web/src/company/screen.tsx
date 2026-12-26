@@ -59,6 +59,7 @@ const draftOf = (profile: Profile) => ({
   ...(Object.fromEntries(TEXTS.map((key) => [key, profile[key] ?? ''])) as Record<TextKey, string>),
   closingGraceTime: profile.closingGraceTime,
   stampRefundReducesG50: profile.stampRefundReducesG50,
+  vanIssueMode: profile.vanIssueMode,
   logoFileId: profile.logoFileId,
 });
 type Draft = ReturnType<typeof draftOf>;
@@ -70,6 +71,7 @@ const settingsOf = (draft: Draft) => ({
   >),
   closingGraceTime: draft.closingGraceTime,
   stampRefundReducesG50: draft.stampRefundReducesG50,
+  vanIssueMode: draft.vanIssueMode,
   logoFileId: draft.logoFileId,
 });
 
@@ -90,7 +92,7 @@ function CompanyForm({ profile }: { profile: Profile }) {
   const body = { ...changes, version: profile.version };
   const form = useFormCheck(api.company.update.body, body);
   const update = useAction(api.company.update, {
-    refresh: [api.company.read, api.company.logo],
+    refresh: [api.company.read, api.company.logo, api.vanTours.readiness],
     onDone: () => {
       toast(t('company.saved'));
     },
@@ -169,6 +171,19 @@ function CompanyForm({ profile }: { profile: Profile }) {
               set({ blAuthorizationDate });
             }}
           />
+          {draft.vanIssueMode && (
+            <div className={FULL}>
+              <CheckField
+                label={t('company.vanInvoices')}
+                hint={t('company.vanInvoicesHint')}
+                disabled={!mayEdit}
+                checked={draft.vanIssueMode === 'DIRECT_FACTURE'}
+                onChange={(invoices) => {
+                  set({ vanIssueMode: invoices ? 'DIRECT_FACTURE' : 'BL_THEN_FACTURE' });
+                }}
+              />
+            </div>
+          )}
         </Part>
         <Part title={t('company.cash')}>
           <TextField

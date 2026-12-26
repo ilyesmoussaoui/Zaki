@@ -58,6 +58,7 @@ const PRO = makeSnapshot({
     'enable_whatsapp_owner_alerts',
     'enable_custom_fields',
     'enable_custom_print_templates',
+    'enable_van_direct_invoicing',
   ],
 });
 const PLANS: Record<string, EntitlementSnapshot> = {

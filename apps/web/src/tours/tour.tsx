@@ -44,6 +44,7 @@ import {
   VanName,
 } from './parts.js';
 import { PlanDialog } from './plan.js';
+import { ReadinessNotice, useReadiness } from './readiness.js';
 
 /** Cashboxes of the office: the ones that ride in the vans are of another kind. */
 export function useOfficeCashboxes() {
@@ -71,6 +72,10 @@ export function TourSheet({ id }: { id: string }) {
       {query.error && <ErrorNotice className="m-5" error={query.error} />}
     </div>
   );
+}
+
+function BeforeLeaving({ tour }: { tour: TourDetail }) {
+  return <ReadinessNotice className="mt-4" readiness={useReadiness(tour.route?.id)} />;
 }
 
 function Sheet({ tour }: { tour: TourDetail }) {
@@ -157,6 +162,7 @@ function Sheet({ tour }: { tour: TourDetail }) {
             </div>
           </div>
           {status !== 'CANCELLED' && <Steps tour={tour} />}
+          {(status === 'PLANNED' || status === 'LOADED') && <BeforeLeaving tour={tour} />}
           {isPhoneLost(tour) && <p className="mt-3 text-stamp">{t('tour.phoneLost')}</p>}
         </div>
         <Visits tour={tour} />
@@ -314,7 +320,9 @@ function Visits({ tour }: { tour: TourDetail }) {
         </Figure>
       </div>
       {tour.visits.length === 0 ? (
-        <EmptyState title={t('visits.none')}>{t('visits.noneHint')}</EmptyState>
+        <EmptyState title={t('visits.none')}>
+          {t(tour.route ? 'visits.emptyRoute' : 'visits.noneHint')}
+        </EmptyState>
       ) : (
         <>
           <Road tall stops={tour.visits.map(({ outcome }) => outcome)} />
