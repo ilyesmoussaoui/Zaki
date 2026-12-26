@@ -69,3 +69,12 @@ it('gives a van without a phone a code to type once', async () => {
   await user.click(await screen.findByRole('button', { name: 'Donner un code' }));
   expect(await screen.findByText('7KQ4M HX29P')).toBeTruthy();
 });
+
+it('starts a sector on its code, and F4 goes to the clients from any field', async () => {
+  const user = userEvent.setup();
+  await open('/tours/vans/routes/new');
+  const code = await screen.findByRole('textbox', { name: 'Code' });
+  expect(document.activeElement).toBe(code);
+  await user.keyboard('S01{F4}');
+  expect(document.activeElement).toBe(screen.getByRole('combobox', { name: /NIF/ }));
+});
