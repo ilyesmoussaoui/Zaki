@@ -106,6 +106,10 @@ async function auditRows(
     UNION ALL
     SELECT record_type, document, record_id::text, sequence_no, detail
       FROM zaki_audit_derived(${tenantId}::uuid, ${dossierId}::uuid)
+     WHERE record_type = ANY (${compared})
+    UNION ALL
+    SELECT record_type, document, record_id::text, sequence_no, detail
+      FROM zaki_audit_returns(${tenantId}::uuid, ${dossierId}::uuid)
      WHERE record_type = ANY (${compared}) ORDER BY document`;
   const [{ found: hasRecords } = { found: false }] = await tx.$queryRaw<{ found: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM isca_chain_entries
