@@ -1,4 +1,4 @@
-import { api, nodes, platform, vanSync, type Endpoint } from '@zaki/contracts';
+import { api, nodes, platform, portal, vanSync, type Endpoint } from '@zaki/contracts';
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
@@ -61,6 +61,7 @@ describe('the application', () => {
       ...declared(platform),
       ...declared(nodes),
       ...declared(vanSync),
+      ...declared(portal),
     ].filter((e) => !pending.has(address(e)) && !onServer.has(address(e)));
     expect(wanted.length).toBeGreaterThan(50);
     expect(bound.map(address).sort()).toEqual(wanted.map(address).sort());
@@ -69,8 +70,13 @@ describe('the application', () => {
 
   it('keeps every address inside the audience it belongs to', () => {
     for (const e of bound) {
-      const [, area = ''] = /^\/(platform|sync|api)\/v1\//.exec(e.path) ?? [];
-      const audience = { platform: 'platform', sync: 'device', api: 'tenant' }[area];
+      const [, area = ''] = /^\/(platform|sync|api|portal)\/v1\//.exec(e.path) ?? [];
+      const audience = {
+        platform: 'platform',
+        sync: 'device',
+        api: 'tenant',
+        portal: 'portal',
+      }[area];
       expect([audience, 'public']).toContain(e.access.audience);
     }
   });
