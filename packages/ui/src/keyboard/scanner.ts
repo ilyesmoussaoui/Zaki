@@ -79,6 +79,9 @@ export function useScanner(onScan: (code: string) => void): void {
     let touched: { field: Field; value: string } | null = null;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      // Nobody scans into a password. A PIN typed quickly would leave as a barcode search.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLInputElement && focused.type === 'password') return;
       const code = detector.push({ key: event.key, code: event.code, time: event.timeStamp });
       if (detector.isStarting) {
         const field = document.activeElement;

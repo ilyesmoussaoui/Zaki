@@ -53,6 +53,19 @@ export interface Day {
   readonly cash: readonly CashRow[];
 }
 
+/**
+ * The first screen of the moment. Once the office has received a finished tour it stops sending
+ * it, but what the driver must hand over stays on screen until the next tour arrives.
+ */
+export function homeOf(
+  state: Pick<DeviceState, 'phase' | 'tourId'> | null,
+  tour: { readonly id: string } | null | undefined,
+): 'ROUTE' | 'RETURNED' | 'LOAD' | 'NONE' {
+  if (state?.phase === 'OPEN') return 'ROUTE';
+  if (state?.phase === 'RETURNED' && (!tour || tour.id === state.tourId)) return 'RETURNED';
+  return tour ? 'LOAD' : 'NONE';
+}
+
 const VanContext = createContext<{ readonly van: Van; readonly day: Day } | null>(null);
 
 export function useVan() {

@@ -30,8 +30,8 @@ interface Layer {
 }
 
 /**
- * Every live key of the page. A deeper or later layer wins a shared key. While a modal scope
- * is mounted, only layers inside it answer.
+ * Every live key of the page. A deeper or later layer wins a shared key, which keeps its place
+ * in the printed bar. While a modal scope is mounted, only layers inside it answer.
  */
 class ShortcutStore {
   #layers: Layer[] = [];
@@ -77,7 +77,6 @@ class ShortcutStore {
       .sort((a, b) => a.depth - b.depth || a.id - b.id);
     for (const layer of ordered) {
       for (const shortcut of layer.shortcuts) {
-        byCombo.delete(shortcut.combo);
         byCombo.set(shortcut.combo, shortcut);
       }
     }

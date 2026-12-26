@@ -122,9 +122,10 @@ export function ToastProvider({
       <div
         ref={stack}
         popover="manual"
+        // In the middle: the corner holds the total and the main button.
         // `h-auto`: a popover is `fit-content` high, which WebKit takes for the height of the window.
         className={cx(
-          'fixed inset-auto end-4 z-50 m-0 h-auto justify-items-end gap-2 overflow-visible border-0 bg-transparent p-0 open:grid',
+          'fixed inset-x-0 top-auto z-50 mx-auto my-0 h-auto w-fit justify-items-center gap-2 overflow-visible border-0 bg-transparent p-0 open:grid',
           className ?? 'bottom-16',
         )}
       >

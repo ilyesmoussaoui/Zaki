@@ -93,6 +93,14 @@ describe('client surface', () => {
     ).toHaveLength(1);
   });
 
+  it('asks for a right on every page, so no menu entry leads to a refusal', () => {
+    const open = CLIENT_SECTIONS.flatMap((section) =>
+      section.pages.filter((page) => !page.permission && !section.permission),
+    );
+    // The published rates have no owner: anyone signed in may read them.
+    expect(open.map((page) => page.path)).toEqual(['/fiscal/rates']);
+  });
+
   it('has a French and an Arabic name for every entry', () => {
     const labels = [
       ...CLIENT_SECTIONS.flatMap((section) => [

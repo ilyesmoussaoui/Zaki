@@ -8,6 +8,7 @@ import {
   problemOf,
   Quantity,
   useScanner,
+  ShortcutScope,
   useShortcuts,
   useToast,
   type LookupColumn,
@@ -16,23 +17,38 @@ import { api, type api as Api } from '@zaki/contracts';
 import { formatQuantity } from '@zaki/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { keyOf } from '@zaki/ui/data';
-import { useDeferredValue, useState, type Ref, type RefObject } from 'react';
+import { useDeferredValue, useRef, useState, type Ref, type RefObject } from 'react';
 import { call, useApi } from '../api.js';
 import { multiply, quotient, round, sum } from '../decimal.js';
 import { useNames } from '../shared/names.js';
 import { useT } from './messages.js';
 
+/** F4 comes back to the partner field from anywhere on the screen, as the key beside it says. */
+function PartnerKey({
+  label,
+  input,
+}: {
+  label: string;
+  input: RefObject<HTMLInputElement | null>;
+}) {
+  useShortcuts([{ combo: 'F4', label, run: () => input.current?.focus() }]);
+  return null;
+}
+
 export function ClientPicker({
+  autoFocus = true,
   onChoose,
   onLeave,
   onCreate,
 }: {
+  autoFocus?: boolean;
   onChoose: (client: Api.ClientSummary) => void;
   onLeave?: () => void;
   onCreate?: (name: string) => void;
 }) {
   const t = useT();
   const name = useNames();
+  const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState('');
   const q = useDeferredValue(typed.trim());
   const found = useApi(
@@ -76,13 +92,17 @@ export function ClientPicker({
   ];
   return (
     <div className="min-w-0">
+      <ShortcutScope>
+        <PartnerKey label={t('client.key')} input={input} />
+      </ShortcutScope>
       <p className="flex items-center gap-2 text-[13px] text-ink2">
         <Kbd combo="F4" />
         {t('client.key')}
       </p>
       <div className="mt-0.5 border-b-2 border-carbon">
         <Lookup
-          autoFocus
+          autoFocus={autoFocus}
+          inputRef={input}
           label={t('client.search')}
           placeholder={t('client.search')}
           typed={typed}
@@ -113,6 +133,7 @@ export function SupplierPicker({
 }) {
   const t = useT();
   const name = useNames();
+  const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState('');
   const q = useDeferredValue(typed.trim());
   const found = useApi(
@@ -122,6 +143,9 @@ export function SupplierPicker({
   );
   return (
     <div className="min-w-0">
+      <ShortcutScope>
+        <PartnerKey label={t('supplier.key')} input={input} />
+      </ShortcutScope>
       <p className="flex items-center gap-2 text-[13px] text-ink2">
         <Kbd combo="F4" />
         {t('supplier.key')}
@@ -129,6 +153,7 @@ export function SupplierPicker({
       <div className="mt-0.5 border-b-2 border-carbon">
         <Lookup
           autoFocus
+          inputRef={input}
           label={t('supplier.search')}
           placeholder={t('supplier.search')}
           typed={typed}

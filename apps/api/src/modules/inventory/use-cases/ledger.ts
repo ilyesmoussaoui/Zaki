@@ -4,6 +4,7 @@ import type { $Enums, TenantTx } from '../../../platform/database/index.js';
 import { AppError, type ValidationScope } from '../../../platform/kernel/index.js';
 import { publishDomainEvent } from '../../../platform/outbox/index.js';
 import { dateColumn, text4, ZERO, type Exact } from '../../catalog-colisage/index.js';
+import { OPERATION_LABELS } from '../domain/labels.js';
 import { costOf, NO_STOCK, type Costing, type CostStep, type CostState } from '../domain/pmp.js';
 import type { InventoryDeps } from '../ports.js';
 import * as repo from '../repository.js';
@@ -257,7 +258,7 @@ async function write(
     payload: {
       date,
       number,
-      label: operation.reason ?? type,
+      label: operation.reason ?? OPERATION_LABELS[type],
       operationType: type,
       reversedType: reverses?.type ?? null,
       valuedType: operation.values ?? null,

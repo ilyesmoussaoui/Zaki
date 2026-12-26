@@ -1,5 +1,5 @@
 import { Prisma, type TenantTx } from '../../platform/database/index.js';
-import { FOLD_FROM, FOLD_TO, dateColumn, fold, likePattern } from './support.js';
+import { dateColumn, fold, foldPattern, likePattern } from './support.js';
 
 const productParts = {
   baseUnit: true,
@@ -18,23 +18,24 @@ export const findProduct = (tx: TenantTx, id: string): Promise<ProductRow | null
 export const findProducts = (tx: TenantTx, ids: readonly string[]): Promise<ProductRow[]> =>
   tx.product.findMany({ where: { id: { in: [...new Set(ids)] } }, include: productParts });
 
-/** Compares folded text on both sides, so `the` finds `Thé` and `احمد` finds `أحمد`. */
-const folded = (column: Prisma.Sql) =>
-  Prisma.sql`translate(lower(coalesce(${column}, '')), ${FOLD_FROM}, ${FOLD_TO})`;
 const wordsOf = (text: string) => fold(text).split(/\s+/).filter(Boolean).slice(0, 8);
+/** Read once for all: joined to each product, the barcodes would be read again for each of them. */
+const hasBarcode = (condition: Prisma.Sql) =>
+  Prisma.sql`p.id = ANY(ARRAY(SELECT k.product_id FROM product_barcodes b
+      JOIN product_packagings k ON k.tenant_id = b.tenant_id AND k.id = b.packaging_id
+     WHERE b.tenant_id = (SELECT zaki_current_tenant()) AND ${condition}))`;
 
-/** Every word must appear somewhere in the reference, a name or a barcode. */
+/**
+ * Every word must appear somewhere in the reference, a name or a barcode. `the` finds `Thé` and
+ * `احمد` finds `أحمد`.
+ */
 export const matchesText = (text: string) =>
   Prisma.join(
-    wordsOf(text).map((word) => {
-      const like = likePattern(word);
-      return Prisma.sql`(${folded(Prisma.sql`p.sku`)} LIKE ${like}
-        OR ${folded(Prisma.sql`p.name_fr`)} LIKE ${like}
-        OR ${folded(Prisma.sql`p.name_ar`)} LIKE ${like}
-        OR EXISTS (SELECT 1 FROM product_packagings k
-                     JOIN product_barcodes b ON b.tenant_id = k.tenant_id AND b.packaging_id = k.id
-                    WHERE k.tenant_id = p.tenant_id AND k.product_id = p.id AND b.code LIKE ${like}))`;
-    }),
+    wordsOf(text).map(
+      (word) =>
+        Prisma.sql`(lower(p.sku || ' ' || p.name_fr || ' ' || coalesce(p.name_ar, '')) ~ ${foldPattern(word)}
+        OR ${hasBarcode(Prisma.sql`b.code LIKE ${likePattern(word)}`)})`,
+    ),
     ' AND ',
   );
 
@@ -45,17 +46,13 @@ export async function searchProducts(
 ): Promise<ProductRow[]> {
   const typed = fold(text.trim());
   if (wordsOf(text).length === 0) return [];
-  const starts = likePattern(typed).slice(1);
+  const starts = `^${foldPattern(typed)}`;
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT p.id FROM products p
      WHERE p.tenant_id = (SELECT zaki_current_tenant()) AND p.status = 'ACTIVE' AND ${matchesText(text)}
-     ORDER BY (lower(p.sku) = ${typed} OR EXISTS (
-                SELECT 1 FROM product_packagings k
-                  JOIN product_barcodes b ON b.tenant_id = k.tenant_id AND b.packaging_id = k.id
-                 WHERE k.tenant_id = p.tenant_id AND k.product_id = p.id AND lower(b.code) = ${typed})) DESC,
-              (lower(p.sku) LIKE ${starts}) DESC,
-              (${folded(Prisma.sql`p.name_fr`)} LIKE ${starts}
-                OR ${folded(Prisma.sql`p.name_ar`)} LIKE ${starts}) DESC,
+     ORDER BY (lower(p.sku) = ${typed} OR ${hasBarcode(Prisma.sql`lower(b.code) = ${typed}`)}) DESC,
+              (lower(p.sku) ~ ${starts}) DESC,
+              (lower(p.name_fr) ~ ${starts} OR lower(coalesce(p.name_ar, '')) ~ ${starts}) DESC,
               p.name_fr, p.id
      LIMIT ${limit}`;
   const order = new Map(rows.map((row, index) => [row.id, index]));

@@ -2,7 +2,7 @@ import { type Locale } from '@zaki/i18n';
 import { LocaleProvider, ToastProvider } from '@zaki/ui';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Redirect, Route, Router, Switch } from 'wouter';
-import { DayProvider, useLive, useVan } from './day.js';
+import { DayProvider, homeOf, useLive, useVan } from './day.js';
 import type { IdentityRow, VanDatabase } from './engine/index.js';
 import { storedLocale, storeLocale } from './language.js';
 import { isOwnerPhone, OWNER_PATH } from './owner/place.js';
@@ -111,10 +111,16 @@ function Unlocked({ db, identity }: { db: VanDatabase; identity: IdentityRow }) 
 
 function Home() {
   const { day } = useVan();
-  if (day.state?.phase === 'OPEN') return <RouteScreen />;
-  const { tour } = day.sections;
-  if (day.state?.phase === 'RETURNED' && day.state.tourId === tour?.id) return <ReturnedScreen />;
-  return tour ? <LoadScreen /> : <NoTourScreen />;
+  switch (homeOf(day.state, day.sections.tour)) {
+    case 'ROUTE':
+      return <RouteScreen />;
+    case 'RETURNED':
+      return <ReturnedScreen />;
+    case 'LOAD':
+      return <LoadScreen />;
+    case 'NONE':
+      return <NoTourScreen />;
+  }
 }
 
 function Screens({ onLock }: { onLock: () => void }) {
