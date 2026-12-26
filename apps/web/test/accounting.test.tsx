@@ -67,6 +67,19 @@ it('proves the balance against the journals and opens the ledger of an account',
   expect(await screen.findByRole('heading', { name: /^411/ })).toBeTruthy();
 });
 
+it('counts the deliveries to invoice only after the accountant accepts', async () => {
+  const user = userEvent.setup();
+  open('/accounting/periods', (state) => (state.rights = portalRights(true)));
+  // The month before the current one is the first that is still open.
+  await user.click((await screen.findAllByRole('button', { pressed: false })).at(-1)!);
+  await user.click(await screen.findByRole('button', { name: 'Passer l’écriture' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toMatch(/334.080,60 DA au compte 418/);
+  await user.click(within(dialog).getByRole('button', { name: 'Passer l’écriture' }));
+  expect(await screen.findByRole('link', { name: /^OD-/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Passer l’écriture' })).toBeNull();
+});
+
 describe('the space of the accountant', () => {
   it('does not exist without its switch', async () => {
     open('/accounting/portal', (state) => (state.rights = portalRights(false)));

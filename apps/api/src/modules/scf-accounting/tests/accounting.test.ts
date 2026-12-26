@@ -222,6 +222,100 @@ describe('automatic posting', () => {
     });
   });
 
+  it('proposes the sales to invoice, posts them once accepted and undoes them the day after', async () => {
+    const other = await w.company();
+    await open(other);
+    const client = await other.partner('Épicerie Belcourt');
+    const january = (await other.ok(api.accountingPeriods.years)).items[0]!.periods[0]!;
+    const params = { id: january.id };
+    const delivered = (number: string, date: string, goodsHt: string, tva: string) => ({
+      id: january.id,
+      number,
+      date,
+      ...client,
+      goodsHt,
+      servicesHt: '0.0000',
+      tva,
+    });
+    const FEBRUARY = { from: '2027-02-01', to: '2027-02-28' };
+    // The one of 2026 is older than the books.
+    w.uninvoiced.push(
+      delivered('BL-0', '2026-12-30', '999.0000', '0.0000'),
+      delivered('BL-1', '2027-01-30', '1000.0000', '190.0000'),
+    );
+    try {
+      const proposal = await other.ok(api.uninvoicedSales.get, { params });
+      expect(proposal).toMatchObject({ state: 'PROPOSED', toPost: '1190.0000', entries: [] });
+      expect(proposal.clients).toMatchObject([{ deliveries: [{ number: 'BL-1' }] }]);
+      expect(await closing(other)).toEqual({});
+      const accept = (toPost: string) => ({ params, body: { toPost } });
+      expect(await other.refused(api.uninvoicedSales.accept, accept('1000.0000'))).toBe(
+        'resource.version_conflict',
+      );
+      const accepted = await other.ok(api.uninvoicedSales.accept, accept('1190.0000'));
+      expect(accepted).toMatchObject({ state: 'ACCEPTED', toPost: '0.0000' });
+      expect(await closing(other)).toEqual({
+        '418': '1190.0000',
+        '4458': '-190.0000',
+        '700': '-1000.0000',
+      });
+      const later = await closing(other, FEBRUARY);
+      expect(Object.values(later).filter((v) => Number(v) !== 0)).toEqual([]);
+      expect(await other.refused(api.uninvoicedSales.accept, accept('0.0000'))).toBe(
+        'resource.version_conflict',
+      );
+
+      // A van comes back with a BL of January: only that one is added.
+      w.uninvoiced.push(delivered('BL-V1-1', '2027-01-31', '200.0000', '38.0000'));
+      const changed = await other.ok(api.uninvoicedSales.get, { params });
+      expect(changed).toMatchObject({ state: 'CHANGED', toPost: '238.0000' });
+      const both = await other.ok(api.uninvoicedSales.accept, accept('238.0000'));
+      expect(both.entries).toHaveLength(2);
+      expect((await closing(other))['418']).toBe('1428.0000');
+
+      // An invoice dated in the month takes them all away again.
+      w.uninvoiced.length = 0;
+      const none = await other.ok(api.uninvoicedSales.get, { params });
+      expect(none).toMatchObject({ state: 'CHANGED', toPost: '-1428.0000' });
+      await other.ok(api.uninvoicedSales.accept, accept('-1428.0000'));
+      expect(Object.values(await closing(other)).filter((v) => Number(v) !== 0)).toEqual([]);
+    } finally {
+      w.uninvoiced.length = 0;
+    }
+  });
+
+  it('proposes nothing before the month is over, and needs the next one open', async () => {
+    const other = await w.company();
+    await open(other);
+    const client = await other.partner('Épicerie Belcourt');
+    const [january, february] = (await other.ok(api.accountingPeriods.years)).items[0]!.periods;
+    w.uninvoiced.push({
+      id: january!.id,
+      number: 'BL-1',
+      date: '2027-01-30',
+      ...client,
+      goodsHt: '100.0000',
+      servicesHt: '0.0000',
+      tva: '0.0000',
+    });
+    try {
+      const view = await other.ok(api.uninvoicedSales.get, { params: { id: february!.id } });
+      expect(view.state).toBe('NONE');
+      const closed = await other.ok(api.accountingPeriods.close, {
+        params: { id: february!.id },
+        body: { version: february!.version },
+      });
+      const accept = { params: { id: january!.id }, body: { toPost: '100.0000' } };
+      expect(await other.refused(api.uninvoicedSales.accept, accept)).toBe(
+        'accounting.period_closed',
+      );
+      expect(closed.status).toBe('CLOSED');
+      expect(await closing(other)).toEqual({});
+    } finally {
+      w.uninvoiced.length = 0;
+    }
+  });
+
   it('numbers each journal by month, without a gap', async () => {
     const { items } = await c.ok(api.journalEntries.list, { query: { limit: '200' } });
     const numbers = items.map((e) => e.number!).sort();
