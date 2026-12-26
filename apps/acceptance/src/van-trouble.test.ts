@@ -201,6 +201,20 @@ it('takes back a loaded tour, and still accepts it when the van had already left
   );
 });
 
+it('announces cash missing from a van like that of any other cashbox', async () => {
+  const { van, company, fleet } = await onTheRoad();
+  await closeRight(van, '500');
+  await sendAll(van);
+  const events = await world.t.sql<{ payload: Record<string, unknown> }>(
+    `SELECT payload FROM outbox_events
+      WHERE tenant_id = $1 AND event_type = 'treasury.day.closed.v1'`,
+    [company.tenantId],
+  );
+  expect(events.map((e) => e.payload)).toMatchObject([
+    { accountId: fleet.vehicle.cashbox.id, difference: '-500.0000', isRounding: false },
+  ]);
+});
+
 it('works a second tour on a day whose cash is closed', async () => {
   const road = await onTheRoad();
   const { company, fleet, van, tour } = road;
