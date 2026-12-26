@@ -208,6 +208,29 @@ describe('an import file', () => {
     });
   });
 
+  it('owes customs without anybody choosing them, and always the same creditor', async () => {
+    const s = await importer();
+    const creditors = [];
+    for (const number of ['D10-1', 'D10-2']) {
+      let file = await s.step(api.importFiles.addInvoice, await s.open(), s.invoice());
+      file = await s.step(
+        api.importFiles.addCharges,
+        file,
+        s.declaration({ partnerId: null, number }),
+      );
+      const paper = file.chargeDocuments[0]?.id;
+      file = await s.step(api.importFiles.postCharges, file, {}, paper);
+      expect(file.chargeDocuments[0]).toMatchObject({
+        status: 'POSTED',
+        partnerName: 'Douanes algériennes',
+      });
+      creditors.push(file.chargeDocuments[0]?.partnerId ?? '');
+    }
+    expect(new Set(creditors).size).toBe(1);
+    // Twice the duties, the contribution, the advance and the TVA of the receipt.
+    expect(await s.owed(creditors[0] ?? '')).toBe('605834.7200');
+  });
+
   it('carries a late charge to the stock left, and the rest to the goods already sold', async () => {
     const s = await importer();
     let file = await s.step(api.importFiles.receive, await ready(s));

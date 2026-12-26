@@ -146,8 +146,9 @@ export function DraftEditor({
   );
   const promotions = allows({ flag: 'enable_promo_free_units' }, access);
   const crates = allows({ module: 'packaging_deposits' }, access);
-  const severalDepots =
-    allows({ module: 'multi_warehouse' }, access) && (warehouses.data?.items.length ?? 0) > 1;
+  // The goods of a van leave it through its tour, not through a sale at the office.
+  const sources = (warehouses.data?.items ?? []).filter((item) => item.kind !== 'VAN');
+  const severalDepots = allows({ module: 'multi_warehouse' }, access) && sources.length > 1;
 
   const mode: Mode = modeOf(header.paymentTerms ?? document?.paymentTerms ?? null);
   const paying = usePayment(type === 'FACTURE' ? document : null, mode, payment);
@@ -514,7 +515,7 @@ export function DraftEditor({
                     value={
                       depotId ?? warehouses.data?.items.find((item) => item.isDefault)?.id ?? ''
                     }
-                    options={(warehouses.data?.items ?? [])
+                    options={sources
                       .filter((item) => !item.isArchived && item.canIssue)
                       .map((item) => ({ value: item.id, label: name(item.name, item.nameAr) }))}
                     onChange={(warehouseId) => {
@@ -651,7 +652,7 @@ export function DraftEditor({
         <ChoiceDialog
           title={t('column.warehouse')}
           current={lines.find(({ key }) => key === depotOf)?.warehouseId ?? depotId ?? undefined}
-          choices={(warehouses.data?.items ?? [])
+          choices={sources
             .filter((item) => !item.isArchived && item.canIssue)
             .map((item) => ({
               key: item.id,

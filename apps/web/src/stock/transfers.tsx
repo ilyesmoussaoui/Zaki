@@ -297,7 +297,8 @@ function TransferEditor({
   const { can } = useSession();
   const [, navigate] = useLocation();
   const depotName = useDepotName();
-  const warehouses = useWarehouses();
+  // A van is loaded and emptied by its tour.
+  const warehouses = useWarehouses().filter((item) => item.kind !== 'VAN');
   const [store] = useState(() => {
     let known = start !== null;
     return new TransferStore(call, start, (document) => {

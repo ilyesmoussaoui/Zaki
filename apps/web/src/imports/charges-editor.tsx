@@ -136,6 +136,10 @@ export function ChargesEditor({ file, paperId }: { file: ImportFile; paperId: st
   const [open, setOpen] = useState<'leave' | 'remove' | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const { container, focusCell } = useCellFocus();
+  const [firstAmount] = useState(customs && !paper ? start.rows[0]?.key : undefined);
+  useEffect(() => {
+    if (firstAmount) focusCell(firstAmount, 'amount');
+  }, [firstAmount, focusCell]);
   const known = useApi(api.exchangeRates.list, {}, { enabled: !customs });
   const rates = useApi(api.legalRates.forDate, {
     query: { date: draft.documentDate ?? algiersDate(new Date()) },

@@ -172,7 +172,8 @@ export function HeaderForm({ file }: { file?: ImportFile }) {
   );
   const currency = known.data?.currencies.find(({ code }) => code === draft.currencyCode);
   const depots = (warehouses.data?.items ?? []).filter(
-    (item) => (!item.isArchived && item.canReceive) || item.id === draft.warehouseId,
+    (item) =>
+      (!item.isArchived && item.canReceive && item.kind !== 'VAN') || item.id === draft.warehouseId,
   );
   return (
     <>

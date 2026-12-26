@@ -215,6 +215,29 @@ export const removeCharges = (
 const proofOf = (document: repo.ChargeDocumentRow) =>
   document.kind === 'CUSTOMS' ? ('CUSTOMS' as const) : ('INVOICE' as const);
 
+/** Its own code, so it is found again whatever the company renames it to. */
+const CUSTOMS_CODE = 'DOUANES';
+/**
+ * Customs are the same creditor for every file, so nobody has to choose them: the first receipt
+ * adds them to the suppliers.
+ */
+async function customsOffice(deps: ImportDeps, tx: TenantTx, at: DossierContext): Promise<string> {
+  const known = await tx.partner.findFirst({ where: { code: CUSTOMS_CODE } });
+  if (!known) {
+    const { id } = await deps.partners.directory.create(tx, at, 'SUPPLIER', {
+      code: CUSTOMS_CODE,
+      legalName: 'Douanes algériennes',
+      legalNameAr: 'الجمارك الجزائرية',
+    });
+    return id;
+  }
+  if (known.archivedAt) {
+    await tx.partner.updateMany({ where: { id: known.id }, data: { archivedAt: null } });
+  }
+  await deps.partners.directory.addRole(tx, known.id, 'SUPPLIER');
+  return known.id;
+}
+
 /** The paper is here: it becomes a debt, its TVA is declared, and nobody may change it any more. */
 export async function postCharges(
   deps: ImportDeps,
@@ -226,7 +249,9 @@ export async function postCharges(
   const v = await deps.audit.begin(tx, inDossier(ctx));
   return change(deps, tx, v, { id, version, while: IN_WORK }, async (file) => {
     const document = known(file, partId, 'ESTIMATE');
-    const { partnerId, number } = document;
+    const { number } = document;
+    const partnerId =
+      document.partnerId ?? (document.kind === 'CUSTOMS' ? await customsOffice(deps, tx, v) : null);
     const documentDate = dateOrNull(document.documentDate);
     if (!partnerId || !number || !documentDate) {
       const missing = [
@@ -267,7 +292,7 @@ export async function postCharges(
     });
     await tx.importChargeDocument.updateMany({
       where: { id: partId },
-      data: { status: 'POSTED', purchaseDocumentId: posted.id },
+      data: { status: 'POSTED', partnerId, purchaseDocumentId: posted.id },
     });
     if (D(posted.tvaInCost).gt(0)) {
       await tx.importCharge.create({

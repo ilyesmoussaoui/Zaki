@@ -380,7 +380,9 @@ export function PurchaseEditor({
     { combo: 'Escape', label: t('action.close'), run: onLeave },
   ]);
 
-  const depots = (warehouses.data?.items ?? []).filter((item) => !item.isArchived);
+  const depots = (warehouses.data?.items ?? []).filter(
+    (item) => !item.isArchived && item.kind !== 'VAN',
+  );
   const depotId =
     header.warehouseId ?? document?.warehouseId ?? depots.find((item) => item.isDefault)?.id ?? '';
   const lotEdited = lines.find(({ key }) => key === lotOf);
