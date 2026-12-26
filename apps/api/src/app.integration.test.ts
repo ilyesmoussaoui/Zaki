@@ -311,6 +311,33 @@ describe('Phase 1, end to end', () => {
     expect(used).toEqual([{ used: String(png.length) }]);
   });
 
+  it('gives the customer the commitment that the vendor signed, and never cleans it away', async () => {
+    const pdf = new TextEncoder().encode('%PDF-1.7 signed by the publisher');
+    const params = { id: tenantId };
+    const query = { appVersion: '1.0.0', issuedOn: '2026-01-05' };
+    const issue = (body: Uint8Array<ArrayBuffer>) =>
+      owner(platform.publisherCommitments.issue, { params, query, body });
+    expect(await failure(issue(new TextEncoder().encode('a text')))).toBe('400 request.invalid');
+    const { id } = await issue(pdf);
+    // The first is final: the customer may already have shown it.
+    expect(await failure(issue(pdf))).toBe('409 resource.already_exists');
+
+    const call = customer.at(two);
+    expect((await call(api.integrity.commitments, {})).items).toEqual([{ id, ...query }]);
+    const read = () => call(api.integrity.commitmentDocument, { params: { id } });
+    expect(await read()).toEqual({
+      name: 'engagement-zaki-1.0.0.pdf',
+      mimeType: 'application/pdf',
+      bytes: pdf,
+    });
+    const cleaning = opened[0]?.modules
+      .flatMap((module) => module.jobs ?? [])
+      .find((job) => job.name === 'files.delete-unregistered');
+    if (!cleaning) throw new Error('The cleaning job is missing');
+    await cleaning.run(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
+    expect((await read()).bytes).toEqual(pdf);
+  });
+
   it('refuses a stale change, half an authorisation and a page disguised as a file', async () => {
     const call = customer.at(one);
     const change = (body: object) =>

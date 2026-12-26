@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { App } from '../app.js';
-import { sealChanges } from '../modules/node-sync/repository.js';
+import { applyChanges, sealChanges } from '../modules/node-sync/repository.js';
 import { dossierContext, newId, type TestDatabase } from '../testing/index.js';
 import { startWorld, type World } from './world.js';
 
@@ -170,6 +170,32 @@ describe('a customer who moves from the cloud to their own server', () => {
     expect(await w.t.db.tenantsWithQueuedPacks()).toEqual([]);
   });
 
+  it('refuses a signed batch that changes what the vendor decides', async () => {
+    const own = { tenant_id: who.tenantId, id: who.dossierId };
+    const node = { tenant_id: who.tenantId, id: serverId, kind: 'LOCAL_SERVER' };
+    const read = `SELECT (SELECT nif FROM dossiers WHERE id = $1) AS nif,
+                         (SELECT count(*)::int FROM sync_nodes WHERE tenant_id = $2) AS nodes`;
+    const before = await w.t.sql(read, [who.dossierId, who.tenantId]);
+    const forged = [
+      { t: 'dossiers', o: 'U', r: { ...own, nif: '001699999999999' } },
+      { t: 'dossiers', o: 'D', r: own },
+      { t: 'sync_nodes', o: 'U', r: { ...node, name: 'Serveur' } },
+      { t: 'sync_nodes', o: 'U', r: { ...node, kind: 'VAN_DEVICE' } },
+      {
+        t: 'sync_nodes',
+        o: 'I',
+        r: { ...node, id: await newId(w.t), code: 'S9', name: 'Pirate', status: 'ACTIVE' },
+      },
+    ];
+    for (const change of forged) {
+      const payload = JSON.stringify([{ s: 1, ...change }]);
+      await expect(
+        w.t.db.withTenant(who, (tx) => applyChanges(tx, who.tenantId, payload)),
+      ).rejects.toThrow('The control plane decides');
+    }
+    expect(await w.t.sql(read, [who.dossierId, who.tenantId])).toEqual(before);
+  });
+
   it('receives the vendor’s changes at the next contact', async () => {
     await w.t.sql(`UPDATE dossiers SET legal_name = 'SPA Client' WHERE tenant_id = $1`, [
       who.tenantId,
@@ -228,6 +254,25 @@ describe('a customer who moves from the cloud to their own server', () => {
     await running.sync();
     await running.sync();
     expect(await w.cloudStore.get(staged.key)).toEqual(bytes);
+  });
+
+  it('receives the publisher’s signed commitment, row and document', async () => {
+    const pdf = Buffer.from('%PDF-1.7 engagement signé');
+    const issued = await w.vendorCall(
+      'POST',
+      `/tenants/${who.tenantId}/publisher-commitments?appVersion=1.0.0&issuedOn=2026-01-05`,
+      pdf,
+    );
+    expect(issued.status).toBe(201);
+    await running.sync();
+    const [row] = await server.t.sql<{ key: string }>(
+      'SELECT document_storage_key AS key FROM publisher_commitments',
+    );
+    expect(await server.store.get(row!.key)).toEqual(pdf);
+    // A document that is here is not asked for again.
+    w.internet.requests.length = 0;
+    await running.sync();
+    expect(w.internet.requests.filter(({ path }) => path.includes('/files/'))).toEqual([]);
   });
 
   it('survives the loss of an answer: the same batch is accepted twice', async () => {

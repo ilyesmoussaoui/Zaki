@@ -28,7 +28,7 @@ export function FileButton({
   /** Extensions, such as `.zaki`. */
   accept: string;
   variant?: 'primary';
-  onFile: (bytes: Uint8Array<ArrayBuffer>) => void;
+  onFile: (bytes: Uint8Array<ArrayBuffer>, name: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -43,7 +43,8 @@ export function FileButton({
           const file = event.target.files?.[0];
           // The same file can be chosen again after a failure.
           event.target.value = '';
-          if (file) void file.arrayBuffer().then((content) => onFile(new Uint8Array(content)));
+          if (file)
+            void file.arrayBuffer().then((content) => onFile(new Uint8Array(content), file.name));
         }}
       />
       <Button {...(variant ? { variant } : {})} busy={busy} onClick={() => input.current?.click()}>

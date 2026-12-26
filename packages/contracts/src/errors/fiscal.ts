@@ -18,6 +18,8 @@ export const fiscalErrors = {
   'fiscal.gap_explanation_required': 409,
   /** The month before is still open, so its credit is not final. `month`. */
   'fiscal.previous_month_open': 409,
+  /** The records of a company are there, but not the chain that protects them. */
+  'audit.chain_missing': 409,
   'audit.chain_not_active': 409,
   /** This server's clock is behind the last legal record. `lastRecordAt`. */
   'audit.clock_behind': 409,

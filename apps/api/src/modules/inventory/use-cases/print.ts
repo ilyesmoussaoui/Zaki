@@ -1,17 +1,26 @@
+import { isOpen, type Gate } from '@zaki/contracts';
 import type { TenantTx } from '../../../platform/database/index.js';
 import type { DossierContext } from '../../../platform/kernel/index.js';
 import { dateOrNull, dateText } from '../../catalog-colisage/index.js';
+import { accessOf } from './access.js';
+import { seenFrom } from './transfers.js';
 
 const SLIPS = {
   INTER_WAREHOUSE: 'TRANSFER',
   VAN_LOADING: 'LOADING',
   VAN_RETURN: 'UNLOADING',
 } as const;
+/** Two modules' papers share one address, so the module is checked here and not on the route. */
+const GATES = {
+  INTER_WAREHOUSE: { module: 'multi_warehouse' },
+  VAN_LOADING: { module: 'cash_van_dsd' },
+  VAN_RETURN: { module: 'cash_van_dsd' },
+} as const satisfies Record<keyof typeof SLIPS, Gate>;
 
 /** A transfer, van loading or van return as the print engine wants it, without the company. */
 export async function stockTransferPrint(tx: TenantTx, ctx: DossierContext, id: string) {
   const row = await tx.stockTransfer.findFirst({
-    where: { id, dossierId: ctx.dossierId },
+    where: { AND: [seenFrom(await accessOf(tx, ctx)), { id, dossierId: ctx.dossierId }] },
     include: {
       fromWarehouse: true,
       toWarehouse: true,
@@ -27,7 +36,7 @@ export async function stockTransferPrint(tx: TenantTx, ctx: DossierContext, id: 
       },
     },
   });
-  if (!row) return null;
+  if (!row || !isOpen(GATES[row.kind], ctx.entitlements)) return null;
   const { tour } = row;
   const [record] = row.stockOperations;
   const place = (at: typeof row.fromWarehouse) => ({

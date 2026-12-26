@@ -72,7 +72,7 @@ async function lotRows(
   warehouseId?: string,
 ): Promise<LotRow[]> {
   const at = inDossier(ctx);
-  const access = await accessOf(tx, at.userId);
+  const access = await accessOf(tx, at);
   if (warehouseId && access && !access.has(warehouseId)) throw notFound();
   const visible = warehouseId ? [warehouseId] : access ? [...access.keys()] : null;
   const stock = lotStockSql(at, [

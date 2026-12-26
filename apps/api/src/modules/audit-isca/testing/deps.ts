@@ -7,6 +7,7 @@ export const nodePem = nodeKey.publicKey.export({ type: 'spki', format: 'pem' })
 
 export const testDeps = (t: TestDatabase, over: Partial<Deps> = {}): Deps => ({
   db: t.db,
+  store: { get: () => Promise.resolve(null) },
   own: { kind: 'CLOUD' },
   sealKey: nodeKey.privateKey,
   serializers: [],

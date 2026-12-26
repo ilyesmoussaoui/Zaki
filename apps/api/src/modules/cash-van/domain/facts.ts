@@ -207,6 +207,8 @@ const treasuryTransaction = z.object({
   userId: uuid,
 }) satisfies z.ZodType<TreasuryTransactionRecord>;
 
+export type MoneyFact = z.output<typeof treasuryTransaction>;
+
 const dailyClosing = z.object({
   ...owner,
   nodeId: uuid,

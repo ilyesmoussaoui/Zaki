@@ -154,6 +154,27 @@ describe('the proof', () => {
     expect(await screen.findAllByText('Karim Benali', { selector: 'td bdi' })).toHaveLength(2);
   });
 
+  it('hands over the commitment signed by the publisher', async () => {
+    const user = userEvent.setup();
+    const names: string[] = [];
+    const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }),
+    );
+    open('/fiscal/integrity');
+    const button = { name: 'Télécharger l’engagement de la version 1.0.0' };
+    await user.click(await screen.findByRole('button', button));
+    await waitFor(() => {
+      expect(names).toEqual(['engagement-zaki-1.0.0.pdf']);
+    });
+    save.mockRestore();
+  });
+
   it('finds a printed document by its hash', async () => {
     const user = userEvent.setup();
     open('/fiscal/integrity');

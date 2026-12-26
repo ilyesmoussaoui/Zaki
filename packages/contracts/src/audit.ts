@@ -140,6 +140,26 @@ export const integrity = {
       occurredAt: instant,
     }),
   }),
+  /** What the software publisher signed for this customer, newest first. */
+  commitments: endpoint({
+    id: 'integrity.commitments',
+    method: 'GET',
+    path: '/api/v1/integrity/commitments',
+    access: { ...read, allowedUntil: 'ARCHIVED' },
+    response: z.object({
+      items: z.array(z.object({ id: uuid, appVersion: z.string(), issuedOn: fiscalDate })),
+    }),
+  }),
+  /** The signed PDF. Not found on a customer's own server until it has reached the cloud once. */
+  commitmentDocument: endpoint({
+    id: 'integrity.commitmentDocument',
+    method: 'GET',
+    path: '/api/v1/integrity/commitments/:id/document',
+    access: { ...read, allowedUntil: 'ARCHIVED' },
+    params: idParams,
+    response: fileAnswer,
+    download: true,
+  }),
 };
 
 export const auditPack = z.object({

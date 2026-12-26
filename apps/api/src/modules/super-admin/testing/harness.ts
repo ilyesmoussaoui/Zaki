@@ -3,6 +3,7 @@ import type { PlatformRole } from '@zaki/contracts';
 import { createMemoryCache, type Cache } from '../../../platform/cache/index.js';
 import { buildServer } from '../../../platform/http/index.js';
 import { AppError, type PlatformIdentity } from '../../../platform/kernel/index.js';
+import type { ObjectStore } from '../../../platform/storage/index.js';
 import { createTestDatabase, newId } from '../../../testing/index.js';
 import {
   createCloudEntitlements,
@@ -18,6 +19,19 @@ const PUBLIC_URL = 'https://app.zaki.test';
 export function keyPair() {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   return { privateKey, publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }).toString() };
+}
+
+/** Files kept in memory. */
+function memoryStore(): ObjectStore {
+  const kept = new Map<string, Buffer>();
+  return {
+    put: async (key, bytes) => void kept.set(key, Buffer.from(bytes)),
+    get: async (key) => kept.get(key) ?? null,
+    delete: async (key) => void kept.delete(key),
+    async *olderThan() {
+      // Nothing here is old.
+    },
+  };
 }
 
 /** The whole path of a request: HTTP, roles, input, use case, and PostgreSQL with its policies. */
@@ -71,7 +85,8 @@ export async function startSuperAdmin(startAt = '2026-06-15T09:00:00Z') {
         if (code !== GOOD_CODE) throw new AppError('auth.invalid_credentials');
       },
     },
-    config: { publicUrl: PUBLIC_URL, cloudNode: nodeKey },
+    config: { publicUrl: PUBLIC_URL, cloudNode: nodeKey, version: '1.0.0' },
+    store: memoryStore(),
   });
 
   const people = new Map<string, PlatformIdentity>();
@@ -110,13 +125,14 @@ export async function startSuperAdmin(startAt = '2026-06-15T09:00:00Z') {
     const call = async (
       method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
       url: string,
-      body?: object,
+      body?: object | Buffer,
     ) => {
       const response = await server.inject({
         method,
         url: `/platform/v1${url}`,
         cookies: { as: id },
         ...(body && { payload: body }),
+        ...(Buffer.isBuffer(body) && { headers: { 'content-type': 'application/octet-stream' } }),
       });
       return {
         status: response.statusCode,
