@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { formatAmount } from '@zaki/i18n';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { PURCHASES } from '../mock/purchasing.js';
+import { compare } from '../src/decimal.js';
 import { open } from './helpers.js';
 
 const cashier = () => userEvent.setup({ delay: 20 });
@@ -27,27 +27,38 @@ describe('a payment', () => {
   });
 
   it('settles the invoice it was opened from, not the oldest one', async () => {
-    const invoice = PURCHASES.find(({ supplierNumber }) => supplierNumber === '1187/2026')!;
-    const older = { ...invoice, id: crypto.randomUUID(), number: 'FF-OLD', dueDate: '2020-01-01' };
-    PURCHASES.push(older);
-    onTestFinished(() => void PURCHASES.splice(PURCHASES.indexOf(older), 1));
-    const user = cashier();
-    open(`/treasury/payments/new?supplier=${invoice.supplierId}&document=${invoice.id}`);
-    expect((await screen.findByRole<HTMLInputElement>('radio', { name: 'Au choix' })).checked).toBe(
-      true,
+    const older = PURCHASES.find(
+      (doc) =>
+        doc.type === 'FACTURE_FOURNISSEUR' &&
+        doc.status === 'VALIDATED' &&
+        compare(doc.netPayable, doc.settledAmount) > 0,
     );
-    const shown = (amount: string) =>
-      new RegExp(`^${formatAmount(amount).replaceAll(/\s/g, '\\s')}$`);
-    // The payment follows it, and the older one receives nothing: its share is a dash.
-    const row = (await screen.findByText(invoice.number!)).closest('[role=row], tr')!;
-    await waitFor(() => {
-      expect(within(row as HTMLElement).getAllByText(shown(invoice.netPayable))).toHaveLength(3);
-    });
-    expect(screen.getByText('FF-OLD').closest('[role=row], tr')?.textContent).toMatch(/–$/);
-    // Less money than the invoice: it goes to that invoice all the same.
+    if (!older) throw new Error('The sample needs an open supplier invoice.');
+    const asked = {
+      ...older,
+      id: '01940000-0000-7000-9000-00000000f10a',
+      number: 'FF-TEST-F10',
+      dueDate: '2099-01-01',
+    };
+    PURCHASES.push(asked);
+    const user = cashier();
+    open(`/purchases/invoices/${asked.id}`);
+    await screen.findAllByText(asked.number);
     await user.keyboard('{F10}');
-    await user.keyboard('5000');
-    expect(await within(row as HTMLElement).findByText(/^5\s000,00$/)).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Au choix' })).toHaveProperty('checked', true);
+    });
+    const settled = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => [row.textContent.includes(asked.number), /–$/.test(row.textContent)]);
+    expect(settled().filter(([isAsked, isEmpty]) => isAsked === isEmpty)).toEqual([]);
+    expect(settled()[0]?.[0]).toBe(true);
+    // A part payment stays on that invoice.
+    await user.type(screen.getByLabelText('Montant'), '1000');
+    await screen.findAllByText(/^1\s000,00$/);
+    expect(settled().filter(([isAsked, isEmpty]) => isAsked === isEmpty)).toEqual([]);
   });
 
   it('will not record a cheque without its number and its bank', async () => {

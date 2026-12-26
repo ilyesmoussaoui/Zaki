@@ -80,7 +80,7 @@ export function Road({
   return (
     <div
       role="img"
-      aria-label={t('visits.of', { done, planned: marks.length })}
+      aria-label={t('visits.of', { count: done, planned: marks.length })}
       className={cx(
         'flex w-full',
         marks.length > 40 ? 'gap-px' : 'gap-[3px]',
