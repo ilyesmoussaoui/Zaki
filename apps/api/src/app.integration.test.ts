@@ -224,8 +224,8 @@ describe('Phase 1, end to end', () => {
     expect(await failure(vendor.at(one)(api.session.me, {}))).toBe('401 auth.unauthenticated');
   });
 
-  const switchLots = async (state: 'ON' | 'OFF') => {
-    const change = { modules: { batch_fefo: { state } } };
+  const switchLots = (state: 'ON' | 'OFF') => grant({ modules: { batch_fefo: { state } } });
+  const grant = async (change: object) => {
     const params = { id: tenantId };
     const { previewToken } = await owner(platform.entitlements.preview, { params, body: change });
     await owner(platform.entitlements.apply, {
@@ -309,6 +309,27 @@ describe('Phase 1, end to end', () => {
       [tenantId],
     );
     expect(used).toEqual([{ used: String(png.length) }]);
+  });
+
+  it('lets the company choose what its vans hand over only once the vendor opened it', async () => {
+    const call = customer.at(one);
+    const choose = async (mode: 'BL_THEN_FACTURE' | 'DIRECT_FACTURE') => {
+      const { version } = await call(api.company.read, {});
+      return call(api.company.update, { body: { version, vanIssueMode: mode } });
+    };
+    expect(await call(api.company.read, {})).not.toHaveProperty('vanIssueMode');
+    expect(await failure(choose('DIRECT_FACTURE'))).toMatch(/^4/);
+
+    await grant({
+      modules: { cash_van_dsd: { state: 'ON' } },
+      flags: { enable_van_direct_invoicing: { state: 'ON' } },
+    });
+    await expect
+      .poll(async () => (await call(api.company.read, {})).vanIssueMode, { timeout: 5000 })
+      .toBe('BL_THEN_FACTURE');
+    expect((await choose('DIRECT_FACTURE')).vanIssueMode).toBe('DIRECT_FACTURE');
+    const back = await choose('BL_THEN_FACTURE');
+    expect(back.vanIssueMode).toBe('BL_THEN_FACTURE');
   });
 
   it('gives the customer the commitment that the vendor signed, and never cleans it away', async () => {

@@ -49,6 +49,7 @@ export async function readCompany(
     cacobatphNumber: row.cacobatphNumber,
     blAuthorizationNo: row.blAuthorizationNo,
     blAuthorizationDate: day(row.blAuthorizationDate),
+    vanIssueMode: row.vanIssueMode,
     closingGraceTime: row.closingGraceTime,
     stampRefundReducesG50: row.stampRefundReducesG50,
     logoFileId: row.logoFileId,

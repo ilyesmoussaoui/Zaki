@@ -29,6 +29,38 @@ describe('today’s tours', () => {
   });
 });
 
+it('names the client who will not be able to buy, before the van leaves', async () => {
+  const user = person();
+  open('/tours/today');
+  await user.click(await screen.findByRole('link', { name: /03390-123-35/ }));
+  expect(
+    await screen.findByText('1 client du secteur ne pourra pas acheter au camion'),
+  ).toBeTruthy();
+  const link = screen.getByRole('link', { name: 'SARL Marché du Port' });
+  expect(link.getAttribute('href')).toMatch(/^\/clients\/directory\/.+back=%2Ftours%2Ftoday/);
+});
+
+it('does not load a van that could sell nothing, and leads to the missing authorisation', async () => {
+  // jsdom has no object URLs, and the company page shows a logo.
+  URL.createObjectURL = () => 'blob:sample';
+  URL.revokeObjectURL = () => undefined;
+  const user = person();
+  open('/settings/company');
+  await user.clear(await screen.findByLabelText('N° d’autorisation'));
+  await user.clear(screen.getByLabelText('Date de l’autorisation'));
+  await user.keyboard('{Tab}{F9}');
+  await screen.findByText('Société enregistrée.');
+  await user.click(screen.getByRole('link', { name: 'Tournées' }));
+  await user.click(await screen.findByRole('link', { name: 'Tournées du jour' }));
+  await user.click(await screen.findByRole('link', { name: /03390-123-35/ }));
+  expect(await screen.findByText('Aucune vente possible au camion')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: /Charger/ }));
+  await screen.findByRole('heading', { name: /Bon de chargement/ });
+  const link = await screen.findByRole('link', { name: 'Ouvrir la fiche société' });
+  expect(link.getAttribute('href')).toBe('/settings/company');
+  expect(screen.queryByRole('button', { name: /F9/ })).toBeNull();
+});
+
 it('loads a planned van without the mouse, from its usual slip or line by line', async () => {
   const user = person();
   const { requests } = open('/tours/loadings');

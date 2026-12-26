@@ -46,6 +46,7 @@ import { useWarehouses } from '../stock/use-warehouses.js';
 import { PrintAction } from '../shared/printing.js';
 import { useT } from './messages.js';
 import { LOADINGS, MOVED, TODAY_PAGE, TourChip, VanName } from './parts.js';
+import { ReadinessNotice, useReadiness } from './readiness.js';
 import { useOfficeCashboxes } from './tour.js';
 
 export function Loadings() {
@@ -211,6 +212,7 @@ function LoadEditor({ tour }: { tour: TourDetail }) {
   const entry = useRef<HTMLInputElement>(null);
   const { container, focusCell } = useCellFocus();
   const nextUnit = useNextUnit();
+  const readiness = useReadiness(tour.route?.id);
   useLeave(`${TODAY_PAGE}/${tour.id}`);
 
   const from = depot || (depots.find((item) => item.isDefault) ?? depots[0])?.id || '';
@@ -426,6 +428,7 @@ function LoadEditor({ tour }: { tour: TourDetail }) {
             />
           )}
         </div>
+        <ReadinessNotice readiness={readiness} className="mx-5 mb-4" />
         {load.error && <ErrorNotice error={load.error} />}
         <EntryGrid
           label={t('load.title')}
@@ -458,9 +461,11 @@ function LoadEditor({ tour }: { tour: TourDetail }) {
         />
         {lines.some(isShort) && <p className="px-5 py-3 text-warn">{t('load.short')}</p>}
       </Workspace>
-      <PrimaryAction busy={load.isPending} onRun={run}>
-        {t('load.ship')}
-      </PrimaryAction>
+      {readiness?.document !== null && (
+        <PrimaryAction busy={load.isPending} onRun={run}>
+          {t('load.ship')}
+        </PrimaryAction>
+      )}
     </>
   );
 }

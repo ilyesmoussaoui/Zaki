@@ -5,6 +5,7 @@ import type { CashVanDeps } from './ports.js';
 import { listAnomalies, resolveAnomaly } from './use-cases/anomalies.js';
 import { enrolDevice, inviteDevice, retryDevice, withdrawDevice } from './use-cases/devices.js';
 import { prepareTour } from './use-cases/prepare.js';
+import { readReadiness } from './use-cases/readiness.js';
 import { receiveEnvelopes } from './use-cases/receive-envelopes.js';
 import { reconcileTour } from './use-cases/reconcile.js';
 import { createRoute, listRoutes, readRoute, updateRoute } from './use-cases/routes.js';
@@ -64,6 +65,9 @@ export function cashVanRoutes(deps: CashVanDeps): Route[] {
     ),
 
     route(api.vanTours.list, ({ query }, ctx) => work(ctx, (tx) => listTours(tx, ctx, query))),
+    route(api.vanTours.readiness, ({ query }, ctx) =>
+      work(ctx, (tx) => readReadiness(tx, ctx, query.routeId)),
+    ),
     route(api.vanTours.get, ({ params }, ctx) => work(ctx, (tx) => readTour(tx, ctx, params.id))),
     routeOnce(api.vanTours.create, ({ body }, ctx, tx) => createTour(deps, tx, ctx, body)),
     route(api.vanTours.update, ({ params, body }, ctx) =>

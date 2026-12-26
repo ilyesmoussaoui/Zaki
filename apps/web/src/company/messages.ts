@@ -34,6 +34,9 @@ const fr = {
   'company.blDate': 'Date de l’autorisation',
   'company.blBoth': 'Le numéro et la date vont ensemble.',
   'company.blFuture': 'Cette date est dans le futur.',
+  'company.vanInvoices': 'Les camions remettent une facture',
+  'company.vanInvoicesHint':
+    'Sinon ils remettent un bon de livraison, facturé ensuite au bureau. Une facture ne demande pas d’autorisation.',
   'company.cash': 'Caisse et timbre',
   'company.closing': 'Clôture au plus tard à',
   'company.closingHint': 'Le lendemain. Après cette heure, une caisse non clôturée est signalée.',
@@ -78,6 +81,9 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'company.blDate': 'تاريخ الرخصة',
   'company.blBoth': 'الرقم والتاريخ متلازمان.',
   'company.blFuture': 'هذا التاريخ في المستقبل.',
+  'company.vanInvoices': 'تسلّم الشاحنات فاتورة',
+  'company.vanInvoicesHint':
+    'وإلا سلّمت وصل تسليم يُفوتر لاحقا في المكتب. الفاتورة لا تحتاج إلى رخصة.',
   'company.cash': 'الصندوق والطابع',
   'company.closing': 'آخر أجل للإقفال',
   'company.closingHint': 'في اليوم الموالي. بعد هذه الساعة يُنبَّه إلى كل صندوق غير مقفل.',

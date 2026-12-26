@@ -30,6 +30,7 @@ import {
   type TourParts,
 } from '../repository/tours.js';
 import { cashOf, lockVehicle } from '../repository/vehicles.js';
+import { vanDocument } from './readiness.js';
 
 const costs = (ctx: TenantContext) => ({ showsCosts: ctx.can('inventory.cost.read') });
 
@@ -204,6 +205,7 @@ export async function loadTour(
 ): Promise<TourDetail> {
   const company = inDossier(ctx);
   const planned = await findTour(tx, company, id);
+  if (!(await vanDocument(tx, ctx))) throw new AppError('van.cannot_sell');
   const vehicle = await lockVehicle(tx, company, planned.vehicleId);
   const [busy] = vehicle.vanTours;
   if (busy) throw new AppError('van.busy', { params: { tour: busy.number } });

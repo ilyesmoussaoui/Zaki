@@ -412,7 +412,32 @@ export const tourDetail = tourSummary.extend({
 });
 export type TourDetail = z.infer<typeof tourDetail>;
 
+/** Whether the vans may sell, and which clients of a sector they may not sell to. */
+export const vanReadiness = z.object({
+  /** Null: without the BL authorisation or direct invoicing, no sale is possible at all. */
+  document: z.enum(['BL', 'FACTURE']).nullable(),
+  /** Clients that the phone will refuse, whatever they ask for. Empty without a sector. */
+  refused: z.array(
+    z.object({
+      clientId: uuid,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      reason: z.enum(['BLOCKED', 'TVA_EXEMPT', 'NOT_REGULAR', 'IDENTITY_INCOMPLETE']),
+    }),
+  ),
+});
+export type VanReadiness = z.infer<typeof vanReadiness>;
+
 export const vanTours = {
+  /** Asked by the office before a tour is planned or loaded. The phone finds out too late. */
+  readiness: endpoint({
+    id: 'vanTours.readiness',
+    method: 'GET',
+    path: '/api/v1/van-tours/readiness',
+    access: { ...office('van.tour.read'), allowedUntil: 'READ_ONLY' },
+    query: z.strictObject({ routeId: uuid.optional() }),
+    response: vanReadiness,
+  }),
   list: endpoint({
     id: 'vanTours.list',
     method: 'GET',
