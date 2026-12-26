@@ -22,7 +22,14 @@ describe('the paper of a sale', () => {
       number: null,
       proof: null,
       buyer: { legalName: client.legalName, nif: client.nif },
-      lines: [{ description: 'Eau minérale 1,5 L', quantity: '10.0000' }],
+      lines: [
+        {
+          description: 'Eau minérale 1,5 L',
+          quantity: '10.0000',
+          packagingLabel: 'Bouteille',
+          packagingLabelAr: 'قارورة',
+        },
+      ],
       netPayable: '1190.0000',
     });
     const delivery = ok(await c.validate(draft)).document;

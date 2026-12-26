@@ -210,6 +210,7 @@ const fr = {
   'close.text': 'Le reste ne sera pas livré et le stock réservé redevient disponible.',
 
   'recap.title': 'Facture récapitulative',
+  'recap.of': 'Livraisons de {month}',
   'recap.hint':
     'Une seule facture pour les bons de livraison d’un client régulier, une fois le mois terminé.',
   'recap.month': 'Mois',
@@ -427,6 +428,7 @@ export const { catalogs, useT } = defineAreaMessages(fr, {
   'close.text': 'لن يُسلم الباقي ويعود المخزون المحجوز متاحا.',
 
   'recap.title': 'فاتورة إجمالية',
+  'recap.of': 'تسليمات {month}',
   'recap.hint': 'فاتورة واحدة لوصولات تسليم زبون منتظم، بعد انتهاء الشهر.',
   'recap.month': 'الشهر',
   'recap.none': 'لا وصولات تسليم تنتظر الفوترة في هذا الشهر.',

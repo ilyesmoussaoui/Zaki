@@ -12,7 +12,7 @@ import {
 import { readCustomFields } from '../../custom-fields/index.js';
 import { fromDbDate, fromNullableDate, toDbDate } from '../domain/calendar.js';
 import { exposureView } from '../domain/credit.js';
-import { D, owedOf, sum, text4, ZERO, type Money } from '../domain/money.js';
+import { D, owedOf, round2, sum, text4, ZERO, type Money } from '../domain/money.js';
 import { requireClient, termsOf, type ClientRow } from '../repository/clients.js';
 import {
   listDocuments,
@@ -211,8 +211,8 @@ export function viewUseCases(deps: SalesDeps) {
   function resultOf(document: DocumentRow, costs: ReadonlyMap<string, LineCost>) {
     if (document.status === 'VALIDATED') {
       return {
-        costTotal: document.costTotal?.toFixed(4) ?? null,
-        marginTotal: document.marginTotal?.toFixed(4) ?? null,
+        costTotal: document.costTotal && text4(round2(D(document.costTotal))),
+        marginTotal: document.marginTotal && text4(round2(D(document.marginTotal))),
       };
     }
     const goods = document.salesDocumentLines.filter((line) => line.product?.kind === 'GOODS');
@@ -221,7 +221,7 @@ export function viewUseCases(deps: SalesDeps) {
       return unit ? [unit.times(D(line.quantity))] : [];
     });
     if (known.length < goods.length) return { costTotal: null, marginTotal: null };
-    const cost = sum(known);
+    const cost = round2(sum(known));
     return { costTotal: text4(cost), marginTotal: text4(D(document.totalHt).minus(cost)) };
   }
 
