@@ -413,7 +413,7 @@ describe('a server without internet', () => {
     const [dossier] = await server.t.sql('SELECT legal_name FROM dossiers');
     expect(dossier).toEqual({ legal_name: 'SNC Usb' });
     const status = await site.inject({ method: 'GET', url: '/api/v1/server-sync' });
-    expect(status.json()).toMatchObject({ side: 'SERVER', server: { code: 'S1' } });
+    expect(status.json()).toMatchObject({ sync: { side: 'SERVER', server: { code: 'S1' } } });
     await site.close();
     w.internet.isUp = true;
   }, 60_000);

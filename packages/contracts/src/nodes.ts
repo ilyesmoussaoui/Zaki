@@ -115,25 +115,28 @@ const backupReport = z.object({
   failed: z.boolean(),
 });
 
+/** How the customer's server and the cloud's copy of it stand. */
+const syncStatus = z.object({
+  /** SERVER: this is the customer's server. COPY: this is the cloud's read-only copy. */
+  side: z.enum(['SERVER', 'COPY']),
+  state: syncState,
+  server: z.object({ code: z.string(), name: z.string() }),
+  lastContactAt: instant.nullable(),
+  /** Changes that the cloud does not have yet. Unknown on the copy. */
+  waitingChanges: z.int().nullable(),
+  waitingFiles: z.int(),
+  problem: z.object({ code: z.string(), detail: z.string().nullable() }).nullable(),
+  backup: backupReport.nullable(),
+});
+
 export const serverSync = {
-  /** For everybody: a small sign in the header. 404 for a customer who works in the cloud. */
+  /** For everybody: a small sign in the header. Null for a customer who works in the cloud. */
   read: endpoint({
     id: 'serverSync.read',
     method: 'GET',
     path: '/api/v1/server-sync',
     access: { audience: 'tenant', allowedUntil: 'ARCHIVED' },
-    response: z.object({
-      /** SERVER: this is the customer's server. COPY: this is the cloud's read-only copy. */
-      side: z.enum(['SERVER', 'COPY']),
-      state: syncState,
-      server: z.object({ code: z.string(), name: z.string() }),
-      lastContactAt: instant.nullable(),
-      /** Changes that the cloud does not have yet. Unknown on the copy. */
-      waitingChanges: z.int().nullable(),
-      waitingFiles: z.int(),
-      problem: z.object({ code: z.string(), detail: z.string().nullable() }).nullable(),
-      backup: backupReport.nullable(),
-    }),
+    response: z.object({ sync: syncStatus.nullable() }),
   }),
   /** The vendor's update file from a USB key: a new licence, legal rates and company identity. */
   importUpdate: endpoint({

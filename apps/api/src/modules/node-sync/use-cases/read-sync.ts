@@ -1,14 +1,14 @@
 import type { nodes } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { Database } from '../../../platform/database/index.js';
-import { AppError, type TenantContext } from '../../../platform/kernel/index.js';
+import type { TenantContext } from '../../../platform/kernel/index.js';
 import type { NodeFolder } from '../node-folder.js';
 import { waiting } from '../repository.js';
 
-type SyncView = z.input<typeof nodes.serverSync.read.response>;
+type SyncView = z.input<typeof nodes.serverSync.read.response>['sync'];
 const OFFLINE_AFTER_MS = 10 * 60_000;
 
-/** Where the synchronisation stands, on the customer's server or on the cloud's copy. */
+/** Where the synchronisation stands, on the customer's server or on the cloud's copy. Null without a server. */
 export async function readSync(
   deps: { readonly db: Database; readonly folder: Pick<NodeFolder, 'backup'> | null },
   ctx: TenantContext,
@@ -18,7 +18,7 @@ export async function readSync(
     row: await tx.replicationTenant.findUnique({ where: { tenantId }, include: { node: true } }),
     left: await waiting(tx, tenantId),
   }));
-  if (!row) throw new AppError('resource.not_found');
+  if (!row) return null;
   const report = row.report as Partial<nodes.ServerReport> | null;
   const isServer = row.mode === 'SOURCE';
   const waitingChanges = isServer ? left.changes : (report?.waitingChanges ?? null);

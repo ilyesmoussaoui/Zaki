@@ -72,7 +72,9 @@ export function createCloudNodes(deps: CloudDeps): ApiModule {
         receiveFile(deps, ctx, params.id, body.content),
       ),
       route(serverLink.readFile, ({ params }, ctx) => sendFileContent(deps, ctx, params.id)),
-      route(serverSync.read, (_, ctx) => readSync({ db: deps.db, folder: null }, ctx)),
+      route(serverSync.read, async (_, ctx) => ({
+        sync: await readSync({ db: deps.db, folder: null }, ctx),
+      })),
     ],
   };
 }
@@ -97,7 +99,7 @@ export function createServerNode(deps: ActiveDeps): ApiModule {
           activation: null,
         };
       }),
-      route(serverSync.read, (_, ctx) => readSync(deps, ctx)),
+      route(serverSync.read, async (_, ctx) => ({ sync: await readSync(deps, ctx) })),
       route(serverSync.importUpdate, ({ body }, ctx) => importUpdate(deps, body, ctx.now)),
     ],
     jobs: [{ name: 'node-sync.exchange', everySeconds: 5, run: (now) => sync.run(now) }],

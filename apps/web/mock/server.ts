@@ -52,17 +52,19 @@ export const server: MockArea = () => {
     })),
     route(nodes.serverSync.read, () => {
       const kind = kindOf();
-      if (kind === 'cloud') throw new MockProblem('resource.not_found');
+      if (kind === 'cloud') return { sync: null };
       const isOffline = kind === 'offline';
       return {
-        side: kind === 'copy' ? ('COPY' as const) : ('SERVER' as const),
-        state: isOffline ? ('OFFLINE' as const) : ('UP_TO_DATE' as const),
-        server: { code: 'S2', name: 'Serveur du dépôt' },
-        lastContactAt: ago(isOffline ? 340 : 1),
-        waitingChanges: kind === 'copy' ? null : isOffline ? 128 : 0,
-        waitingFiles: 0,
-        problem: null,
-        backup: { at: ago(700), sizeBytes: 48_200_000, failed: false },
+        sync: {
+          side: kind === 'copy' ? ('COPY' as const) : ('SERVER' as const),
+          state: isOffline ? ('OFFLINE' as const) : ('UP_TO_DATE' as const),
+          server: { code: 'S2', name: 'Serveur du dépôt' },
+          lastContactAt: ago(isOffline ? 340 : 1),
+          waitingChanges: kind === 'copy' ? null : isOffline ? 128 : 0,
+          waitingFiles: 0,
+          problem: null,
+          backup: { at: ago(700), sizeBytes: 48_200_000, failed: false },
+        },
       };
     }),
     route(nodes.serverSync.importUpdate, () => ({ license: null })),

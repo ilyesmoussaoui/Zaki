@@ -16,7 +16,7 @@ import { useAction, useApi } from '../api.js';
 import { useT } from './messages.js';
 import { useSession } from '../session.js';
 
-type ServerSync = ResponseOf<typeof nodes.serverSync.read>;
+type ServerSync = NonNullable<ResponseOf<typeof nodes.serverSync.read>['sync']>;
 const LOOK_AGAIN_MS = 60_000;
 /** What is being sent is usually gone by then, and the sign must not say otherwise for a minute. */
 const WHILE_SENDING_MS = 5_000;
@@ -31,9 +31,10 @@ const DOT: Record<ServerSync['state'], string> = {
 /** In the header of a company with its own server: is the cloud's copy up to date? */
 export function SyncSign() {
   const t = useT();
-  const { data, error, refetch } = useApi(nodes.serverSync.read, {});
+  const { data: answer, refetch } = useApi(nodes.serverSync.read, {});
   const [isOpen, setOpen] = useState(false);
-  const absent = error instanceof ApiError && error.problem.status === 404;
+  const data = answer?.sync;
+  const absent = data === null;
   const isSending = data?.state === 'SENDING';
   useEffect(() => {
     if (absent) return;
