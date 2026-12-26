@@ -11,6 +11,10 @@ export interface InvoiceLine {
   readonly quantity: Money;
   readonly packagingQuantity: Money;
   readonly unitPriceHt: Money;
+  /** The line's own discount. 100 for bonus goods. */
+  readonly discountRate: Money;
+  /** Its part of the discount on the whole invoice. */
+  readonly documentDiscount: Money;
   readonly ht: Money;
   readonly isService: boolean;
 }
@@ -29,6 +33,8 @@ export interface CreditedLine {
   readonly quantity: Money;
   readonly unitPriceHt: Money;
   readonly discount: Money;
+  /** Taken off with the discount of the whole invoice, or by an earlier avoir. */
+  readonly documentDiscount: Money;
   readonly ht: Money;
 }
 export interface CreditNoteAmounts {
@@ -36,6 +42,7 @@ export interface CreditNoteAmounts {
   readonly taxes: readonly TaxRow[];
   readonly gross: Money;
   readonly discount: Money;
+  readonly documentDiscount: Money;
   readonly ht: Money;
   readonly tva: Money;
   readonly ttc: Money;
@@ -118,6 +125,7 @@ export function computeCreditNote(
         quantity: D('1'),
         unitPriceHt: credited.ht,
         discount: ZERO,
+        documentDiscount: ZERO,
         ht: credited.ht,
       };
     }
@@ -125,16 +133,24 @@ export function computeCreditNote(
       text4(wish.quantity.times(source.packagingQuantity).div(source.quantity)),
     );
     const gross = round2(packagingQuantity.times(source.unitPriceHt));
+    const reduction = max(gross.minus(credited.ht), ZERO);
+    // Said apart from the line's own discount, as on the invoice, so that the paper adds up.
+    const hasOther =
+      source.documentDiscount.gt(ZERO) || returnedOf(source, earlier).corrected.gt(ZERO);
+    const own = round2(gross.times(source.discountRate).div(100));
+    const documentDiscount = hasOther ? max(reduction.minus(own), ZERO) : ZERO;
     return {
       source,
       packagingQuantity,
       quantity: wish.quantity,
       unitPriceHt: source.unitPriceHt,
-      discount: max(gross.minus(credited.ht), ZERO),
+      discount: reduction.minus(documentDiscount),
+      documentDiscount,
       ht: credited.ht,
     };
   });
   const discount = sum(lines.map((line) => line.discount));
+  const documentDiscount = sum(lines.map((line) => line.documentDiscount));
   return {
     lines,
     taxes: withServices(
@@ -145,8 +161,9 @@ export function computeCreditNote(
         ht: line.ht,
       })),
     ),
-    gross: amounts.ht.plus(discount),
+    gross: sum([amounts.ht, discount, documentDiscount]),
     discount,
+    documentDiscount,
     ht: amounts.ht,
     tva: amounts.tva,
     ttc: amounts.ttc,

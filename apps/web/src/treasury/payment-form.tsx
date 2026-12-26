@@ -103,12 +103,16 @@ export function PaymentForm() {
     { query: { partnerId: partyId, side } },
     { enabled: partyId !== '' && can(api.payments.openItems) },
   );
-  const items = owed.data?.items ?? [];
   const [parts, setParts] = useState<readonly PartDraft[]>([newPart()]);
   /** `?document`: opened from an invoice, which is the one to settle until the user says otherwise. */
-  const asking = items.find(
+  const asking = owed.data?.items.find(
     ({ documentId }) => documentId && documentId === search.get('document'),
   );
+  // At the top, so that nobody looks for it among many.
+  const items = [
+    ...(asking ? [asking] : []),
+    ...(owed.data?.items ?? []).filter((item) => item !== asking),
+  ];
   const typed = sum(parts.map(({ amount }) => parseDecimalInput(amount) ?? '0'));
   const askedAmount =
     asking && isPositive(typed) && compare(typed, asking.left) < 0 ? typed : asking?.left;

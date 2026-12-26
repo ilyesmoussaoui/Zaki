@@ -54,6 +54,7 @@ describe('a payment', () => {
         .slice(1)
         .map((row) => [row.textContent.includes(asked.number), /–$/.test(row.textContent)]);
     expect(settled().filter(([isAsked, isEmpty]) => isAsked === isEmpty)).toEqual([]);
+    expect(settled()[0]?.[0]).toBe(true);
     // A part payment stays on that invoice.
     await user.type(screen.getByLabelText('Montant'), '1000');
     await screen.findAllByText(/^1\s000,00$/);

@@ -9,8 +9,8 @@ import {
   TextAreaField,
 } from '@zaki/ui';
 import { api, type BodyOf } from '@zaki/contracts';
-import { parseDecimalInput } from '@zaki/i18n';
-import { useState } from 'react';
+import { formatDate, parseDecimalInput } from '@zaki/i18n';
+import { Fragment, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAction } from '../api.js';
 import { compare, isPositive, isZero } from '../decimal.js';
@@ -66,6 +66,12 @@ export function CreditNoteDialog({
   const crates = billed.length > 0 && returnsGoods && !money;
   const byLine = money || partial;
   const lines = document.lines.filter((line) => money || isPositive(line.remainingQuantity));
+  // A monthly invoice has the same goods several times: only the BL tells them apart.
+  const originOf = ({ source }: SalesLine) =>
+    source?.number
+      ? t('credit.source', { number: source.number, date: formatDate(source.issueDate) })
+      : null;
+  const mixed = new Set(document.lines.map(originOf)).size > 1;
 
   const submit = () => {
     const chosen: Line[] = [];
@@ -155,47 +161,66 @@ export function CreditNoteDialog({
               </tr>
             </thead>
             <tbody>
-              {lines.map((line) => {
+              {lines.map((line, index) => {
+                const origin = mixed ? originOf(line) : null;
+                const before = lines[index - 1];
+                const startsOrigin = origin !== null && (!before || originOf(before) !== origin);
                 const product = name(line.description, line.descriptionAr);
+                const label = origin === null ? product : `${product}, ${origin}`;
                 return (
-                  <tr key={line.id} className="border-b border-rule last:border-0">
-                    <td className="py-1 pe-3">
-                      <bdi>{product}</bdi>
-                      {!money && !wholeLine(line) && (
-                        <span className="block text-[13px] text-ink2">
-                          {t('credit.left')} <Quantity value={line.remainingQuantity} />
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 text-end whitespace-nowrap">
-                      {money ? (
-                        <Amount value={line.lineHt} />
-                      ) : (
-                        <>
-                          <Quantity value={line.quantity} />{' '}
-                          <bdi className="text-ink2">
-                            {line.packagingLabel &&
-                              name(line.packagingLabel, line.packagingLabelAr)}
-                          </bdi>
-                        </>
-                      )}
-                    </td>
-                    <td className="py-1 ps-3">
-                      <input
-                        dir="ltr"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        aria-label={t(money ? 'credit.amountOf' : 'credit.quantityOf', { product })}
-                        aria-invalid={wrong.has(line.id) || undefined}
-                        className="figure figure-cell h-8 w-full rounded-paper border border-ink3 bg-sheet px-2 aria-invalid:border-stamp"
-                        value={typed[line.id] ?? ''}
-                        onChange={(event) => {
-                          setTyped({ ...typed, [line.id]: event.target.value });
-                          setEmpty(false);
-                        }}
-                      />
-                    </td>
-                  </tr>
+                  <Fragment key={line.id}>
+                    {startsOrigin && (
+                      <tr className="border-b border-rule bg-desk">
+                        <th
+                          colSpan={3}
+                          scope="colgroup"
+                          className="px-2 py-1 text-start text-[13px] font-semibold"
+                        >
+                          {origin}
+                        </th>
+                      </tr>
+                    )}
+                    <tr className="border-b border-rule last:border-0">
+                      <td className="py-1 pe-3">
+                        <bdi>{product}</bdi>
+                        {!money && !wholeLine(line) && (
+                          <span className="block text-[13px] text-ink2">
+                            {t('credit.left')} <Quantity value={line.remainingQuantity} />
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 text-end whitespace-nowrap">
+                        {money ? (
+                          <Amount value={line.lineHt} />
+                        ) : (
+                          <>
+                            <Quantity value={line.quantity} />{' '}
+                            <bdi className="text-ink2">
+                              {line.packagingLabel &&
+                                name(line.packagingLabel, line.packagingLabelAr)}
+                            </bdi>
+                          </>
+                        )}
+                      </td>
+                      <td className="py-1 ps-3">
+                        <input
+                          dir="ltr"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          aria-label={t(money ? 'credit.amountOf' : 'credit.quantityOf', {
+                            product: label,
+                          })}
+                          aria-invalid={wrong.has(line.id) || undefined}
+                          className="figure figure-cell h-8 w-full rounded-paper border border-ink3 bg-sheet px-2 aria-invalid:border-stamp"
+                          value={typed[line.id] ?? ''}
+                          onChange={(event) => {
+                            setTyped({ ...typed, [line.id]: event.target.value });
+                            setEmpty(false);
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

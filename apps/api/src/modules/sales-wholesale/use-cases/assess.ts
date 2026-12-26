@@ -22,6 +22,13 @@ import { leftToInvoice } from './uninvoiced.js';
 export const sourceOf = (line: LineRow) => line.salesLineLinksAsTargetLine[0]?.sourceLine ?? null;
 const isInvoicedDelivery = (line: LineRow) => sourceOf(line)?.document.type === 'BL';
 
+/**
+ * Whether an avoir gives the cost of this line back: the goods return, or the sale is cancelled
+ * and will be invoiced again. Goods the client keeps or destroyed stay a cost.
+ */
+const givesCostBack = (document: DocumentRow, line: LineRow): boolean =>
+  line.warehouseId !== null || document.avoirReason === 'CANCELLATION';
+
 /** Whether goods leave on this line now. Goods of a BL have already left. */
 export const leavesStock = (document: DocumentRow, line: LineRow): boolean =>
   line.product?.kind === 'GOODS' &&
@@ -77,17 +84,30 @@ export interface PriceCheck {
 
 export function assessment({ catalog, inventory, partners }: SalesDeps) {
   return {
-    /** What each line costs: frozen if it is, else that of the BL, else today's average. */
+    /**
+     * What each line costs: frozen if it is, else that of the BL, else today's average. Goods from
+     * a van are costed after their BL was closed, so only stock knows.
+     */
     async costs(tx: TenantTx, d: DossierContext, document: DocumentRow) {
-      const goods = document.salesDocumentLines.filter((line) => line.product?.kind === 'GOODS');
+      const goods = document.salesDocumentLines.filter(
+        (line) =>
+          line.product?.kind === 'GOODS' &&
+          (document.type !== 'AVOIR' || givesCostBack(document, line)),
+      );
       const productIds = [...new Set(goods.flatMap((line) => line.productId ?? []))];
       const facts = await catalog.products(tx, productIds);
       const current = await inventory.costs(tx, d, productIds);
+      const late = goods.flatMap((line) => {
+        const source = line.unitCost ? null : sourceOf(line);
+        return source && !source.unitCost ? [source.id] : [];
+      });
+      const lateCosts = late.length > 0 ? await inventory.saleCosts(tx, d, late) : null;
       const unitCosts = new Map<string, Money>();
       for (const line of goods) {
         const unit =
           line.unitCost ??
           sourceOf(line)?.unitCost ??
+          lateCosts?.get(sourceOf(line)?.id ?? '') ??
           (document.status === 'DRAFT' ? current.get(line.productId ?? '') : null);
         if (unit) unitCosts.set(line.id, D(unit));
       }

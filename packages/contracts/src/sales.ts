@@ -160,6 +160,10 @@ export const salesLine = z.object({
   /** Final net HT, after both discounts. */
   lineHt: decimalString,
   sourceLineId: uuid.nullable(),
+  /** The document of that line: on a monthly invoice, which BL delivered these goods. */
+  source: z
+    .object({ type: salesDocumentType, number: z.string().nullable(), issueDate: fiscalDate })
+    .nullable(),
   /** Validated: base units not yet delivered, invoiced or credited by a later document. */
   remainingQuantity: decimalString,
   warehouseId: gated(uuid.nullable(), { module: 'multi_warehouse' }),
