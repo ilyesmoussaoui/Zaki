@@ -38,7 +38,8 @@ export function onShutdown({ log, db, cache }: Runtime, stop: () => Promise<void
       log.info('Stopped');
     } catch (err) {
       log.error({ err }, 'Stopping failed');
-      process.exitCode = 1;
+      // Half stopped, it would answer nothing and ignore the next signal. Docker starts it again.
+      process.exit(1);
     }
   };
   for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => void end(signal));
