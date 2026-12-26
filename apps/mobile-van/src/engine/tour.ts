@@ -238,7 +238,9 @@ async function closeDay(
         method: 'CASH',
         amount: figures.difference.abs(),
         reference: null,
-        label: figures.isRounding ? `Arrondi de caisse du ${businessDate}` : reason,
+        label: figures.isRounding
+          ? `Arrondi de caisse du ${businessDate.split('-').reverse().join('/')}`
+          : reason,
         payment: null,
         allocations: [],
         instrument: null,
