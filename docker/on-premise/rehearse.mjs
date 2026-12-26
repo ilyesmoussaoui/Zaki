@@ -291,6 +291,8 @@ async function rehearse() {
   check(forPhones.body === SERVER.ca, 'a phone finds the certificate before it trusts the server');
   const drivers = await browser(SERVER).send('GET', '/van/');
   check(/<title>[^<]*Zaki/.test(drivers.body), 'the app of the drivers is there', drivers.body);
+  const portal = await browser(SERVER).send('GET', '/portail/grossiste');
+  check(portal.body.includes('/portail/assets/'), 'the order portal is there', portal.body);
   passed('A server is installed from the kit, without any download');
 
   check((await activate(await newCode('Dépôt'))) === null, 'the activation works');
