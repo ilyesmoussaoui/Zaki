@@ -199,7 +199,6 @@ describe('a local server', () => {
     const snapshot = await local.current(NOW);
     expect(snapshot).toMatchObject({ lifecycle: 'READ_ONLY', license: { state: 'MISSING' } });
     expect(snapshot.modules.scf_accounting).toBe(true);
-    expect(snapshot.modules.b2b_order_portal).toBe(false);
   });
 
   it('refuses a licence made for another server', async () => {

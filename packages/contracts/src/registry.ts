@@ -19,10 +19,15 @@ export const MODULES = {
   import_d10: { requires: ['wholesale_core'], availability: 'GA' },
   payroll_hr: { requires: [], availability: 'GA' },
   scf_accounting: { requires: [], availability: 'GA' },
-  b2b_order_portal: { requires: ['wholesale_core'], availability: 'PLANNED' },
+  b2b_order_portal: { requires: ['wholesale_core'], availability: 'GA' },
 } as const satisfies Record<string, ModuleDefinition>;
 export type ModuleKey = keyof typeof MODULES;
 export const MODULE_KEYS = Object.keys(MODULES) as [ModuleKey, ...ModuleKey[]];
+/** Announced and shown with its state, but nobody can have it yet. */
+export const isPlanned = (key: ModuleKey): boolean => {
+  const all: Record<ModuleKey, ModuleDefinition> = MODULES;
+  return all[key].availability === 'PLANNED';
+};
 
 interface FlagDefinition {
   readonly module: ModuleKey;

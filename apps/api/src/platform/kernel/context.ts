@@ -85,6 +85,26 @@ export interface DeviceContext extends RequestMeta {
   readonly reply: ResponseControls;
 }
 
+/** A person of a customer's client, signed in to the order portal. */
+export interface PortalIdentity {
+  readonly tenantId: string;
+  readonly dossierId: string;
+  /** The client this person orders for. Every query of a portal route is bound to it. */
+  readonly clientId: string;
+  readonly portalUserId: string;
+  readonly sessionId: string;
+  readonly fullName: string;
+  readonly seesAccount: boolean;
+  /** Support staff read what the wholesaler reads. They never act as one of its clients. */
+  readonly impersonation?: never;
+}
+export interface PortalContext extends RequestMeta {
+  readonly tenantId: string;
+  readonly identity: PortalIdentity;
+  readonly entitlements: EntitlementSnapshot;
+  readonly reply: ResponseControls;
+}
+
 export interface PlatformContext extends RequestMeta {
   readonly identity: PlatformIdentity;
   readonly reply: ResponseControls;

@@ -42,9 +42,14 @@ export async function findExemption(tx: TenantTx, partnerId: string, date: IsoDa
 export async function summaries(tx: TenantTx, ids: readonly string[]): Promise<PartnerSummary[]> {
   const rows = await tx.partner.findMany({
     where: { id: { in: [...ids] } },
-    select: { id: true, code: true, legalName: true },
+    select: { id: true, code: true, legalName: true, legalNameAr: true },
   });
-  return rows.map(({ id, code, legalName }) => ({ id, code, name: legalName }));
+  return rows.map(({ id, code, legalName, legalNameAr }) => ({
+    id,
+    code,
+    name: legalName,
+    nameAr: legalNameAr,
+  }));
 }
 
 /** What people type to find a partner: a name in either script, a code or a legal number. */

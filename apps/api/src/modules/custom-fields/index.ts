@@ -1,10 +1,15 @@
-import { api } from '@zaki/contracts';
+import { api, type FileAnswer } from '@zaki/contracts';
 import { embeddedFontCss, type PdfRenderer } from '@zaki/print/node';
 import type { Database } from '../../platform/database/index.js';
-import { route, routeOnce, type ApiModule } from '../../platform/kernel/index.js';
+import {
+  route,
+  routeOnce,
+  type ApiModule,
+  type DossierContext,
+} from '../../platform/kernel/index.js';
 import type { CompanyPrintSource, PrintSources } from './ports.js';
 import { createFieldUseCases } from './use-cases/fields.js';
-import { createPrintUseCases } from './use-cases/print.js';
+import { asStaff, createPrintUseCases } from './use-cases/print.js';
 import { createTemplateUseCases } from './use-cases/templates.js';
 
 export { customFieldsToSave, freezeCustomFields, readCustomFields } from './values.js';
@@ -15,6 +20,21 @@ export interface CustomFieldsDeps {
   readonly company: CompanyPrintSource;
   readonly sources: Partial<PrintSources>;
   readonly renderer: PdfRenderer | null;
+}
+
+/**
+ * The copy of a sales document that its client downloads. PDF, or a page to print where the
+ * installation has no PDF service. The caller has checked that it is theirs.
+ */
+export function createClientCopies(deps: CustomFieldsDeps) {
+  const print = createPrintUseCases({ ...deps, fontCss: embeddedFontCss });
+  return (dossier: DossierContext, documentId: string, locale: 'fr' | 'ar'): Promise<FileAnswer> =>
+    print.salesDocument({ dossier, scope: dossier, journal: async () => undefined }, documentId, {
+      locale,
+      paper: 'A4',
+      format: deps.renderer ? 'pdf' : 'html',
+      channel: 'PDF',
+    });
 }
 
 export function createCustomFields(deps: CustomFieldsDeps): ApiModule {
@@ -36,7 +56,7 @@ export function createCustomFields(deps: CustomFieldsDeps): ApiModule {
         fields.restore(ctx, params.id, body.version),
       ),
       route(prints.salesDocument, ({ params, body }, ctx) =>
-        print.salesDocument(ctx, params.id, body),
+        print.salesDocument(asStaff(ctx), params.id, body),
       ),
       route(prints.payment, ({ params, body }, ctx) => print.payment(ctx, params.id, body)),
       route(prints.dailyClosing, ({ params, body }, ctx) =>

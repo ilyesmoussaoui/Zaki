@@ -1,10 +1,5 @@
 import type { TenantTx } from '../../../platform/database/index.js';
-import {
-  decodeCursor,
-  encodeCursor,
-  inDossier,
-  type TenantContext,
-} from '../../../platform/kernel/index.js';
+import { decodeCursor, encodeCursor, type DossierContext } from '../../../platform/kernel/index.js';
 import { z } from 'zod';
 import { age, agingView, type Aging, type Partners } from '../../partners/index.js';
 import { daysBetween } from '../domain/calendar.js';
@@ -30,8 +25,7 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
   const debtOf = (partnerId: string) => ({ partnerId, side: 'CUSTOMER' }) as const;
 
   return {
-    async exposure(tx: TenantTx, ctx: TenantContext, id: string) {
-      const d = inDossier(ctx);
+    async exposure(tx: TenantTx, d: DossierContext, id: string) {
       const client = await requireClient(tx, d.dossierId, id);
       const b = await ledger.balance(tx, d, debtOf(id));
       return exposureView(
@@ -46,11 +40,10 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
 
     async statement(
       tx: TenantTx,
-      ctx: TenantContext,
+      d: DossierContext,
       id: string,
       period: { from: string; to: string },
     ) {
-      const d = inDossier(ctx);
       if (period.to < period.from) throw invalidField('to', 'before_start');
       await requireClient(tx, d.dossierId, id);
       const { opening, entries } = await ledger.statement(tx, d, { ...debtOf(id), ...period });
@@ -88,15 +81,13 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
       };
     },
 
-    async clientAging(tx: TenantTx, ctx: TenantContext, id: string) {
-      const d = inDossier(ctx);
+    async clientAging(tx: TenantTx, d: DossierContext, id: string) {
       await requireClient(tx, d.dossierId, id);
       const open = await ledger.openItems(tx, d, debtOf(id));
       return { asOf: d.fiscalDate, buckets: agingView(age(open, d.fiscalDate)) };
     },
 
-    async openItems(tx: TenantTx, ctx: TenantContext, id: string) {
-      const d = inDossier(ctx);
+    async openItems(tx: TenantTx, d: DossierContext, id: string) {
       await requireClient(tx, d.dossierId, id);
       const debts = (await ledger.openItems(tx, d, debtOf(id))).filter((item) =>
         D(item.remaining).gt(ZERO),
@@ -120,10 +111,9 @@ export function receivableUseCases({ partners }: { readonly partners: Partners }
     /** Largest overdue debt first, then largest debt, then client id so that pages never overlap. */
     async aging(
       tx: TenantTx,
-      ctx: TenantContext,
+      d: DossierContext,
       query: { onlyOverdue: 'true' | 'false'; cursor?: string | undefined; limit: number },
     ) {
-      const d = inDossier(ctx);
       const byClient = Map.groupBy(
         await ledger.allOpenItems(tx, d, 'CUSTOMER'),
         (item) => item.partnerId,

@@ -10,6 +10,7 @@ import {
 import type { Files } from '../../platform/storage/index.js';
 export { companyPrintSource } from './print-source.js';
 import { readCompany, type CompanyProfile } from './repository.js';
+export { findCompany, readCompany } from './repository.js';
 
 type Patch = BodyOf<typeof api.company.update>;
 

@@ -21,6 +21,7 @@ import {
   type ApiModule,
   type DeviceContext,
   type PlatformContext,
+  type PortalContext,
   type PublicContext,
   type RequestMeta,
   type ResponseControls,
@@ -53,9 +54,14 @@ export interface ServerParts {
 /** Channel whose messages are forwarded to every open screen of a tenant. */
 export const signalChannel = (tenantId: string) => `signal:${tenantId}`;
 /** Tells open screens to look again. The message says what changed, never the content. */
-export const sendSignal = (cache: Cache, tenantId: string, type: 'entitlements') =>
-  cache.publish(signalChannel(tenantId), type);
+export const sendSignal = (
+  cache: Cache,
+  tenantId: string,
+  type: 'entitlements' | 'portal-orders',
+) => cache.publish(signalChannel(tenantId), type);
 
+/** Everything of the order portal, whatever its routes say. */
+const PORTAL = { module: 'b2b_order_portal' } as const;
 const STREAM_LIFETIME_MS = 10 * 60 * 1000;
 
 const everything = <K extends string, V>(keys: readonly K[], value: V) =>
@@ -79,6 +85,7 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
   const origin = new URL(config.publicUrl).origin;
   const idempotencyKey = config.key('idempotency');
   const devices = createDeviceReader(db);
+  const portalSessions = parts.modules.find((m) => m.portalSessions)?.portalSessions;
 
   const app = Fastify({
     logger: {
@@ -144,6 +151,22 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
     const entitlements = await snapshots.current(identity.tenantId, meta.now);
     reply.header(HEADERS.entitlementsVersion, entitlements.revision);
     return { identity, entitlements };
+  };
+
+  /** A closed portal and a signed-out visitor look the same as for the staff: 404 and 401. */
+  const openPortal = async (req: FastifyRequest, reply: FastifyReply, meta: RequestMeta) => {
+    const identity = (await portalSessions?.(cookiesOf(req), meta)) ?? null;
+    if (!identity) throw new AppError('auth.unauthenticated');
+    const entitlements = await snapshots.current(identity.tenantId, meta.now);
+    if (!isOpen(PORTAL, entitlements)) throw new AppError('resource.not_found');
+    const ctx: PortalContext = {
+      ...meta,
+      tenantId: identity.tenantId,
+      identity,
+      entitlements,
+      reply: controls(reply),
+    };
+    return ctx;
   };
 
   const tenantContext = (
@@ -213,6 +236,44 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
     return reply.send(body);
   };
 
+  /** Reads the input, runs the handler, and repeats the stored answer of an idempotent call. */
+  const answer = async (
+    route: Route,
+    req: FastifyRequest,
+    reply: FastifyReply,
+    ctx: TenantContext | PortalContext,
+    who: { userId: string | null; caller: string; dossierId?: string | null },
+  ) => {
+    const { entitlements } = ctx;
+    const input = await parseInput(route, req, entitlements);
+
+    if (route.kind === 'plain') {
+      const value = await route.handler(input as never, ctx as never, undefined as never);
+      return send(route, reply, entitlements, value);
+    }
+    const key = req.headers[HEADERS.idempotencyKey];
+    if (typeof key !== 'string' || !KEY_FORMAT.test(key)) {
+      throw new AppError('request.idempotency_key_required');
+    }
+    const hash = requestHash(idempotencyKey, [
+      who.caller,
+      who.dossierId ?? null,
+      route.endpoint.id,
+      input,
+    ]);
+    const { body } = await runOnce(
+      db,
+      ctx,
+      { userId: who.userId, key, hash, status: route.endpoint.status },
+      async (tx) => {
+        const value = await route.handler(input as never, ctx as never, tx as never);
+        // Checked before commit, so a malformed answer rolls the change back.
+        return restrict(route.endpoint.response, entitlements, 'output').parse(value);
+      },
+    );
+    return send(route, reply, entitlements, body);
+  };
+
   const run = async (route: Route, req: FastifyRequest, reply: FastifyReply) => {
     const { access } = route.endpoint;
     const meta = metaOf(req);
@@ -261,6 +322,15 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
       return send(route, reply, entitlements, value);
     }
 
+    if (access.audience === 'portal') {
+      const ctx = await openPortal(req, reply, meta);
+      if (access.needs === 'account' && !ctx.identity.seesAccount) {
+        throw new AppError('resource.not_found');
+      }
+      checkLifecycle(ctx.entitlements, access.allowedUntil, req.method !== 'GET');
+      return answer(route, req, reply, ctx, { userId: null, caller: ctx.identity.portalUserId });
+    }
+
     const { identity, entitlements } = await openTenant(req, reply, meta);
     // Before every other check, so a closed feature looks like an unknown address.
     if (!isOpen(access.gate, entitlements)) throw new AppError('resource.not_found');
@@ -274,33 +344,11 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
     }
     const ctx = tenantContext(req, reply, meta, identity, entitlements);
     if (access.permission && !ctx.can(access.permission)) throw new AppError('auth.forbidden');
-    const input = await parseInput(route, req, entitlements);
-
-    if (route.kind === 'plain') {
-      const value = await route.handler(input as never, ctx as never, undefined as never);
-      return send(route, reply, entitlements, value);
-    }
-    const key = req.headers[HEADERS.idempotencyKey];
-    if (typeof key !== 'string' || !KEY_FORMAT.test(key)) {
-      throw new AppError('request.idempotency_key_required');
-    }
-    const hash = requestHash(idempotencyKey, [
-      identity.userId,
-      ctx.dossierId,
-      route.endpoint.id,
-      input,
-    ]);
-    const { body } = await runOnce(
-      db,
-      ctx,
-      { key, hash, status: route.endpoint.status },
-      async (tx) => {
-        const value = await route.handler(input as never, ctx as never, tx as never);
-        // Checked before commit, so a malformed answer rolls the change back.
-        return restrict(route.endpoint.response, entitlements, 'output').parse(value);
-      },
-    );
-    return send(route, reply, entitlements, body);
+    return answer(route, req, reply, ctx, {
+      userId: identity.userId,
+      caller: identity.userId,
+      dossierId: ctx.dossierId,
+    });
   };
 
   const routes = parts.modules.flatMap((m) => m.routes ?? []);
@@ -372,6 +420,7 @@ export async function buildServer(parts: ServerParts): Promise<FastifyInstance> 
   app.setNotFoundHandler(async (req, reply) => {
     checkOrigin(req);
     if (req.url.startsWith('/api/v1/')) await openTenant(req, reply, metaOf(req));
+    if (req.url.startsWith('/portal/v1/')) await openPortal(req, reply, metaOf(req));
     throw new AppError('resource.not_found');
   });
   app.setErrorHandler(async (error, req, reply) => {

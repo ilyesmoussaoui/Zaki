@@ -4,7 +4,12 @@ import {
   type AuditIscaModule,
   type OwnNode,
 } from './modules/audit-isca/index.js';
-import { createAuth, type Auth, type UserQuotaPort } from './modules/auth-rbac/index.js';
+import {
+  Argon2Hasher,
+  createAuth,
+  type Auth,
+  type UserQuotaPort,
+} from './modules/auth-rbac/index.js';
 import {
   consumeQuota,
   createEntitlements,
@@ -133,7 +138,9 @@ export function createApp(parts: AppParts): App {
       take: async (tx, ctx) => void (await consumeQuota(tx, seat(ctx))),
       release: async (tx, ctx) => void (await releaseQuota(tx, seat(ctx))),
     };
+    const hasher = new Argon2Hasher();
     const auth = createAuth({
+      hasher,
       config,
       db,
       cache,
@@ -177,6 +184,8 @@ export function createApp(parts: AppParts): App {
             clock: () => new Date(),
           },
           version: config.version,
+          hasher,
+          publicUrl: config.publicUrl,
         }),
       ],
       sessions: auth.sessions,

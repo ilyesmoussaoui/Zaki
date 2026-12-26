@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { descendantsOf, presetFaults, resolvePreset, type PresetRow } from './preset.js';
 import { without } from './without.js';
+
+/** Every module of the catalogue is built today. The next announced one must still be refused. */
+const planned = vi.hoisted(() => new Set<string>());
+vi.mock('@zaki/contracts', async (original) => ({
+  ...(await original<typeof import('@zaki/contracts')>()),
+  isPlanned: (key: string) => planned.has(key),
+}));
+
+afterEach(() => planned.clear());
 
 const limits = {
   max_users: 3,
@@ -60,6 +69,7 @@ describe('presets', () => {
     ]);
   });
   it('refuses a planned module, a core module off and a limit nobody sets', () => {
+    planned.add('b2b_order_portal');
     const [ess] = presets();
     const quotas = without(limits, 'max_users');
     const broken = { ...ess!, modules: { wholesale_core: false, b2b_order_portal: true }, quotas };

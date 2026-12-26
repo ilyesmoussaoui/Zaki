@@ -26,7 +26,7 @@ const fr = {
   'module.scf_accounting': 'Comptabilité SCF',
   'module.scf_accounting.note': 'Journaux, balance, bilan',
   'module.b2b_order_portal': 'Portail de commande',
-  'module.b2b_order_portal.note': 'Prévu, pas encore disponible',
+  'module.b2b_order_portal.note': 'Vos clients commandent en ligne',
 
   'flag.allow_negative_stock': 'Autoriser le stock négatif',
   'flag.hard_block_credit_limit': 'Bloquer au plafond de crédit',
@@ -85,7 +85,7 @@ export const entitlementMessages: Catalogs<typeof fr> = {
     'module.scf_accounting': 'المحاسبة SCF',
     'module.scf_accounting.note': 'اليوميات والميزان والميزانية',
     'module.b2b_order_portal': 'بوابة الطلبات',
-    'module.b2b_order_portal.note': 'مبرمجة، غير متاحة بعد',
+    'module.b2b_order_portal.note': 'زبائنك يطلبون عبر الإنترنت',
 
     'flag.allow_negative_stock': 'السماح بالمخزون السالب',
     'flag.hard_block_credit_limit': 'منع البيع عند بلوغ سقف الائتمان',

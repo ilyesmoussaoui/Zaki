@@ -1238,6 +1238,10 @@ model Dossier {
   changeFeeds               ChangeFeed[]
   outboxEvents              OutboxEvent[]
   supervisorApprovals       SupervisorApproval[]
+  portalUsers               PortalUser[]
+  portalOrders              PortalOrder[]
+  portalSettings            PortalSettings?
+  portalHiddenFamilies      PortalHiddenFamily[]
 
   @@id([tenantId, id])
   @@unique([tenantId, code])
@@ -1394,6 +1398,7 @@ model User {
   commissionStatements                  CommissionStatement[]
   vanDeviceInvitations                  VanDeviceInvitation[]
   importCostings                        ImportCosting[]
+  portalInvitations                     PortalInvitation[]
 
   @@id([tenantId, id])
   @@unique([tenantId, username])
@@ -1935,11 +1940,12 @@ model ProductFamily {
   tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   parent ProductFamily? @relation("ProductFamily_parent", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  productFamiliesAsParent ProductFamily[]     @relation("ProductFamily_parent")
+  productFamiliesAsParent ProductFamily[]      @relation("ProductFamily_parent")
   products                Product[]
   promotionRules          PromotionRule[]
   commissionTiers         CommissionTier[]
   commissionAccruals      CommissionAccrual[]
+  portalHiddenFamilies    PortalHiddenFamily[]
 
   @@id([tenantId, id])
   @@unique([tenantId, code])
@@ -3415,6 +3421,7 @@ model SalesDocument {
   documentPrints             DocumentPrint[]
   partnerLedgerEntries       PartnerLedgerEntry[]
   commissionAccruals         CommissionAccrual[]
+  portalOrder                PortalOrder?
 
   @@id([tenantId, id])
   @@unique([tenantId, dossierId, id])
@@ -7158,18 +7165,25 @@ model DailyMetric {
 }
 
 // ============================================================================
-// 18. B2B ORDER PORTAL (b2b_order_portal, planned)
+// 18. B2B ORDER PORTAL (b2b_order_portal)
 // ============================================================================
 
 /// A client's own login. Orders it places are sales_documents of type BC, channel PORTAL.
 model PortalUser {
   tenantId     String    @map("tenant_id") @db.Uuid
   id           String    @default(uuid(7)) @db.Uuid
+  dossierId    String    @map("dossier_id") @db.Uuid
   partnerId    String    @map("partner_id") @db.Uuid
-  email        String    @db.VarChar(254)
+  /// Lower case. A person signs in with this or with the phone
+  email        String?   @db.VarChar(254)
+  /// +213550123456
+  phone        String?   @db.VarChar(16)
   fullName     String    @map("full_name") @db.VarChar(160)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
+  /// Null until the invitation is accepted
+  passwordHash String?   @map("password_hash") @db.VarChar(255)
   locale       Locale    @default(fr)
+  /// Balance, invoices and statement
+  seesAccount  Boolean   @default(true) @map("sees_account")
   isActive     Boolean   @default(true) @map("is_active")
   lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
   /// Optimistic lock, incremented on every update
@@ -7178,12 +7192,119 @@ model PortalUser {
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   partner Partner @relation(fields: [tenantId, partnerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  portalInvitations PortalInvitation[]
+  portalSessions    PortalSession[]
+  portalOrders      PortalOrder[]
+
   @@id([tenantId, id])
-  @@unique([tenantId, email])
+  @@unique([tenantId, dossierId, id])
+  @@unique([tenantId, dossierId, email])
+  @@unique([tenantId, dossierId, phone])
   @@index([tenantId, partnerId])
   @@map("portal_users")
+}
+
+/// Lets a person choose a password, once. Only the hash of the link is kept
+model PortalInvitation {
+  tenantId     String    @map("tenant_id") @db.Uuid
+  id           String    @default(uuid(7)) @db.Uuid
+  portalUserId String    @map("portal_user_id") @db.Uuid
+  tokenHash    String    @map("token_hash") @db.Char(64)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt       DateTime? @map("used_at") @db.Timestamptz(3)
+  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdById  String    @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portalUser PortalUser @relation(fields: [tenantId, portalUserId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy  User       @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@unique([tenantId, tokenHash])
+  @@index([tenantId, portalUserId])
+  @@index([tenantId, createdById])
+  @@map("portal_invitations")
+}
+
+model PortalSession {
+  tenantId     String    @map("tenant_id") @db.Uuid
+  id           String    @default(uuid(7)) @db.Uuid
+  portalUserId String    @map("portal_user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.Char(64)
+  ipAddress    String?   @map("ip_address") @db.VarChar(45)
+  userAgent    String?   @map("user_agent") @db.VarChar(400)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  portalUser PortalUser @relation(fields: [tenantId, portalUserId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@index([tenantId, portalUserId])
+  @@map("portal_sessions")
+}
+
+/// What a client asked for, beside the BC it became. The BC may change until it is validated
+model PortalOrder {
+  tenantId        String    @map("tenant_id") @db.Uuid
+  dossierId       String    @map("dossier_id") @db.Uuid
+  id              String    @default(uuid(7)) @db.Uuid
+  salesDocumentId String    @map("sales_document_id") @db.Uuid
+  portalUserId    String    @map("portal_user_id") @db.Uuid
+  /// Lines as priced when they were sent, and the deposits
+  asked           Json      @db.JsonB
+  askedTtc        Decimal   @map("asked_ttc") @db.Decimal(18, 4)
+  sentAt          DateTime  @map("sent_at") @db.Timestamptz(3)
+  /// By the client. A refusal is on the BC
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  dossier       Dossier       @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  salesDocument SalesDocument @relation(fields: [tenantId, dossierId, salesDocumentId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+  portalUser    PortalUser    @relation(fields: [tenantId, dossierId, portalUserId], references: [tenantId, dossierId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, id])
+  @@unique([tenantId, dossierId, salesDocumentId])
+  @@index([tenantId, dossierId, portalUserId])
+  @@index([tenantId, dossierId, sentAt])
+  @@map("portal_orders")
+}
+
+/// How a company runs its portal. No row: the defaults
+model PortalSettings {
+  tenantId          String   @map("tenant_id") @db.Uuid
+  dossierId         String   @map("dossier_id") @db.Uuid
+  acceptsOrders     Boolean  @default(true) @map("accepts_orders")
+  showsAvailability Boolean  @default(true) @map("shows_availability")
+  minimumOrderHt    Decimal? @map("minimum_order_ht") @db.Decimal(18, 4)
+  welcomeFr         String?  @map("welcome_fr") @db.VarChar(300)
+  welcomeAr         String?  @map("welcome_ar") @db.VarChar(300)
+  /// Optimistic lock, incremented on every update
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  dossier Dossier @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, dossierId])
+  @@map("portal_settings")
+}
+
+model PortalHiddenFamily {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  dossierId String   @map("dossier_id") @db.Uuid
+  familyId  String   @map("family_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  dossier Dossier       @relation(fields: [tenantId, dossierId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  family  ProductFamily @relation(fields: [tenantId, familyId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, dossierId, familyId])
+  @@index([tenantId, familyId])
+  @@map("portal_hidden_families")
 }
 
 // ============================================================================

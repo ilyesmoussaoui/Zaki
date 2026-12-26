@@ -1,7 +1,15 @@
 import type { Endpoint } from '@zaki/contracts';
 import type { z } from 'zod';
 import type { TenantTx } from '../database/index.js';
-import type { DeviceContext, PlatformContext, PublicContext, TenantContext } from './context.js';
+import type {
+  DeviceContext,
+  PlatformContext,
+  PortalContext,
+  PortalIdentity,
+  PublicContext,
+  RequestMeta,
+  TenantContext,
+} from './context.js';
 
 type ContextOf<E extends Endpoint> = E['access'] extends { audience: 'tenant' }
   ? TenantContext
@@ -9,7 +17,9 @@ type ContextOf<E extends Endpoint> = E['access'] extends { audience: 'tenant' }
     ? PlatformContext
     : E['access'] extends { audience: 'device' }
       ? DeviceContext
-      : PublicContext;
+      : E['access'] extends { audience: 'portal' }
+        ? PortalContext
+        : PublicContext;
 
 export interface Input<E extends Endpoint> {
   readonly params: z.output<E['params']>;
@@ -23,7 +33,7 @@ export type Handler<E extends Endpoint> = (
 
 export type OnceHandler<E extends Endpoint> = (
   input: Input<E>,
-  ctx: TenantContext,
+  ctx: ContextOf<E>,
   tx: TenantTx,
 ) => Promise<z.input<E['response']>>;
 
@@ -49,8 +59,9 @@ export function route<E extends Endpoint>(endpoint: E, handler: Handler<E>): Rou
  * the first answer. Do not open another transaction inside the handler.
  */
 export function routeOnce<E extends Endpoint>(endpoint: E, handler: OnceHandler<E>): Route {
-  if (!endpoint.idempotent || endpoint.access.audience !== 'tenant') {
-    throw new Error(`${endpoint.id} is not an idempotent tenant endpoint: bind it with route`);
+  const { audience } = endpoint.access;
+  if (!endpoint.idempotent || (audience !== 'tenant' && audience !== 'portal')) {
+    throw new Error(`${endpoint.id} is not idempotent, or has no tenant: bind it with route`);
   }
   return { endpoint, kind: 'once', handler: handler as Route['handler'] };
 }
@@ -81,12 +92,20 @@ export interface ScheduledJob {
   readonly run: (now: Date) => Promise<void>;
 }
 
+/** A null answer means 401. */
+export type PortalSessionReader = (
+  cookies: Readonly<Record<string, string>>,
+  meta: RequestMeta,
+) => Promise<PortalIdentity | null>;
+
 /** What a module's index.ts gives to the composition root in app.ts. */
 export interface ApiModule {
   readonly name: string;
   readonly routes?: readonly Route[];
   readonly events?: readonly EventHandler[];
   readonly jobs?: readonly ScheduledJob[];
+  /** Implemented by the order portal: who a request without a staff session comes from. */
+  readonly portalSessions?: PortalSessionReader;
   /** Runs once in the server and in the worker, before they begin to work. */
   readonly start?: () => Promise<void>;
   readonly stop?: () => Promise<void>;

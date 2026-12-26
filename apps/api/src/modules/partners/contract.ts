@@ -44,6 +44,7 @@ export interface PartnerSummary {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly nameAr: string | null;
 }
 
 /**

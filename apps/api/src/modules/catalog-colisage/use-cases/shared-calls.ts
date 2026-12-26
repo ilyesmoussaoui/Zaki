@@ -6,6 +6,7 @@ import { amountOrNull } from '../presenter.js';
 import * as repo from '../repository.js';
 import { notFound } from '../support.js';
 import { resolveLines } from './quote.js';
+import { shelf, shelfFamilies } from './shelf.js';
 import { tariffsFor } from './tariffs.js';
 
 type Families = Awaited<ReturnType<typeof repo.familyTree>>;
@@ -40,6 +41,8 @@ export const sharedCalls = (deps: CatalogDeps): Catalog => ({
     return facts;
   },
 
+  shelf,
+  shelfFamilies,
   tariffsFor,
 
   async price(tx, ctx, request) {

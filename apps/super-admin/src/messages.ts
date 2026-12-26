@@ -248,6 +248,11 @@ const fr = {
     other:
       '{count} dossiers d’importation ne sont pas clôturés. Leurs frais à venir ne seront plus reportés au stock.',
   },
+  'preflight.b2b_order_portal.waiting_order': {
+    one: '{count} commande du portail attend une réponse. Elle restera dans la liste des ventes.',
+    other:
+      '{count} commandes du portail attendent une réponse. Elles resteront dans la liste des ventes.',
+  },
   'preflight.enable_check_portfolio.checks_waiting': {
     one: '{count} chèque ou effet n’est pas encore encaissé ni rendu.',
     other: '{count} chèques ou effets ne sont pas encore encaissés ni rendus.',
@@ -937,6 +942,13 @@ const app: Catalogs<typeof fr> = {
       many: '{count} عمولة مصادق عليها لم تُدفع بعد.',
       other: '{count} عمولة مصادق عليها لم تُدفع بعد.',
     },
+    'preflight.b2b_order_portal.waiting_order': {
+      one: 'طلبية واحدة من البوابة تنتظر ردا. ستبقى في قائمة المبيعات.',
+      two: 'طلبيتان من البوابة تنتظران ردا. ستبقيان في قائمة المبيعات.',
+      few: '{count} طلبيات من البوابة تنتظر ردا. ستبقى في قائمة المبيعات.',
+      many: '{count} طلبية من البوابة تنتظر ردا. ستبقى في قائمة المبيعات.',
+      other: '{count} طلبية من البوابة تنتظر ردا. ستبقى في قائمة المبيعات.',
+    },
     'preflight.import_d10.open_file': {
       one: 'ملف استيراد واحد لم يُقفل. مصاريفه القادمة لن تُرحّل إلى المخزون.',
       two: 'ملفا استيراد لم يُقفلا. مصاريفهما القادمة لن تُرحّل إلى المخزون.',
@@ -1603,6 +1615,7 @@ export const preflightKeys = [
   'preflight.scf_accounting.open_period',
   'preflight.sales_commissions.unpaid',
   'preflight.import_d10.open_file',
+  'preflight.b2b_order_portal.waiting_order',
   'preflight.batch_fefo.blocked_lots_in_stock',
   'preflight.batch_fefo.lots_hidden',
   'preflight.packaging_deposits.balances_open',

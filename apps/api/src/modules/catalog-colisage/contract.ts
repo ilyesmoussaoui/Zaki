@@ -11,8 +11,55 @@ export interface Catalog {
    */
   price(tx: TenantTx, ctx: DossierContext, request: PriceRequest): Promise<PriceResult>;
 
+  /** Goods on sale, for people who are not of the company. Says nothing of cost or stock. */
+  shelf(tx: TenantTx, request: ShelfRequest): Promise<ShelfPage>;
+  /** Families that hold goods on sale, with the families above them. */
+  shelfFamilies(tx: TenantTx, hiddenFamilyIds: readonly string[]): Promise<ShelfFamily[]>;
+
   /** The same rules worked out ahead, for a van that sells without network. */
   tariffsFor(tx: TenantTx, ctx: DossierContext, request: TariffRequest): Promise<Tariffs>;
+}
+
+export interface ShelfRequest {
+  /** Left out with everything under them. */
+  readonly hiddenFamilyIds: readonly string[];
+  readonly text?: string | undefined;
+  /** With the families under it. */
+  readonly familyId?: string | undefined;
+  /** Only these. */
+  readonly ids?: readonly string[] | undefined;
+  readonly after?: readonly [name: string, id: string] | undefined;
+  readonly limit: number;
+}
+export interface ShelfPage {
+  /** By name. */
+  readonly products: readonly ShelfProduct[];
+  readonly hasMore: boolean;
+}
+export interface ShelfProduct {
+  readonly id: string;
+  readonly sku: string;
+  readonly nameFr: string;
+  readonly nameAr: string | null;
+  readonly familyId: string | null;
+  readonly tvaCode: string;
+  readonly minStock: string;
+  /** Whether a part of a base unit can be sold. */
+  readonly allowsDecimals: boolean;
+  readonly packagings: readonly {
+    readonly id: string;
+    readonly labelFr: string;
+    readonly labelAr: string | null;
+    readonly factor: string;
+    /** The one a sale starts with. */
+    readonly isDefault: boolean;
+  }[];
+}
+export interface ShelfFamily {
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly nameFr: string;
+  readonly nameAr: string | null;
 }
 
 export interface TariffRequest {

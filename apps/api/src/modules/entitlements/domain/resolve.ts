@@ -2,6 +2,7 @@ import {
   FLAG_KEYS,
   FLAGS,
   MODULE_KEYS,
+  isPlanned,
   MODULES,
   QUOTA_KEYS,
   type FlagKey,
@@ -175,7 +176,7 @@ function resolveModules(inputs: ResolutionInputs, at: Date): Record<ModuleKey, S
     const missing = definition.requires.filter((required) => !visit(required).value);
     const blockedBy: Block | null = !requested
       ? null
-      : definition.availability === 'PLANNED'
+      : isPlanned(key)
         ? { reason: 'PLANNED' }
         : missing.length > 0
           ? { reason: 'REQUIRES', missing }
