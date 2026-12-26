@@ -1,7 +1,8 @@
 import { api, type AlertCode } from '@zaki/contracts';
 import { alertText } from '@zaki/i18n';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { publishEvent } from '../../../../platform/outbox/index.js';
+import { publishDomainEvent, publishEvent } from '../../../../platform/outbox/index.js';
 import {
   alertsOf,
   cashbox,
@@ -184,6 +185,31 @@ describe('what the owner is told about money', () => {
     expect(await alertsOf(c)).toHaveLength(2);
   });
 
+  it('cash missing from a van that the office counted, but not its centimes', async () => {
+    const c = await w.company();
+    const told = async (difference: string, isRounding: boolean) => {
+      await w.db.withTenant(c, (tx) =>
+        publishDomainEvent(tx, {
+          tenantId: c.tenantId,
+          dossierId: c.dossierId,
+          type: 'treasury.cash.counted.v1',
+          aggregateType: 'treasury_transaction',
+          aggregateId: randomUUID(),
+          payload: {
+            ...{ date: '2026-06-15', number: 'T-1', label: 'Écart de caisse de la tournée T-1' },
+            ...{ accountName: 'Caisse V01', counted: '3000.0000', difference, isRounding },
+          },
+        }),
+      );
+      await w.settle();
+      return alertsOf(c);
+    };
+    expect(await told('0.1600', true)).toEqual([]);
+    expect(await told('-700.0000', false)).toMatchObject([
+      { code: 'CASH_DIFFERENCE', accountName: 'Caisse V01', difference: '-700.0000' },
+    ]);
+  });
+
   it('the digest at the chosen hour when a cashbox stays open, and none on a day off', async () => {
     const c = await w.company();
     const water = await c.product();
@@ -302,7 +328,7 @@ describe('the words', () => {
     } as const;
     expect(alertText(facts, 'fr')).toEqual({
       title: 'Il manque 500,00 DA en caisse',
-      lines: ['Caisse 1, clôture du 15/06/2026', 'Compté : 11\u00a0400,00 DA'],
+      lines: ['Caisse 1, comptage du 15/06/2026', 'Compté : 11\u00a0400,00 DA'],
     });
     expect(alertText(facts, 'ar').title).toContain('ينقص');
   });

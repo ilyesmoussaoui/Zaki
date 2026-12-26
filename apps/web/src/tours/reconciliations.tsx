@@ -16,6 +16,7 @@ import {
   SelectField,
   TextAreaField,
   useCellFocus,
+  useServerFieldErrors,
   useShortcuts,
   useToast,
   Workspace,
@@ -186,7 +187,8 @@ function Check({ tour }: { tour: TourDetail }) {
   const [cashbox, setCashbox] = useState('');
   const [recount, setRecount] = useState<ReadonlyMap<string, string>>(new Map());
   const [cash, setCash] = useState(() => money(check?.cash.counted));
-  const [checks, setChecks] = useState(() => money(check?.checks.counted));
+  // Most vans of a lost phone carry no check: the office changes the zero when one is there.
+  const [checks, setChecks] = useState(() => money(check?.checks.counted ?? '0'));
   const [charged, setCharged] = useState<Money>({ typed: '', wire: '0' });
   const [comment, setComment] = useState(check?.comment ?? '');
   const [tried, setTried] = useState(false);
@@ -226,6 +228,11 @@ function Check({ tour }: { tour: TourDetail }) {
       navigate(CHECKS);
     },
   });
+  const refused = useServerFieldErrors(reconcile.error);
+  const wrong = (field: Money, path: string) =>
+    tried && field.wire === null
+      ? t(field.typed.trim() === '' ? 'field.required' : 'field.invalid')
+      : refused[path];
   const run = () => {
     setTried(true);
     if (window.document.activeElement instanceof HTMLElement) window.document.activeElement.blur();
@@ -356,7 +363,7 @@ function Check({ tour }: { tour: TourDetail }) {
                   <AmountField
                     label={t('check.cashCounted')}
                     value={cash.typed}
-                    error={tried && cash.wire === null ? t('field.invalid') : undefined}
+                    error={wrong(cash, 'counted.cash')}
                     onChange={(typed, wire) => {
                       setCash({ typed, wire });
                     }}
@@ -364,7 +371,7 @@ function Check({ tour }: { tour: TourDetail }) {
                   <AmountField
                     label={t('check.checksCounted')}
                     value={checks.typed}
-                    error={tried && checks.wire === null ? t('field.invalid') : undefined}
+                    error={wrong(checks, 'counted.checks')}
                     onChange={(typed, wire) => {
                       setChecks({ typed, wire });
                     }}
@@ -398,6 +405,7 @@ function Check({ tour }: { tour: TourDetail }) {
                 <div className="grid grid-cols-[3fr_2fr] gap-3">
                   <SelectField
                     label={t('check.toDepot')}
+                    error={refused['toWarehouseId']}
                     value={depot || (depots.find((item) => item.isDefault) ?? depots[0])?.id || ''}
                     options={depots.map((item) => ({
                       value: item.id,
@@ -407,6 +415,7 @@ function Check({ tour }: { tour: TourDetail }) {
                   />
                   <SelectField
                     label={t('check.toCashbox')}
+                    error={refused['toCashboxId']}
                     value={cashbox || (cashboxes[0]?.id ?? '')}
                     options={cashboxes.map((box) => ({
                       value: box.id,
@@ -417,14 +426,14 @@ function Check({ tour }: { tour: TourDetail }) {
                 </div>
               </Box>
             )}
-            {mayCheck && !isEven && (
+            {mayCheck && (!isEven || refused['comment']) && (
               <Box title={t('check.explain')}>
                 <div className="grid gap-3">
                   <TextAreaField
                     label={t('check.comment')}
                     maxLength={500}
                     value={comment}
-                    error={tried && needsComment ? t('field.required') : undefined}
+                    error={tried && needsComment ? t('field.required') : refused['comment']}
                     onChange={(event) => {
                       setComment(event.target.value);
                     }}
@@ -434,7 +443,7 @@ function Check({ tour }: { tour: TourDetail }) {
                     optional
                     hint={t('check.chargedHint')}
                     value={charged.typed}
-                    error={tried && charged.wire === null ? t('field.invalid') : undefined}
+                    error={wrong(charged, 'chargedToDriver')}
                     onChange={(typed, wire) => {
                       setCharged({ typed, wire: typed.trim() === '' ? '0' : wire });
                     }}

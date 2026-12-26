@@ -58,9 +58,14 @@ export async function reconcileTour(
     reason: comment ?? `Écart de la tournée ${tour.number ?? ''}`,
   });
   const cash = D(check.countedCash);
-  if (cash.gt(await cashOf(tx, cashboxOf(tour)))) {
-    throw invalidField('counted.cash', 'above_balance');
-  }
+  // Sales that a lost phone never sent, a wrong count on the road, or centimes nobody can pay.
+  const found = await deps.treasury.recordCount(tx, v, {
+    accountId: cashboxOf(tour),
+    counted: text4(cash),
+    reference: tour.number,
+    label: `de caisse de la tournée ${tour.number ?? ''}`,
+  });
+  if (!found.isRounding && !comment) throw invalidField('comment', 'required');
   if (cash.gt(0)) {
     await deps.treasury.moveCash(tx, v, {
       fromAccountId: cashboxOf(tour),
@@ -86,10 +91,12 @@ export async function reconcileTour(
     action: 'van.tour.reconciled',
     entityType: 'van_tour',
     entityId: id,
+    reason: comment,
     after: {
       cashDifference: text4(D(check.cashDifference)),
       stockDifferenceValue: text4(D(check.stockDifferenceValue)),
       foundInOffice: difference,
+      cashFoundInOffice: found.difference,
       chargedToDriver: body.chargedToDriver ?? '0',
       recounted: body.counted !== undefined,
     },

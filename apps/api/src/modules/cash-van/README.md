@@ -37,6 +37,7 @@ Other modules may import only this folder's `index.ts`. See [AGENTS.md](../../..
 - **Locks are always taken in this order:** vehicle, phone, company chain, phone chain, tour.
 - **Two chains.** The records stay on the phone's chain as it hashed them. Their cost is worked out on the company's chain.
 - **A phone lost before departure** hands its loaded tour to the van's next phone when that one is invited. Once the tour is `OPEN` it is counted at the depot instead.
+- **The cash counted at the depot is a fact.** What it changes is written in the van's cashbox as a `CASH_DIFFERENCE`, then the whole count goes to the office. The van always ends at zero.
 - **Cash for a BL** waits as an advance until the BL is invoiced, as at the counter.
 - **Goods taken back** raise `CREDIT_NOTE_DUE`: the phone cannot write an avoir.
 - **A van off the network** has three days after its tour date before it must sync.

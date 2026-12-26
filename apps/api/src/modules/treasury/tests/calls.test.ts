@@ -297,6 +297,32 @@ describe('a van', () => {
     const { items } = await w.ok(api.checks.list);
     expect(items.map((i) => [i.number, i.status])).toEqual([['888', 'RECU']]);
 
+    // Less than a dinar cannot be counted. More than the balance is money nobody told us about.
+    const count = (counted: string, accountId = van.cashbox) =>
+      w.validate((tx, v) =>
+        w.treasury.calls.recordCount(tx, v, {
+          accountId,
+          counted,
+          reference: 'T-1',
+          label: 'de caisse de la tournée T-1',
+        }),
+      );
+    expect(await count('2020')).toEqual({ difference: '0.0000', isRounding: true });
+    expect(await count('2020.4')).toEqual({ difference: '0.4000', isRounding: true });
+    expect(await count('2500')).toEqual({ difference: '479.6000', isRounding: false });
+    expect(await count('2020')).toEqual({ difference: '-480.0000', isRounding: false });
+    // A cashbox of the office has its closing for that.
+    await expect(count('10', cash)).rejects.toMatchObject({ code: 'request.invalid' });
+    const written = await w.t.sql<{ direction: string; amount: string; label: string }>(
+      `SELECT direction, amount, label FROM treasury_transactions
+        WHERE kind = 'CASH_DIFFERENCE' ORDER BY sequence_no`,
+    );
+    expect(written).toEqual([
+      { direction: 'IN', amount: '0.4000', label: 'Arrondi de caisse de la tournée T-1' },
+      { direction: 'IN', amount: '479.6000', label: 'Écart de caisse de la tournée T-1' },
+      { direction: 'OUT', amount: '480.0000', label: 'Écart de caisse de la tournée T-1' },
+    ]);
+
     // Back at the depot, the driver hands in the cash.
     await w.validate((tx, v) =>
       w.treasury.calls.moveCash(tx, v, {

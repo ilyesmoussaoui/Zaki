@@ -16,6 +16,7 @@ import { treasuryRoutes } from './routes.js';
 import { collect, quoteStamp } from './use-cases/collect.js';
 import { createExpense } from './use-cases/expenses.js';
 import { importClosing, importTransaction } from './use-cases/import-van.js';
+import { recordCount } from './use-cases/record-count.js';
 import { transferMoney } from './use-cases/transfer.js';
 
 export type * from './contract.js';
@@ -78,6 +79,8 @@ export function createTreasury(deps: TreasuryDeps): TreasuryModule {
         const { transferId } = await transferMoney(deps, tx, v, { ...transfer, amount });
         return { transferId };
       },
+      recordCount: (tx, v, count) =>
+        recordCount(deps, tx, v, { ...count, counted: D(count.counted) }),
       importTransaction: (tx, device, record, stamp, details) =>
         importTransaction(deps, tx, device, record, stamp, details),
       importClosing: (tx, device, record, stamp) => importClosing(tx, device, record, stamp),
